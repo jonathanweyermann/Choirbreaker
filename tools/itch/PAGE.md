@@ -34,11 +34,14 @@ Build the uploads with `node tools/itch/build.mjs`; everything lands in `dist/it
 >
 > - Full 3D flight: turn, roll, strafe and dive in any direction through stations, gorges, flooded docks and spinning drum worlds
 > - 36 sectors across three episodes, each with its own objectives, music, sky and secrets
-> - Bosses at the end of every episode, and more along the way
+> - A swarm of plated, clawed, many-legged alien craft, and seven boss fights
+> - Missions that use your disguise: slip past the swarm unseen, run down couriers, guard the last human cruiser, outrun a dying station
+> - Medals for every sector
+> - The endless arena: a new daily run for everyone, with a boss every fifth wave (full game)
 > - Seven cannon tiers, salvo launchers, seeker missiles and an upgrade bay between sectors
-> - Mouse and keyboard, or a phone held sideways
+> - Mouse and keyboard, gamepad, or a phone held sideways
 >
-> **The full game ($7.99)** is a download that plays in any browser, offline: all 36 sectors, every boss, no ads.
+> **The full game ($7.99)** is a download that plays in any browser, offline: all 36 sectors, every boss, the endless arena, no ads.
 >
 > **Keep your progress:** in the demo, press Esc and COPY SAVE CODE, then paste it into the full game's menu.
 
@@ -47,8 +50,8 @@ Build the uploads with `node tools/itch/build.mjs`; everything lands in `dist/it
 - Genre: Shooter
 - Tags: 6dof, space, shooter, descent, retro, first-person, sci-fi, singleplayer, 3d, browser
 - AI generation disclosure: **Yes**. Code, and generated graphics and sound (the game draws and synthesizes them in code).
-- Inputs: Keyboard, Mouse, Touchscreen
-- Accessibility: Configurable controls (PITCH invert), adjustable difficulty
+- Inputs: Keyboard, Mouse, Gamepad, Touchscreen
+- Accessibility: Configurable controls (key rebinding, pitch invert, sensitivity), adjustable difficulty
 - Average session: About a half-hour
 - Languages: English
 

@@ -151,7 +151,9 @@
         if (closed.has(nk)) continue;
         const q = at(i + di, j + dj, k + dk);
         if (!fit(q)) { closed.add(nk); continue; }
-        if (c + h < (cost.get(nk) ?? Infinity)) { cost.set(nk, c + h); from.set(nk, key); push(nk, c + h, q); }
+        // Squeezing along a wall costs more, so the path keeps clear of them wherever there is room.
+        const next = c + (flyable(q) ? h : h * 4);
+        if (next < (cost.get(nk) ?? Infinity)) { cost.set(nk, next); from.set(nk, key); push(nk, next, q); }
       }
     }
     return null;
@@ -184,7 +186,7 @@
     return entry;
   }
 
-  function begin(index, mode = 'god') {
+  function begin(index, mode = 'god', opts = {}) {
     R.debugFlags.hold = true; R.debugFlags.god = mode === 'god';
     R.startSector(index); R.fly();
     Object.assign(R.touch, { steerX: 0, steerY: 0, thrust: false, brake: false, fire: false }); R.keys.clear(); R.firing = false;
@@ -193,7 +195,8 @@
     R.step(DT);
     S = { index, mode, t: 0, log: [], path: null, wp: 0, task: null, replans: 0, stalled: 0, progressAt: 0, bestLeft: Infinity, zones: new Set(),
       lastShot: -99, legStart: { t: 0, health: 100, shield: R.shield }, legs: [], ignore: new Map(), lastObjective: R.objective, aimedAt: new Set(),
-      sealedSum: sealedCount(), done: null, fightStart: 0, fightFoe: null, firedAt: 0, foeHp: 0 };
+      sealedSum: sealedCount(), done: null, fightStart: 0, fightFoe: null, firedAt: 0, foeHp: 0,
+      smooth: !!opts.smooth, sx: 0, sy: 0 };
     const goals = R.objectives.map(g => g.text);
     return { title: R.level.title, name: R.level.name, index, mode, objectives: goals, start: event('start') };
   }
@@ -205,6 +208,9 @@
     const goal = R.objectives[R.objective];
     if (!goal || goal.kind === 'exit') return { kind: 'reach', at: R.exitCenter(), radius: 4, label: 'EXIT' };
     if (goal.kind === 'reach') return { kind: 'reach', at: goal.at, radius: goal.radius * 0.7, label: goal.text };
+    if (goal.kind === 'scan') return { kind: 'reach', at: goal.at, radius: goal.radius * 0.6, hold: true, label: goal.text };
+    // Guarding the Requiem: keep station above it; whoever goes for it is dealt with by threat().
+    if (goal.kind === 'defend') return R.requiem ? { kind: 'reach', at: add(R.requiem.at, [0, 22, 12]), radius: 12, hold: true, follow: S.t + 3, label: goal.text } : { kind: 'wait', label: goal.text };
     if (goal.kind === 'gate') {
       const gate = R.gates[goal.gate], lock = gate.locks.find(live);
       return lock ? { kind: 'shoot', target: lock, lock: true, label: goal.text } : { kind: 'wait', label: goal.text };
@@ -221,9 +227,11 @@
   const towardTask = (task) => task.kind === 'reach'
     ? (p) => Math.max(0, dist(p, task.at) - task.radius)
     : (p) => Math.max(0, dist(p, task.target.position) - shootRange(task));
+  // The long bosses are solid from end to end: keep clear of the ends of their hulls.
+  const HULL_REACH = { keeper: 16, overseer: 16, queen: 24, carrier: 27 };
   const goalTest = (task) => task.kind === 'reach'
     ? (p) => dist(p, task.at) < task.radius
-    : (p) => { const at = task.target.position; return dist(p, at) < shootRange(task) && dist(p, at) > 12 && shallow(p, at) && los(at, p); };
+    : (p) => { const at = task.target.position; return dist(p, at) < shootRange(task) && dist(p, at) > (HULL_REACH[task.target.type] || 12) && shallow(p, at) && los(at, p); };
 
   // When the goal can't be reached, the way is probably shut by a chain gate. Try the closed gates nearest the goal first
   // (the one nearest the ship may be a side door whose locks face the other way), and break the first one the ship can
@@ -336,6 +344,8 @@
   }
   // Point at the target, hold still and fire when the nose is on it.
   function attack(target) {
+    const flank = flankPoint(target);
+    if (flank) { R.firing = false; steer(flank, 8); return false; }
     // Bolts fly straight in the bent view of a moon or cylinder, so aim at where the target appears, not where it is on the map.
     const s = ship(), aimAt = seen(target.velocity ? leadPoint(target) : target.position), d = sub(aimAt, s.position);
     const yawTo = Math.atan2(d[0], d[2]), pitchTo = Math.atan2(d[1], Math.hypot(d[0], d[2]));
@@ -359,14 +369,38 @@
   const DODGE = ['a', 'd', 'w', 's'];
   function dodge(on) {
     for (const key of DODGE) R.keys.delete(key);
-    if (!on) return;
+    if (!on || S.smooth) return; // smooth mode is for video, with damage off: no jinking needed
     // Only slide toward open space: walls cost hull.
     const s = ship(), right = [Math.cos(s.yaw), 0, -Math.sin(s.yaw)], dirs = { a: mul(right, -1), d: right, w: [0, 1, 0], s: [0, -1, 0] };
     const roomFor = (key) => [2.5, 5, 7].every(r => flyable(add(s.position, mul(dirs[key], r))));
-    const order = ['a', 'w', 'd', 's'], start = Math.floor(S.t / 1.1) % 4;
+    const order = ['a', 'w', 'd', 's'], start = Math.floor(S.t / (S.smooth ? 3.5 : 1.1)) % 4;
     for (let i = 0; i < 4; i++) { const key = order[(start + i) % 4]; if (roomFor(key)) { R.keys.add(key); return; } }
   }
+  // A shield bearer's barrier is a disc fixed in place facing where the ship was when it went up; bolts from in front stop
+  // on it. Smooth mode (video) swings round to the side instead, which drops the shield (more than ~65 degrees round).
+  function flankPoint(foe) {
+    if (foe.guard) S.guardSeen = Math.max(S.guardSeen || 0, foe.guardUp || 0);
+    if (!S.smooth || !foe.guard || !(foe.guardUp > 0.3) || !foe.guardDir) return null;
+    const p = ship().position, from = sub(p, foe.guardCenter), n = foe.guardDir;
+    const along = from[0] * n[0] + from[1] * n[1] + from[2] * n[2];
+    if (along < Math.hypot(...from) * 0.3) return null; // already round the edge
+    const flat = Math.hypot(n[0], n[2]) || 1, side = [-n[2] / flat, 0, n[0] / flat], r = clamp(dist(p, foe.position), 14, 24);
+    // Keep circling the way we started, unless that side is a wall.
+    const order = S.flankSide ? [S.flankSide, -S.flankSide] : [1, -1];
+    S.flankTries = (S.flankTries || 0) + 1;
+    // Round either side, nearer in if the room is tight, or over the top.
+    const spots = [];
+    for (const f of [1, 0.6]) for (const k of order) spots.push([k, add(foe.position, add(mul(side, k * r * f), mul(n, r * f * 0.25)))]);
+    spots.push([order[0], add(foe.position, add([0, r * 0.7, 0], mul(n, r * 0.2)))]);
+    for (const [k, at] of spots) {
+      if (flyable(at) && segmentClear(p, at)) { if (!S.flankSide) S.flanks = (S.flanks || 0) + 1; S.flankSide = k; return at; }
+    }
+    return null;
+  }
   function fight(foe) {
+    const flank = flankPoint(foe);
+    if (flank) { R.firing = false; R.keys.delete('c'); steer(flank, 10); return; }
+    S.flankSide = 0;
     const s = ship(), aimAt = seen(leadPoint(foe)), d = sub(aimAt, s.position);
     const ey = wrap(Math.atan2(d[0], d[2]) - s.yaw), ep = Math.atan2(d[1], Math.hypot(d[0], d[2])) - s.pitch;
     R.touch.steerX = clamp(ey * 3, -1, 1); R.touch.steerY = clamp(-ep * 3, -1, 1);
@@ -374,12 +408,31 @@
     R.touch.thrust = s.speed < want - 0.5; R.touch.brake = s.speed > want + 0.5;
     dodge(true);
     R.firing = Math.abs(ey) < Math.max(0.06, 2.5 / gap) && Math.abs(ep) < Math.max(0.06, 2.5 / gap) && los(foe.position, s.position);
+    // Smooth mode (video): now and then, with the nose on a foe at a fair range, send a missile for some variety.
+    R.keys.delete('c');
+    if (S.smooth && R.firing && R.missileAmmo > 0 && gap > 14 && S.t - (S.missileAt || 0) > 7) { R.keys.add('c'); S.missileAt = S.t; }
+    // Chasing a foe that won't line up: after a couple of seconds without a shot, send a missile after it; after a few
+    // more, give up on it and get on with the sector rather than circling.
+    if (S.smooth) {
+      if (R.firing || S.fightFoe !== foe) S.lastFiredAt = S.t;
+      const idle = S.t - (S.lastFiredAt ?? S.t);
+      if (idle > 2.5 && R.missileAmmo > 0 && S.t - (S.missileAt || 0) > 3 && los(foe.position, s.position)) { R.keys.add('c'); S.missileAt = S.t; }
+      if (idle > 6) { S.ignore.set(foe, S.t + 20); S.lastFiredAt = S.t; }
+    }
   }
 
   // In combat mode, anything shooting at the ship nearby is dealt with first.
   function threat() {
-    if (S.mode !== 'combat') return null;
+    const goalNow = R.objectives[R.objective];
+    if (goalNow?.kind === 'defend') {
+      const raiders = R.enemies.filter(e => live(e) && e.prey && !(S.ignore.get(e) > S.t) && dist(e.position, ship().position) < 110 && los(e.position, ship().position));
+      if (raiders.length) return raiders.sort((a, b) => dist(a.position, ship().position) - dist(b.position, ship().position))[0];
+    }
+    if (S.mode !== 'combat' || S.task?.hold) return null;
     const s = ship();
+    // In smooth mode, stay on the current foe while it is alive and in view rather than swinging to whichever is nearest.
+    const cur = S.fightFoe;
+    if (S.smooth && cur && live(cur) && !cur.cloaked && !((S.ignore.get(cur) || 0) > S.t) && dist(cur.position, s.position) < 70 && los(cur.position, s.position)) return cur;
     let best = null, bestGap = 55;
     for (const e of R.enemies) {
       if (!live(e) || e.hacked || e.cloaked || e.target || ['pylon', 'egg', 'mine', 'mite', 'relay', 'node', 'core'].includes(e.type)) continue;
@@ -388,6 +441,14 @@
       if (gap < bestGap && los(e.position, s.position)) { bestGap = gap; best = e; }
     }
     return best;
+  }
+
+  // Runs down a courier in sight: nose on it, flat out, firing.
+  function pursue(foe) {
+    const s = ship(), d = sub(leadPoint(foe), s.position), ey = wrap(Math.atan2(d[0], d[2]) - s.yaw), ep = Math.atan2(d[1], Math.hypot(d[0], d[2])) - s.pitch, gap = dist(foe.position, s.position);
+    R.touch.steerX = clamp(ey * 3, -1, 1); R.touch.steerY = clamp(-ep * 3, -1, 1);
+    R.touch.thrust = gap > 25; R.touch.brake = gap < 15;
+    R.firing = Math.abs(ey) < Math.max(0.05, 2 / gap) && Math.abs(ep) < Math.max(0.05, 2 / gap);
   }
 
   // ---- The main loop -------------------------------------------------------------------------------------------------
@@ -422,19 +483,23 @@
       if (S.unstick && S.t < S.unstick.until) {
         R.keys.add(S.unstick.key);
         if (live(S.unstick.foe)) attack(S.unstick.foe); else { R.firing = false; R.touch.thrust = false; R.touch.brake = true; }
-        R.step(DT); S.t += DT;
+        step();
         continue;
       }
       if (S.unstick) { R.keys.delete(S.unstick.key); S.unstick = null; R.firing = false; }
-      const foe = threat();
-      if (foe) {
+      const foe = threat(), runner = R.objectives[R.objective]?.kind === 'chase' ? R.objectives[R.objective].enemies.find(live) : null;
+      if (runner && dist(runner.position, ship().position) < 130 && segmentClear(ship().position, add(ship().position, mul(sub(runner.position, ship().position), Math.min(1, 40 / dist(runner.position, ship().position)))))) {
+        pursue(runner); S.progressAt = S.t; S.chased = true;
+      } else if (foe) {
         if (S.fightFoe !== foe) { S.fightFoe = foe; S.fightStart = S.t; }
         fight(foe);
-        if (S.t - S.fightStart > 15) { S.ignore.set(foe, S.t + 20); S.fightFoe = null; }
+        if (S.t - S.fightStart > (S.smooth ? 10 : 15)) { S.ignore.set(foe, S.t + 20); S.fightFoe = null; }
       } else {
         if (S.fightFoe) dodge(false);
         S.fightFoe = null;
         const task = S.task;
+        if (S.chased || (task.follow && S.t > task.follow)) { S.chased = false; R.firing = false; replan('it moved'); step(); continue; }
+        if (runner && S.planAt && dist(runner.position, S.planAt) > 60) { replan('it moved'); step(); continue; }
         if (task.kind === 'wait') {
           R.firing = false; R.touch.thrust = false; R.touch.brake = true; R.touch.steerX = 0; R.touch.steerY = 0;
           if (S.t - S.progressAt > 4) replan();
@@ -469,6 +534,7 @@
             if (!inPlace && S.planAt && dist(task.target.position, S.planAt) > 8) replan('target moved');
           } else if (task.kind === 'reach' && dist(ship().position, task.at) < task.radius) {
             R.firing = false; steer(task.at, 4);
+            if (task.hold) S.progressAt = S.t;
           } else if (S.path) {
             R.firing = false; S.firedAt = 0;
             followPath();
@@ -489,10 +555,30 @@
         }
         if (S.t - S.progressAt < 1 && S.stalled && S.bestLeft < 10) S.stalled = 0;
       }
-      R.step(DT); S.t += DT;
+      step();
       if (S.t - S.lastShot > every) { S.lastShot = S.t; return { shot: true, ...event('flight') }; }
     }
     return { tick: true, t: +S.t.toFixed(1) };
+  }
+  // Smooth mode, for video: the stick eases toward where the pilot wants it, the way a thumb does, instead of slamming
+  // from stop to stop. Turns are gentler and never full lock, so the camera sweeps rather than snaps.
+  function step() {
+    if (S.smooth) {
+      // Near a wall the pilot reacts quickly and turns hard, so the easing never carries it into the wall.
+      const p = ship().position, tight = !R.cells.freeAt(p[0], p[1], p[2], 5);
+      const k = 1 - Math.exp(-DT / (tight ? 0.06 : 0.22)), cap = tight ? 1 : 0.7;
+      S.sx += (clamp(R.touch.steerX, -cap, cap) - S.sx) * k; S.sy += (clamp(R.touch.steerY, -cap, cap) - S.sy) * k;
+      R.touch.steerX = S.sx; R.touch.steerY = S.sy;
+      // Keep off the walls: when one side is close and the other is open, slide away from it, as a player would.
+      if (S.pushKey) { R.keys.delete(S.pushKey); S.pushKey = null; }
+      if (!S.unstick) {
+        const s = ship(), right = [Math.cos(s.yaw), 0, -Math.sin(s.yaw)];
+        const near = (d) => [1.5, 3, 4.5].some(r => !flyable(add(s.position, mul(d, r))));
+        const pairs = [[right, 'a'], [mul(right, -1), 'd'], [[0, -1, 0], 'w'], [[0, 1, 0], 's']];
+        for (const [d, key] of pairs) if (near(d) && !near(mul(d, -1))) { R.keys.add(key); S.pushKey = key; break; }
+      }
+    }
+    R.step(DT); S.t += DT;
   }
   function finish(type, detail) {
     R.firing = false; Object.assign(R.touch, { steerX: 0, steerY: 0, thrust: false, brake: false });

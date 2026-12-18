@@ -1,0 +1,12 @@
+# gunrail: written by ../craft.py. x is to the side, y up, z forward. Parts: h hull, t trim, g glow.
+h_case = box(.34,.34,.9) | bevel(all,.07) | cut(box(.5,.07,.12), at=[(0,.17,-.25),(0,.17,-.05),(0,.17,.15)]) | move(0,0,-.1)
+h_top = box(.16,.09,1.8) | bevel(all,.03) | cut(box(.3,.04,.1), at=[(0,.045,-.6),(0,.045,-.3),(0,.045,0),(0,.045,.3),(0,.045,.6)]) | move(0,.13,1.1)
+h_low = box(.16,.09,1.8) | bevel(all,.03) | move(0,-.13,1.1)
+t_clamp0 = box(.26,.4,.09) | bevel(all,.025) | cut(box(.1,.14,.3)) | move(0,0,0.5)
+t_clamp1 = box(.26,.4,.09) | bevel(all,.025) | cut(box(.1,.14,.3)) | move(0,0,0.9199999999999999)
+t_clamp2 = box(.26,.4,.09) | bevel(all,.025) | cut(box(.1,.14,.3)) | move(0,0,1.3399999999999999)
+t_clamp3 = box(.26,.4,.09) | bevel(all,.025) | cut(box(.1,.14,.3)) | move(0,0,1.76)
+t_bank = cyl(.08,.6,segs=10,axis=z) | bevel(all,.03) | move(.2,.1,-.1) | mirror(x)
+t_bank2 = cyl(.08,.6,segs=10,axis=z) | bevel(all,.03) | move(.2,-.1,-.1) | mirror(x)
+g_arc = box(0.05,0.1,1.7) | move(0,0,1.1)
+g_cell = box(0.35,0.05,0.3) | move(0,0,-0.2)

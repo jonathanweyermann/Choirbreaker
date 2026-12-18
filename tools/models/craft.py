@@ -319,4 +319,80 @@ def requiem():
         t_jet=pipe(.36, .27, .6, (1.15, .3, -6.1)) + both, t_jet2=pipe(.36, .27, .6, (1.15, -.35, -6.1)) + both, t_jet3=pipe(.5, .38, .6, (0, 0, -6.2)),
         g_jet=rod(.28, .06, (1.15, .3, -6.15)) + both, g_jet2=rod(.28, .06, (1.15, -.35, -6.15)) + both, g_jet3=rod(.39, .06, (0, 0, -6.25)), g_windows=box(.74, .07, .9, (0, 1.45, -2.4), 0), g_strip=box(1.94, .05, 5.0, (0, .1, -.4), 0), g_bays=box(.1, .22, 2.8, (1.12, -.05, .8), 0) + both)
 
-CRAFT = [drone, hunter, skimmer, striker, phantom, sentry, lancer, aegis, brood, miner, courier, mine, egg, warden, keeper, overseer, carrier, queen, sentinel, herald, requiem]
+# ---- The pilot's own ship: hull, painted panels, glass, its guns and the cockpit ---------------------------------------------------
+def gunship():
+    return dict(
+        h_body=body((-2.1, 0, .05, .4, .32), (-1.3, 0, .1, .6, .46), (.1, 0, .06, .56, .44), (1.3, 0, -.04, .42, .31), (2.3, 0, -.14, .25, .18), (2.85, 0, -.18, .1, .07), n=12, power=3.2, flat=.2),
+        h_spine='box(.36,.34,2.3) | bevel(all,.08) | cut(box(.5,.12,.12), at=[(0,.17,-.8),(0,.17,-.5),(0,.17,-.2),(0,.17,.1)]) | move(0,.5,-1.15)',
+        h_intake='box(.46,.5,1.9) | bevel(all,.09) | cut(box(.3,.34,.7) | move(0,0,.75)) | move(.8,.0,-.35)' + both,
+        h_nacelle=body((-2.55, .78, .04, .24, .24), (-2.2, .78, .04, .34, .34), (-1.3, .8, .02, .36, .34), (-.6, .8, .0, .24, .26), n=10, power=2.6) + both,
+        h_wing=blade([(.8, .35), (1.85, -.55), (2.0, -1.5), (1.7, -1.6), (.8, -1.35)], .13, (0, -.04, 0), bevel=.04) + both,
+        h_root='box(.3,.22,1.1) | bevel(all,.06) | move(1.22,-.08,-.4)' + both,
+        h_fin=blade([(0, .1), (.95, -.75), (1.05, -1.35), (.1, -1.0)], .09, turn=(90, 0, 0), bevel=.03) + ' | rot(0,0,62) | move(.62,.3,-1.2)' + both,
+        t_belly='box(.5,.2,2.6) | bevel(all,.06) | cut(box(.7,.1,.14), at=[(0,-.1,-.9),(0,-.1,-.6),(0,-.1,-.3),(0,-.1,0)]) | move(0,-.4,-.3)',
+        t_chin='box(.3,.2,.8) | bevel(all,.05) | move(0,-.38,1.1)',
+        t_pod='cyl(.2,1.0,segs=12,axis=z) | bevel(all,.04) | cut(cyl(.06,.4,segs=8,axis=z), at=[(.08,.08,.45),(-.08,.08,.45),(.08,-.08,.45),(-.08,-.08,.45)]) | move(1.62,-.28,-.75)' + both,
+        t_pylon=box(.08, .2, .6, (1.62, -.12, -.8), .02) + both,
+        t_jet=pipe(.31, .23, .42, (.78, .04, -2.68), segs=14) + both, t_jetrib=hoop(.335, .03, (.78, .04, -2.45), segs=14) + both,
+        t_hose=hose([(.36, .5, -.3), (.6, .42, -.7), (.62, .36, -1.3)], .045) + both,
+        t_vane='box(.4,.03,.12) | move(.8,.08,.46)' + both, t_vane2='box(.4,.03,.12) | move(.8,-.08,.46)' + both,
+        t_mast=rod(.018, .5, (.12, .85, -1.7), 'y', 5), t_probe=rod(.02, .7, (.14, -.2, 3.0), segs=5),
+        g_jet=rod(.225, .05, (.78, .04, -2.62), segs=14) + both, g_tip=ball(.04, .04, .08, (1.97, -.03, -1.0), 6) + both, g_slit=box(.03, .05, .9, (1.04, .06, -.5), 0) + both)
+
+def shippaint():
+    # Panels in the ship's second colour, standing a little proud of the hull.
+    return dict(
+        h_nose=body((1.75, 0, -.085, .36, .26), (2.3, 0, -.14, .27, .195), (2.6, 0, -.165, .2, .14), n=12, power=3.2, flat=.2),
+        h_wing=blade([(1.45, -.16), (1.86, -.5), (1.97, -1.15), (1.56, -1.15)], .17, (0, -.04, 0), bevel=.03) + both,
+        h_fin=blade([(.6, -.42), (.97, -.75), (1.07, -1.35), (.7, -1.24)], .12, turn=(90, 0, 0), bevel=.03) + ' | rot(0,0,62) | move(.62,.3,-1.2)' + both,
+        h_cheek='box(.06,.2,.9) | bevel(all,.02) | move(1.03,.14,-.1)' + both, h_spine=box(.2, .06, .7, (0, .68, -1.75), .02))
+
+def shipglass():
+    return dict(h_glass=body((-.75, 0, .4, .24, .12), (-.35, 0, .46, .33, .3), (.4, 0, .36, .33, .28), (1.2, 0, .16, .22, .12), n=12, power=2.2))
+
+def gunpulse():
+    return dict(h_case='box(.2,.22,.7) | bevel(all,.04) | cut(box(.3,.05,.09), at=[(0,.11,-.2),(0,.11,-.05),(0,.11,.1)])', t_barrel=pipe(.055, .03, 1.1, (0, 0, .85), segs=12), t_shroud=pipe(.085, .05, .42, (0, 0, .62), segs=12),
+        t_muzzle=pipe(.08, .04, .16, (0, 0, 1.36), segs=12), t_feed=hose([(-.08, -.1, -.3), (-.16, -.2, -.1), (-.08, -.12, .2)], .035), g_ring=hoop(.07, .016, (0, 0, 1.2), segs=12), g_cell=box(.21, .06, .2, (0, 0, -.18), 0))
+
+def gunrotary():
+    return dict(h_case='box(.3,.3,.6) | bevel(all,.06) | cut(box(.4,.06,.1), at=[(0,.15,-.1),(0,.15,.08)]) | move(0,0,-.1)', t_collar=pipe(.17, .12, .2, (0, 0, .28), segs=14), t_drum='cyl(.14,.34,segs=12,axis=x) | bevel(all,.03) | move(0,-.16,-.16)',
+        t_motor=rod(.07, .4, (.14, .12, 0), segs=8, bevel=.02), g_cell=box(.31, .05, .22, (0, .02, -.2), 0))
+def gunrotor():
+    k = [(.085 * cos(a), .085 * sin(a)) for a in (j * 2 * pi / 6 for j in range(6))]
+    return dict(**{f't_barrel{j}': pipe(.034, .018, 1.2, (x, y, .9), segs=8) for j, (x, y) in enumerate(k)}, t_core=rod(.04, 1.0, (0, 0, .8), segs=6), t_band=hoop(.115, .022, (0, 0, .75), segs=14), t_band2=hoop(.115, .026, (0, 0, 1.36), segs=14),
+        g_ring=hoop(.115, .012, (0, 0, 1.08), segs=14))
+
+def gunheavy():
+    return dict(h_case='box(.28,.3,.8) | bevel(all,.06) | cut(box(.4,.07,.1), at=[(0,.15,-.25),(0,.15,-.08),(0,.15,.09)])', h_jacket='box(.2,.2,.62) | bevel(all,.05) | cut(box(.3,.05,.46)) | cut(box(.05,.3,.46)) | move(0,0,.68)',
+        t_barrel=pipe(.07, .04, 1.1, (0, 0, .98), segs=12), t_brake='box(.22,.17,.3) | bevel(all,.03) | cut(box(.3,.07,.06), at=[(0,0,-.07),(0,0,.06)]) | cut(cyl(.045,.5,segs=10,axis=z)) | move(0,0,1.58)',
+        t_damper=rod(.035, .8, (.1, -.13, .4), segs=8) + both, t_drum='cyl(.15,.22,segs=14,axis=x) | bevel(all,.03) | move(0,-.2,-.15)', g_heat=rod(.074, .5, (0, 0, .7), segs=12), g_cell=box(.29, .06, .3, (0, 0, -.2), 0))
+
+def gunfan():
+    return dict(h_case=box(.2, .18, .5, (0, 0, 0), .04), t_barrel=pipe(.04, .022, .7, (.05, 0, .5), segs=10) + both, t_muzzle=pipe(.055, .03, .12, (.05, 0, .84), segs=10) + both, g_cell=box(.21, .04, .2, (0, 0, -.05), 0))
+
+def gunplasma():
+    return dict(h_case=body((-.5, 0, 0, .12, .13), (-.3, 0, 0, .2, .2), (.2, 0, 0, .2, .2), (.45, 0, 0, .13, .13), n=10, power=3), t_core=rod(.06, 1.0, (0, 0, .75), segs=10),
+        **{f't_coil{j}': hoop(.16 - j * .012, .035, (0, 0, .58 + j * .19), segs=14) for j in range(4)}, t_rail='box(.05,.06,1.0) | bevel(all,.015) | move(0,.17,.8)', t_rail2='box(.05,.06,1.0) | bevel(all,.015) | rot(0,0,120) | move(.147,-.085,.8)' + both,
+        t_claw=claw((1.25, 0, .16, .04, .04), (1.45, 0, .18, .035, .05), (1.68, 0, .08, .01, .01)), t_claw2=claw((1.25, .14, -.08, .04, .04), (1.45, .156, -.09, .04, .04), (1.68, .07, -.04, .01, .01)) + both,
+        t_tank='cyl(.09,.5,segs=10,axis=z) | bevel(all,.03) | move(.2,-.16,-.1)' + both, g_ball=ball(.085, .085, .1, (0, 0, 1.36), 10), g_core=rod(.075, .5, (0, 0, .85), segs=10), g_cell=box(.36, .05, .25, (0, .04, -.05), 0))
+
+def gunrail():
+    return dict(h_case='box(.34,.34,.9) | bevel(all,.07) | cut(box(.5,.07,.12), at=[(0,.17,-.25),(0,.17,-.05),(0,.17,.15)]) | move(0,0,-.1)',
+        h_top='box(.16,.09,1.8) | bevel(all,.03) | cut(box(.3,.04,.1), at=[(0,.045,-.6),(0,.045,-.3),(0,.045,0),(0,.045,.3),(0,.045,.6)]) | move(0,.13,1.1)', h_low='box(.16,.09,1.8) | bevel(all,.03) | move(0,-.13,1.1)',
+        **{f't_clamp{j}': f'box(.26,.4,.09) | bevel(all,.025) | cut(box(.1,.14,.3)) | move(0,0,{.5 + j * .42})' for j in range(4)}, t_bank='cyl(.08,.6,segs=10,axis=z) | bevel(all,.03) | move(.2,.1,-.1)' + both, t_bank2='cyl(.08,.6,segs=10,axis=z) | bevel(all,.03) | move(.2,-.1,-.1)' + both,
+        g_arc=box(.05, .1, 1.7, (0, 0, 1.1), 0), g_cell=box(.35, .05, .3, (0, 0, -.2), 0))
+
+def cockpit():
+    # Seen from the pilot's eye at (0, 0, 0): a dashboard with three screens, canopy posts and the nose beyond them.
+    screen = lambda x, w: f'box({f(w + .032)},.262,.05) | bevel(all,.01) | cut(box({f(w + .004)},.224,.2)) | rot(24,0,0) | move({f(x)},-.392,.955)'
+    bolts = '[' + ','.join(P(x, 0, 0) for x in (-.66, -.4, -.14, .14, .4, .66)) + ']'
+    return dict(
+        t_hood='box(1.5,.02,.2) | bevel(all,.008) | move(0,-.252,1.05)', t_lip='cyl(.011,1.5,segs=8,axis=x) | move(0,-.254,.945)', t_face='box(1.5,.44,.05) | rot(24,0,0) | move(0,-.44,1.005)',
+        h_left=screen(-.322, .33), h_mid=screen(0, .228), h_right=screen(.322, .33),
+        h_sill=hose([(.82, -.27, 1.2), (.9, -.28, .6), (.95, -.3, -.2)], .028) + both, h_post=hose([(.82, -.28, 1.2), (.8, .1, 1.06), (.68, .45, .82), (.5, .66, .5)], .022) + both,
+        h_bow=hose([(.71, .4, .88), (.4, .525, .93), (0, .555, .95), (-.4, .525, .93), (-.71, .4, .88)], .015), t_gusset='box(.06,.07,.06) | bevel(all,.012) | rot(0,0,35) | move(.7,.4,.87)' + both,
+        h_console='box(.26,.12,.8) | bevel(all,.03) | move(.78,-.45,.55)' + both, t_knobs='cyl(.016,.05,segs=8,axis=y) | move(.7,-.375,.75)' + both, t_knobs2='cyl(.016,.05,segs=8,axis=y) | move(.77,-.375,.75)' + both, t_lever='cyl(.013,.16,segs=8,axis=y) | rot(18,0,0) | move(.8,-.33,.62)' + both,
+        t_sight='box(.16,.016,.1) | bevel(all,.006) | move(0,-.24,1.05)', h_nose=body((1.3, 0, -.62, .55, .3), (2.2, 0, -.66, .36, .24), (3.0, 0, -.7, .12, .08), n=12, power=3),
+        g_lamp=box(.018, .012, .012, (.54, -.32, .925), 0) + both, g_lamp2=box(.018, .012, .012, (.54, -.35, .912), 0) + both, g_lamp3=box(.018, .012, .012, (.54, -.38, .9), 0) + both)
+
+CRAFT = [drone, hunter, skimmer, striker, phantom, sentry, lancer, aegis, brood, miner, courier, mine, egg, warden, keeper, overseer, carrier, queen, sentinel, herald, requiem, gunship, shippaint, shipglass, gunpulse, gunrotary, gunrotor, gunheavy, gunfan, gunplasma, gunrail, cockpit]

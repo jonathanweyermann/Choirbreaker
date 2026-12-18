@@ -1,0 +1,6 @@
+# gunrotary: written by ../craft.py. x is to the side, y up, z forward. Parts: h hull, t trim, g glow.
+h_case = box(.3,.3,.6) | bevel(all,.06) | cut(box(.4,.06,.1), at=[(0,.15,-.1),(0,.15,.08)]) | move(0,0,-.1)
+t_collar = pipe(0.17,0.12,0.2,segs=14,axis=z) | move(0,0,0.28)
+t_drum = cyl(.14,.34,segs=12,axis=x) | bevel(all,.03) | move(0,-.16,-.16)
+t_motor = cyl(0.07,0.4,segs=8,axis=z) | bevel(all,0.02) | move(0.14,0.12,0)
+g_cell = box(0.31,0.05,0.22) | move(0,0.02,-0.2)

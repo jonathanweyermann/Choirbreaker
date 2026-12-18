@@ -1,0 +1,8 @@
+# gunpulse: written by ../craft.py. x is to the side, y up, z forward. Parts: h hull, t trim, g glow.
+h_case = box(.2,.22,.7) | bevel(all,.04) | cut(box(.3,.05,.09), at=[(0,.11,-.2),(0,.11,-.05),(0,.11,.1)])
+t_barrel = pipe(0.055,0.03,1.1,segs=12,axis=z) | move(0,0,0.85)
+t_shroud = pipe(0.085,0.05,0.42,segs=12,axis=z) | move(0,0,0.62)
+t_muzzle = pipe(0.08,0.04,0.16,segs=12,axis=z) | move(0,0,1.36)
+t_feed = tube([(-0.08,-0.1,-0.3),(-0.16,-0.2,-0.1),(-0.08,-0.12,0.2)], r=0.035)
+g_ring = torus(0.07,0.016,segs=12) | scale(1,1,1) | move(0,0,1.2)
+g_cell = box(0.21,0.06,0.2) | move(0,0,-0.18)

@@ -1,0 +1,11 @@
+# gunrotor: written by ../craft.py. x is to the side, y up, z forward. Parts: h hull, t trim, g glow.
+t_barrel0 = pipe(0.034,0.018,1.2,segs=8,axis=z) | move(0.085,0,0.9)
+t_barrel1 = pipe(0.034,0.018,1.2,segs=8,axis=z) | move(0.043,0.074,0.9)
+t_barrel2 = pipe(0.034,0.018,1.2,segs=8,axis=z) | move(-0.042,0.074,0.9)
+t_barrel3 = pipe(0.034,0.018,1.2,segs=8,axis=z) | move(-0.085,0,0.9)
+t_barrel4 = pipe(0.034,0.018,1.2,segs=8,axis=z) | move(-0.043,-0.074,0.9)
+t_barrel5 = pipe(0.034,0.018,1.2,segs=8,axis=z) | move(0.043,-0.074,0.9)
+t_core = cyl(0.04,1,segs=6,axis=z) | move(0,0,0.8)
+t_band = torus(0.115,0.022,segs=14) | scale(1,1,1) | move(0,0,0.75)
+t_band2 = torus(0.115,0.026,segs=14) | scale(1,1,1) | move(0,0,1.36)
+g_ring = torus(0.115,0.012,segs=14) | scale(1,1,1) | move(0,0,1.08)

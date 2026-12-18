@@ -1,0 +1,6 @@
+# techD: written by ../reliefs.py; 8 x 8 units
+d0 = box(8,8,0.02,z0=0) | bevel(top_rim,0.01)
+h1 = box(3.9,2.3,0.22,z0=0) | bevel(top_rim,0.1) | rot(-4,0,0)
+l2 = box(1.4,0.5,0.08,z0=0) | bevel(top_rim,0.03)
+s3 = cyl(0.08,0.05,segs=6,z0=0) | bevel(top_rim,0.02)
+g4 = box(2.6,0.1,0.05,z0=0) | bevel(top_rim,0.02)

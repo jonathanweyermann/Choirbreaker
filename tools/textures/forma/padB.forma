@@ -1,0 +1,12 @@
+# padB: written by ../reliefs.py; 8 x 8 units
+d0 = box(8,8,0.02,z0=0) | bevel(top_rim,0.01)
+h1 = box(7.5,7.5,.3,z0=0) | cut(cyl(3.1,2))
+y2 = pipe(3.1,2.86,0.42) | move(0,0,0.21)
+h3 = revolve([(0,0.24),(2.72,0.24),(2.78,0.18),(2.78,0),(0,0)], segs=56)
+l4 = box(1.7,0.16,0.08,z0=0) | bevel(top_rim,0.03)
+f5 = cyl(0.75,0.14,segs=32,z0=0) | bevel(top_rim,0.05)
+s6 = cyl(0.3,0.14,segs=18,z0=0) | bevel(top_rim,0.05)
+g7 = cyl(0.2,0.1,segs=18,z0=0) | bevel(top_rim,0.04)
+f8 = pipe(0.36,0.2,0.12) | move(0,0,0.06)
+y9 = box(8,0.3,0.4,z0=0) | bevel(top_rim,0.1)
+y10 = box(0.3,8,0.4,z0=0) | bevel(top_rim,0.1)

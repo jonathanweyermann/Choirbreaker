@@ -1,0 +1,9 @@
+# pillar: written by ../reliefs.py; 8 x 8 units
+d0 = box(8,8,0.02,z0=0) | bevel(top_rim,0.01)
+h1 = box(2.9,7.6,0.4,z0=0) | bevel(top_rim,0.14)
+f2 = box(8,0.5,0.62,z0=0) | bevel(top_rim,0.14)
+g3 = box(0.36,0.62,0.06,z0=0) | bevel(top_rim,0.02)
+f4 = box(0.16,8,0.3,z0=0) | bevel(top_rim,0.06)
+l5 = box(1.9,1.5,0.1,z0=0) | bevel(top_rim,0.05)
+f6 = box(1.9,0.14,0.14,z0=0) | bevel(top_rim,0.04)
+s7 = cyl(0.11,0.08,segs=6,z0=0) | bevel(top_rim,0.028)

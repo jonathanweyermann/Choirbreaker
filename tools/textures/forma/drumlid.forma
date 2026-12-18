@@ -1,0 +1,8 @@
+# drumlid: written by ../reliefs.py; 4 x 4 units
+d0 = box(4,4,0.02,z0=0) | bevel(top_rim,0.01)
+h1 = cyl(1.95,0.2,segs=40,z0=0) | bevel(top_rim,0.06)
+f2 = pipe(2,1.76,0.4) | move(0,0,0.2)
+l3 = pipe(1.2,1.08,0.1) | move(0,0,0.05)
+s4 = cyl(0.3,0.2,segs=18,z0=0) | bevel(top_rim,0.06)
+s5 = box(0.46,0.1,0.1,z0=0) | bevel(top_rim,0.03)
+s6 = cyl(0.17,0.16,segs=16,z0=0) | bevel(top_rim,0.05)

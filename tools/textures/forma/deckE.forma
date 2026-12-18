@@ -1,0 +1,5 @@
+# deckE: written by ../reliefs.py; 8 x 8 units
+d0 = box(8,8,0.02,z0=0) | bevel(top_rim,0.01)
+h1 = box(1.9,0.56,0.3,z0=0) | bevel(top_rim,0.08)
+l2 = box(1.5,0.07,0.06,z0=0) | bevel(top_rim,0.02)
+s3 = cyl(0.11,0.08,segs=6,z0=0) | bevel(top_rim,0.028)

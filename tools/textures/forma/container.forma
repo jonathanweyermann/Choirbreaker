@@ -1,0 +1,9 @@
+# container: written by ../reliefs.py; 8 x 8 units
+d0 = box(8,8,0.02,z0=0) | bevel(top_rim,0.01)
+h1 = box(0.42,6.7,0.34,z0=0) | bevel(top_rim,0.12)
+h2 = box(1.62,6.7,0.3,z0=0) | bevel(top_rim,0.08)
+f3 = box(8,0.62,0.55,z0=0) | bevel(top_rim,0.12)
+f4 = box(0.34,8,0.55,z0=0) | bevel(top_rim,0.1)
+s5 = cyl(0.1,7,segs=12,axis=y)
+s6 = box(0.36,0.24,0.24,z0=0) | bevel(top_rim,0.06)
+s7 = box(0.8,0.14,0.12,z0=0) | bevel(top_rim,0.04)

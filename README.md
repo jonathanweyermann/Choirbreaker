@@ -187,7 +187,12 @@ A cave can run under natural ground with the hill unbroken above it, opening to 
 
 ### Textures
 
-All surfaces use textures painted in JavaScript at load time, with no image files. Each texture has a color layer, a height layer that becomes a normal map, and a glow layer for lights. Wall panels come in many variants, including consoles, vents, sealed doors, pipes, windows, signs, rust, frosted ice, hive resin, basalt with magma cracks, cargo containers, clean tech panels and void crystal. Floors include tread plate, glowing grates, landing pads, cracked foundry plates, sludge, slag, ice, resin, water, vents and void tiles. The WebGL renderer adds perspective-correct mapping, mipmaps, a low sun, sky light, the ship's headlight, and colored light from shots and explosions. Dirt and color drift are laid over every level in world space, painted lights and hot cracks come and go in broad patches (whole banks of them are dark in a sector on reserve power), lava carries a drifting crust, and each material has its own highlight sharpness. On HIGH and MEDIUM the frame goes through a half-float buffer and one tone curve that keeps the hue of bright light, so explosions and glows stay colored instead of clipping to white. Some sectors have weather (rain and lightning, spores, ash, dust that veils the stars), standing fires, and beams of power from objective targets to what they feed, each going out as its target dies; destroyed machines are left as smoking husks. Floors give off fumes where there is air to hold them: smoke and embers over lava, green vapour over sludge, mist lying on water and along ice caves, and steam from the vents. Fires, burning wrecks and explosions throw real smoke that covers what is behind it. Each frame draws only the parts of a level that are in view, nearest first, and works out the sky only where it shows.
+All surfaces are made at load time, with no image files. Nearly every one is sculpted: its plates, bolts, pipes, rock and wax are solid shapes written in [Forma](https://github.com/wrong-nebula/forma) (see `tools/textures`), and the game draws those shapes from above into a color layer, a height layer that becomes a normal map, and a glow layer for lights, then weathers them. There are no painted signs or stripes. The commonest surfaces come in several builds, of which each sector uses one or two, changing from one stretch of rooms to the next. Rock and ground come in two or three builds as well, such as columns, broken crags or pillow lava for basalt, and each sector is all one build. Their outlines are bent and their faces roughened with noise, so they don't look cut from plate.
+
+The ground gathers cover that suits the world: grass on the reef, in the drum and in the orbital garden, dry scrub in the rift, rubble on the moons, cinders round the lava, frost and snow in the cold sectors, sand drifted over the decks of the dune sectors, vines in the refinery and the docks, roots in the hive and tendrils in the void. It lies in patches and is blended in by height, so it fills the cracks and low places first, and where it is thickest real tufts, stones, ice splinters and roots stand up out of it. It also gathers at the foot of walls, and icicles, vines and roots hang from the ceilings of the sectors that have them. None of it stops the ship or a shot. On LOW graphics the patches are worked out at the corners of the ground instead of at every pixel.
+
+Web workers paint the surfaces ahead of time: those of the first sector behind the opening menu, and those of the next sector while the results of the last one are read. Anything not ready when a sector starts is painted on the spot.
+ Wall panels come in many variants, including consoles, vents, sealed doors, pipes, windows, signs, rust, frosted ice, hive resin, basalt with magma cracks, cargo containers, clean tech panels and void crystal. Floors include tread plate, glowing grates, landing pads, cracked foundry plates, sludge, slag, ice, resin, water, vents and void tiles. The WebGL renderer adds perspective-correct mapping, mipmaps, a low sun, sky light, the ship's headlight, and colored light from shots and explosions. Dirt and color drift are laid over every level in world space, painted lights and hot cracks come and go in broad patches (whole banks of them are dark in a sector on reserve power), lava carries a drifting crust, and each material has its own highlight sharpness. On HIGH and MEDIUM the frame goes through a half-float buffer and one tone curve that keeps the hue of bright light, so explosions and glows stay colored instead of clipping to white. Some sectors have weather (rain and lightning, spores, ash, dust that veils the stars), standing fires, and beams of power from objective targets to what they feed, each going out as its target dies; destroyed machines are left as smoking husks. Floors give off fumes where there is air to hold them: smoke and embers over lava, green vapour over sludge, mist lying on water and along ice caves, and steam from the vents. Fires, burning wrecks and explosions throw real smoke that covers what is behind it. Each frame draws only the parts of a level that are in view, nearest first, and works out the sky only where it shows.
 
 ### Music
 
@@ -257,6 +262,18 @@ python build.py --inject   # and puts the models into the game
 ```
 
 It needs `forma` on the PATH, Python and numpy. A craft that hasn't changed is taken from the cache.
+
+## Surfaces
+
+The surfaces are sculpted in `tools/textures/reliefs.py`, with the basic shapes in `kit.py`. Each is a tile made of pieces, such as a plate, a bolt or a boulder, every one put down in many places. `build.py` runs Forma on each piece and packs the meshes and their places into about 500 KB of text, which `--inject` puts into `play/index.html`. Colors are given in the game, so one tile can serve several materials.
+
+```sh
+cd tools/textures
+python build.py            # writes forma/<tile>.forma and reliefs.b64
+python build.py --inject   # and puts the surfaces into the game
+```
+
+It needs `forma` on the PATH and Python.
 
 ## Autopilot playtest
 

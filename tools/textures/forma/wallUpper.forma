@@ -1,0 +1,7 @@
+# wallUpper: written by ../reliefs.py; 8 x 12 units
+d0 = box(8,12,0.02,z0=0) | bevel(top_rim,0.01)
+h1 = cyl(0.3,12,segs=14,axis=y) | scale(1,1,.8)
+f2 = box(8,0.95,0.42,z0=0) | bevel(top_rim,0.12)
+f3 = box(0.6,12,0.5,z0=0) | bevel(top_rim,0.14)
+s4 = cyl(0.09,0.06,segs=6,z0=0) | bevel(top_rim,0.022)
+f5 = box(8,0.3,0.36,z0=0) | bevel(top_rim,0.1)

@@ -8,13 +8,14 @@ Needs `forma` on the PATH (github.com/wrong-nebula/forma) and numpy. Nothing her
 Packed form, deflated and base64'd: for each craft a name, then four meshes: the hull, the hull's half of
 the parts that come in mirrored pairs, and the same two for the glow. A mesh is corners (12-bit x, y, z over
 the craft's own box, a normal as two bytes, a shade byte with the baked shadow) and triangles (16-bit corner numbers).
-Then a count and that many solid boxes (six corners, 12-bit like the rest): only the structures in structures.py have any.
+Then a count and that many solid boxes (six corners, 12-bit like the rest): only the pieces in structures.py and landmarks.py have any.
 """
 import base64, hashlib, pickle, struct, subprocess, sys, zlib
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
 import craft, structures
+from landmarks import LANDMARKS
 
 HERE = Path(__file__).parent
 FORMA, CACHE = HERE / 'forma', HERE / '.cache'
@@ -86,7 +87,7 @@ def build(fn):
     name, parts = fn.__name__, fn()
     text = f'# {name}: written by ../craft.py. x is to the side, y up, z forward. Parts: h hull, t trim, g glow.\n' + '\n'.join(f'{k} = {v}' for k, v in parts.items()) + '\n'
     source = FORMA / f'{name}.forma'
-    key = hashlib.sha1((text + VERSION).encode()).hexdigest()
+    key = hashlib.sha1((text + VERSION + ('fine' if fn in LANDMARKS else '')).encode()).hexdigest()
     cached = CACHE / f'{name}.pickle'
     source.write_text(text, encoding='utf-8')
     if cached.exists():
@@ -125,12 +126,13 @@ def build(fn):
         P, N, S, T = np.array(P, float).reshape(-1, 3), np.array(N, float).reshape(-1, 3), np.array(S, float), np.array(T, int).reshape(-1, 3)
         if kinds == 'ht' and len(P): S = S * (.22 + .78 * np.clip(shade(P, N, solid, reach), 0, 1))
         out.append((P, N, S, T))
-    if fn in structures.STRUCTURES: out.append(solid_boxes(meshes, paired))
+    if fn in structures.STRUCTURES + LANDMARKS: out.append(solid_boxes(meshes, paired, *((.4, 45) if fn in LANDMARKS else (1.1, 18))))
     cached.write_bytes(pickle.dumps((key, out)))
     return name, out, notes
 
-def solid_boxes(parts, paired, step=1.1, smallest=.5):
+def solid_boxes(parts, paired, step, most, smallest=.5):
     """Boxes that fill each separate piece of the h and t parts: a long or curved piece is cut across into slices.
+    The landmarks stand at ten times their size and more, so theirs are cut finer, or their corners would stick out of them.
     Mirrored halves are boxed one at a time, or an arch whose halves touch would be filled in."""
     boxes = []
     for p, (v, t) in parts:
@@ -149,7 +151,7 @@ def solid_boxes(parts, paired, step=1.1, smallest=.5):
         for k in np.unique(piece):
             tri = v[t[piece == k]]; lo, hi = tri.reshape(-1, 3).min(0), tri.reshape(-1, 3).max(0); size = hi - lo
             if size.max() < smallest: continue
-            axis = int(size.argmax()); cuts = max(1, min(18, int(np.ceil(size[axis] / step))))
+            axis = int(size.argmax()); cuts = max(1, min(most, int(np.ceil(size[axis] / step))))
             if np.prod(size) < 1.3 * abs(np.einsum('ij,ij->i', tri[:, 0], np.cross(tri[:, 1], tri[:, 2])).sum() / 6): cuts = 1
             a, b = tri.reshape(-1, 3), tri[:, [1, 2, 0]].reshape(-1, 3); edges = np.linspace(lo[axis], hi[axis], cuts + 1)
             for e0, e1 in zip(edges, edges[1:]):
@@ -185,7 +187,7 @@ def pack(name, meshes, boxes=()):
 
 if __name__ == '__main__':
     raw, total = bytearray(), 0
-    with ProcessPoolExecutor(12) as pool: built = list(pool.map(build, craft.CRAFT + structures.STRUCTURES))
+    with ProcessPoolExecutor(12) as pool: built = list(pool.map(build, craft.CRAFT + structures.STRUCTURES + LANDMARKS))
     for name, meshes, notes in built:
         meshes, boxes = meshes[:4], (meshes[4] if len(meshes) > 4 else [])
         if boxes: notes = [f'{len(boxes)} solid boxes', *notes]

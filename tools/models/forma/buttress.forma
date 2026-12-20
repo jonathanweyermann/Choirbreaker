@@ -1,0 +1,6 @@
+# buttress: written by ../craft.py. x is to the side, y up, z forward. Parts: h hull, t trim, g glow.
+h_rib = extrude2d([(-1.05,-0.8),(-0.95,0.5),(-0.55,1.6),(-0.46,2.7),(-0.2,3.25),(0.85,3.3),(0.95,3.05),(0.12,3),(0.12,-0.8)], z0=-0.31, z1=0.31) | bevel(all,0.05) | rot(0,-90,0)
+t_foot = box(1.0,.7,1.2) | bevel(all,.14) | move(0,-.15,-.62)
+g_lamp = box(0.2,0.9,0.06) | rot(6,0,0) | move(0,2.05,-0.62)
+t_pipe = tube([(0.5,-0.6,-0.16),(0.5,2.9,-0.16),(0.5,3.14,0.1),(0.5,3.14,0.8)], r=0.1)
+h_plate = box(1.5,1.0,.3) | bevel(all,.1) | move(0,1.15,-.2)

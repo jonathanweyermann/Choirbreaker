@@ -12,17 +12,17 @@ Open `play/index.html` in a browser that supports WebGL 2. No installation or we
 
 **Options:** the OPTIONS button in the menu has music and effects volume, mouse and gamepad speed, screen shake, the view (nose, cockpit or chase), mouse and gamepad pitch (normal or inverted) and every key. Click an action and press its new key; a key taken from another action is named so you can give that one another. Esc and the mouse buttons are fixed. Options are kept in the save, so a save code carries them too. New pilots start with normal mouse pitch; a save from before this option existed keeps the inverted pitch it had.
 
-**Gamepad:** a standard pad (Xbox or PlayStation layout) works as soon as you press a button on it. The right stick steers and the left stick strafes. RT fires, LT launches missiles, RB accelerates, LB brakes (double-tap to flip), and holding A gives full thrust. L3 and R3 roll, Y shows the map and START opens the menu. A tap of BACK shows the way, and holding it changes the view. B dashes the way the left stick points, the D-pad fires aegis (up), EMP (right), overdrive (down) and turncoat (left), and X the singularity. In menus the D-pad moves and A presses; after a crash A restarts from the checkpoint and X from the sector's start.
+**Gamepad:** a standard pad (Xbox or PlayStation layout) works as soon as you press a button on it. The right stick steers and the left stick strafes. RT fires, LT launches missiles, RB accelerates, LB brakes (double-tap to flip), and holding A gives full thrust. L3 and R3 roll, Y shows the map and START opens the menu. A tap of BACK shows the way, and holding it changes the view. B dashes the way the left stick points, the D-pad fires aegis (up), EMP (right), overdrive (down) and turncoat (left), and X switches weapons (hold it for the singularity). In menus the D-pad moves and A presses; after a crash A restarts from the checkpoint and X from the sector's start.
 
 **Difficulty:** Easy spawns about two thirds as many enemies, lets 60% of incoming damage through, and enemies aim where you are. Normal enemies aim partly ahead of a moving ship. Hard spawns 30% more enemies, deals 35% more damage, and enemies lead their shots almost fully. Changing it mid-flight changes damage and aim at once, and enemy numbers from the next sector you start.
 
-**Progress** is saved in the browser (localStorage) as you enter each sector: the last sector you flew, your difficulty, the cannon, launcher and missiles you last entered each sector with, and the best cannon and launcher you have ever reached (shown in the menu's tier list). Picking a sector from the menu starts it with that loadout and a full hull. Move the mouse to steer. Hold the left mouse button to fire the cannon, and press C to launch seeker missiles. Hold the right mouse button for full thrust; when you let go the ship drops back to the speed it had before. The weapons make short synthesized sounds.
+**Progress** is saved in the browser (localStorage) as you enter each sector: the last sector you flew, your difficulty, the launcher and missiles you last entered each sector with, and the best weapons you have ever reached (shown in the menu's tier list). Your level, weapons and skills belong to the campaign and are saved at every kill. Picking a sector from the menu starts it with all of that and a full hull. Move the mouse to steer. Hold the left mouse button to fire the cannon, and press C to launch seeker missiles. Hold the right mouse button for full thrust; when you let go the ship drops back to the speed it had before. The weapons make short synthesized sounds.
 
-The keyboard controls, all of which can be changed in OPTIONS, are W/A/S/D to strafe up, left, down, and right, Up to pitch down, Down to pitch up, Left/Right to turn, Q/E to roll, X to accelerate, Z to brake, F/J to fire, C to launch a missile, Tab to toggle the map, G to show the way, V to change the view, P to pause, and M to toggle music. Keys 1 to 5 fire any active powers you have bought (see Upgrades). Space also accelerates. Shoot hostile ships and the explosive barrels on the floor; barrel blasts also damage nearby enemies. The sky is visible, but a flight boundary prevents escape above the walls. Solid walls block your view and shots. The cockpit shows radar, shield, hull, speed, heading, altitude, sector, cannon tier, missile count (with the salvo size once the launcher is upgraded), target counts, and the name of the current area. A blue shield soaks up the first few hits before the hull takes damage; it holds about a third of a full hull, starts recharging four seconds after the last hit, and refills at 7% a second. Every hit shakes the view, harder for bigger hits. Hits that only reach the shield flash the screen edge blue with a crackling force-field sound; hits that reach the hull land with a heavy metal crunch, shake the view harder and wash the screen red. An arc round the reticle shows which way to turn to face whoever hit you, blue if the shield took it and red if the hull did, with a second arc outside it when they are behind you and a thin ring when they are dead ahead. Your own shots mark the reticle too: short pale ticks and a tick of sound for a hit, flat blue bars for a shot a shield stopped, and a red burst with a two-note chime for a kill. If the hull reaches zero you are destroyed. Opening any gate or destroying a boss saves a checkpoint, so press R (or tap FIRE on a touch screen) to restart from the last one: the enemies you destroyed stay destroyed, used barrels and pickups stay gone, opened gates stay open, and you get back the loadout you had then with at least 60% hull. Shift+R restarts the sector from its start with the loadout you entered it with.
+The keyboard controls, all of which can be changed in OPTIONS, are W/A/S/D to strafe up, left, down, and right, Up to pitch down, Down to pitch up, Left/Right to turn, Q/E to roll, X to accelerate, Z to brake, F/J to fire, C to launch a missile, Tab to toggle the map, G to show the way, V to change the view, T or the mouse wheel to switch weapons, P to pause, and M to toggle music. Keys 1 to 5 fire any active powers you have bought (see Upgrades). Space also accelerates. Shoot hostile ships and the explosive barrels on the floor; barrel blasts also damage nearby enemies. The sky is visible, but a flight boundary prevents escape above the walls. Solid walls block your view and shots. The cockpit shows radar, shield, hull, speed, heading, altitude, sector, cannon tier, missile count (with the salvo size once the launcher is upgraded), target counts, and the name of the current area. A blue shield soaks up the first few hits before the hull takes damage; it holds about a third of a full hull, starts recharging four seconds after the last hit at 7% a second, and stops at half (see Shield fragments). Every hit shakes the view, harder for bigger hits. Hits that only reach the shield flash the screen edge blue with a crackling force-field sound; hits that reach the hull land with a heavy metal crunch, shake the view harder and wash the screen red. An arc round the reticle shows which way to turn to face whoever hit you, blue if the shield took it and red if the hull did, with a second arc outside it when they are behind you and a thin ring when they are dead ahead. Your own shots mark the reticle too: short pale ticks and a tick of sound for a hit, flat blue bars for a shot a shield stopped, and a red burst with a two-note chime for a kill. If the hull reaches zero you are destroyed. Opening any gate or destroying a boss saves a checkpoint, so press R (or tap FIRE on a touch screen) to restart from the last one: the enemies you destroyed stay destroyed, used barrels and pickups stay gone, opened gates stay open, and you get back the launcher and missiles you had then with at least 60% hull. Shift+R restarts the sector from its start with those you entered it with. Levels earned before the crash are kept either way.
 
 ### Sectors
 
-There are thirty-six sectors in three episodes of twelve, and each episode ends on a boss. Each sector ends at a green warp gate; fly through it to move on to the next sector. The radar always shows the gate's bearing as a blinking green dot, pinned to the rim when the gate is out of range. Each warp repairs 25% of the hull and refills the shield, and your cannon, launcher and missiles carry over. Each sector has its own music, look and sky, with its own banded planet hanging over it, some open with a short objective, and enemies get a little tougher in every later sector, up to about two and a third times as tough in the last. Each warp opens a results screen with the hostiles you destroyed, the secrets you found (hidden panels and reinforced walls), the hull you lost and your time, and a medal for each; the menu keeps your best time and medals for each sector. After the thirty-sixth sector the game shows your run: the sector you started from, the total flight time and the hostiles destroyed. Press R to fly again from the start.
+There are thirty-six sectors in three episodes of twelve, and each episode ends on a boss. Each sector ends at a green warp gate; fly through it to move on to the next sector. The radar always shows the gate's bearing as a blinking green dot, pinned to the rim when the gate is out of range. Each warp repairs 25% of the hull and refills the shield, and your weapons and missiles carry over. Each sector has its own music, look and sky, with its own banded planet hanging over it, some open with a short objective, and enemies get a little tougher in every later sector, up to about two and a third times as tough in the last. Each warp opens a results screen with the hostiles you destroyed, the secrets you found (hidden panels and reinforced walls), the hull you lost and your time, and a medal for each; the menu keeps your best time and medals for each sector. After the thirty-sixth sector the game shows your run: the sector you started from, the total flight time and the hostiles destroyed. Press R to fly again from the start.
 
 #### Episode I: Landfall
 
@@ -104,13 +104,13 @@ Press G (or WAY on a touch screen, or the gamepad's Back button) for a trail of 
 
 ### Endless arena
 
-In the full game the menu also has the arena: waves that never stop, with a boss every fifth wave and repairs and a random upgrade after each. The DAILY arena is the same for everyone that day; RANDOM is different every time. Your best wave is kept, and your campaign is not touched.
+In the full game the menu also has the arena: waves that never stop, with a boss every fifth wave and repairs and a random upgrade after each, a better cannon every other wave and the Longshot from the third. The DAILY arena is the same for everyone that day; RANDOM is different every time. Your best wave is kept, and your campaign is not touched.
 
 ### Bosses
 
 Seven sectors have a boss: sectors 4, 8, 12, 13, 24, 28 and 36. A health bar appears at the top of the screen once it sees you, the boss theme takes over the music, and the gate onward stays sealed until it is destroyed in a chain of explosions.
 
-Bosses **blink** to dodge fire. Once its shield is down and a boss is hit, it shrugs off that shot, vanishes in a violet flash and reappears somewhere else in its arena, at least 18 units away and clear of your ship. For a moment after, it is out of phase and shots pass through it. Its blink then needs seven seconds to recharge, four and a half once it is below 40% hull; on Easy it waits longer, and on Hard it blinks sooner. The first blink comes three seconds after it first takes damage. Hull points, before a sector's own toughness is added: the Cold Keeper has 120, the Overseer 420, the Hive Queen and the brood mother 320, the Sentinel 420, the Carrier 340 and the Herald 600.
+Bosses **blink** to dodge fire. Once its shield is down and a boss is hit, it shrugs off that shot, vanishes in a violet flash and reappears somewhere else in its arena, at least 18 units away and clear of your ship. For a moment after, it is out of phase and shots pass through it. Its blink then needs seven seconds to recharge, four and a half once it is below 40% hull; on Easy it waits longer, and on Hard it blinks sooner. The first blink comes three seconds after it first takes damage. Hull points, before a sector's own toughness is added: the Cold Keeper has 80, the Overseer 176, the Hive Queen and the brood mother 160, the Sentinel 420, the Carrier 340 and the Herald 600.
 
 - **Cold Keeper** (sector 4): a six-legged beetle with ice on its back, frozen by the launch gate until you destroy the core samples. Shots do little while its back is shut. After every third attack it opens its wing cases to cool the furnace inside, and for those seconds it takes double damage. It does not blink.
 - **Spire Overseer** (sector 8): a broad hull that holds the summit hall, shielded by two turret relays that fire bursts at you. It fires five-bolt spreads and, every third volley, a charged beam that trails your ship; below 40% it fires faster and calls in drones.
@@ -148,7 +148,7 @@ The ship carries its guns where you can see them, and each cannon tier fits diff
 
 Pick up a green crystal to repair 35% of the hull. A pink crystal adds six seeker missiles (up to 24).
 
-An amber crystal upgrades the neutron cannon one tier. Amber crystals collected at the top tier repair 15% of the hull instead. The menu lists every tier you have found. On the curved sectors, the moons and the cylinders, bolts and the rail fly straight as you see them, so they go where the reticle points instead of following the ground's curve.
+An amber crystal is worth 200 experience (see Levels); the cannon itself improves as you level up. The menu lists every tier you have found. On the curved sectors, the moons and the cylinders, bolts and the rail fly straight as you see them, so they go where the reticle points instead of following the ground's curve.
 
 | Tier | Name | What it fires |
 | --- | --- | --- |
@@ -170,11 +170,47 @@ A violet crystal upgrades the missile launcher (and adds four missiles):
 
 Each shot uses one missile, however many the salvo holds. Keep an enemy near the reticle and an amber LOCKING square closes in on it, turning into a red LOCKED square once the lock is held. Missiles fired then home on that enemy (and any extra salvo missiles on others ahead of you), and a green TRACKING square follows each target until the missile hits. Missiles hit hard, damage nearby enemies, and set off barrels; with nothing ahead, they fly straight.
 
-Main routes carry enough upgrades to reach the top tiers by the later sectors; secret rooms carry more, so thorough pilots get there sooner.
+Main routes and secret rooms carry violet crystals, and secret rooms carry extra amber ones, so thorough pilots grow faster.
+
+The second weapon, the **Longshot**, comes with level 3. Hold fire to charge it until the ring round the reticle closes, then let go: an instant beam goes through everything in line out to the first wall. It cannot fire while it reloads, and the cannon is silent while it is out. Two shots break a reinforced wall. It wakes whatever it hits and everything near that.
+
+| Rank | Damage | Charge | Reload | Also |
+| --- | --- | --- | --- | --- |
+| I | 6 | 0.9 s | 1.6 s | |
+| II | 8 | 0.8 s | 1.4 s | |
+| III | 10 | 0.8 s | 1.3 s | a 2x scope while it charges |
+| IV | 13 | 0.7 s | 1.2 s | |
+| V | 16 | 0.7 s | 1.1 s | a 4x scope |
+| VI | 20 | 0.6 s | 1 s | |
+| VII | 26 | 0.5 s | 0.9 s | goes through carried shields |
+
+### Shield fragments
+
+Left alone, the shield recharges to half and no further. The rest has to be won: a hostile destroyed within 30 units bursts into blue fragments that fly to the ship and fill the shield, 3 points for a small one, 8 for a big one and 17 for a boss, out of 34. Nothing comes from kills further off, or from mites, mines and anything hatched or called in during the fight (in the arena, where everything is called in, they all count). A warp still refills the shield.
+
+### Levels
+
+Kills earn experience, which the campaign keeps from sector to sector, through crashes and restarts and when the game is closed. The first level takes 900 points, about fifty kills, and each one after it 45 more than the last: around a hundred kills in the middle of the campaign.
+
+| Hostile | Experience |
+| --- | --- |
+| Drone, hunter | 10 |
+| Skimmer, sentry | 15 |
+| Phantom, striker, lancer, miner | 20 |
+| Aegis | 25 |
+| Warden, brood | 30 |
+| Courier | 60 |
+| Bosses | 150 to 400 |
+
+Elites are worth double, and an amber crystal 200. Mites, mines and anything hatched or called in are worth nothing.
+
+A level-up pauses the flight and opens its screen. What it brings goes round in turn: a skill point, the Longshot (new at first, a rank better after that), another skill point, and the next cannon tier. Once a weapon is at its best, its turn is a skill point instead. A pilot who destroys about three quarters of what they meet reaches the top cannon in the last third of the campaign.
+
+Picking a sector you have not reached from the menu raises you to about the level a pilot would have by then. New Game starts the level over, and asks first. Saves from before levels existed are given a level to match the sector they had reached, and keep the skills they had bought.
 
 ### Upgrades
 
-Finishing a sector earns one upgrade point, and the upgrade bay opens before the next briefing. Spend the point on a rank in a power or keep it for later; points spent there are fixed. Sector N is flown with N - 1 points, so a full campaign earns 35 points: the build is a choice through the first two episodes, and the 30 ranks on offer can all be filled late in the third. Picking any sector but the first from the menu opens the same screen as a test loadout, with N - 1 points to assign freely before it begins: sector 22 gets 21. A sector remembers the build it was last entered with. New Game clears it. The bar above the cockpit shows what you own and what is ready, and on a touch screen each power gets its own button.
+Every other level-up earns a skill point (see Levels). Spend it on a rank in a power or keep it for later; points spent during a flight are fixed. A full campaign earns about half of the 30 ranks on offer, so a build is a choice. Picking a sector from the menu opens the same screen with every point you have earned, to assign again as you like. The bar above the cockpit shows what you own and what is ready, and on a touch screen each power gets its own button.
 
 A power opens once the one above it in its branch is at rank 2, and the singularity charge once any two tier 3 powers are.
 

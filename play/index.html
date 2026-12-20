@@ -54,7 +54,7 @@
     .chip.wait b { color: #5d7480; }
     body.touch .powers { bottom: 100px; gap: 3px; }
     body.touch .chip { font-size: 8px; padding: 2px 4px; }
-    .touch-ui > .power-buttons { left: 50%; top: 40px; transform: translateX(-50%); display: flex; gap: 6px; pointer-events: none; }
+    .touch-ui > .power-buttons { left: 50%; top: 64px; transform: translateX(-50%); display: flex; gap: 6px; pointer-events: none; }
     .power-buttons .tbutton { position: static; pointer-events: auto; touch-action: none; width: 46px; }
     .warp { position: absolute; inset: 0; background: radial-gradient(#f2fff8, #8dffc8 45%, #1a6a52); opacity: 0; }
     .controls { position: absolute; left: 28px; right: 28px; bottom: 9px; color: #8a9ca6; font-size: 10px; line-height: 1.4; letter-spacing: .05em; text-align: center; white-space: nowrap; overflow: hidden; }
@@ -204,6 +204,11 @@
     .rank.owned { border-color: #75edff; background: #14394a; color: #d7f9ff; }
     .rank .up { color: #f0a65c; }
     .rank .new { color: #7dff9a; }
+    .weapon-ranks { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+    .rank.now { border-color: #f0a65c; box-shadow: 0 0 14px #f0a65c44; }
+    .upgrade-tree[hidden], .upgrade-capstone[hidden], .upgrade-points[hidden] { display: none; }
+    .hull.shield .meter { position: relative; }
+    .hull.shield .meter::after { content: ''; position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: #d7f9ff; }
     .menu h2.briefing-head { margin: 0 0 6px; }
     .menu h1.briefing-title { font-size: 15px; letter-spacing: .24em; }
     #intro, #briefing, #upgrades, #results { background: radial-gradient(#06121cf0, #02060bfb); }
@@ -270,7 +275,7 @@
           <p id="keyNote"></p>
         </div>
         <h2 id="padHead">GAMEPAD</h2>
-        <p>Right stick steers, left stick strafes. RT fires, LT launches missiles, RB speeds up, LB brakes, hold A for full thrust. L3 and R3 roll, Y shows the map, BACK shows the way to the objective, START opens this menu. Once bought: B dashes the way the left stick points, the D-pad fires AEGIS (up), EMP (right), OVERDRIVE (down) and TURNCOAT (left), and X the SINGULARITY. In menus, the D-pad moves and A presses.</p>
+        <p>Right stick steers, left stick strafes. RT fires, LT launches missiles, RB speeds up, LB brakes, hold A for full thrust. L3 and R3 roll, Y shows the map, BACK shows the way to the objective, START opens this menu. Once bought: B dashes the way the left stick points, the D-pad fires AEGIS (up), EMP (right), OVERDRIVE (down) and TURNCOAT (left), X switches weapons and holding X fires the SINGULARITY. In menus, the D-pad moves and A presses.</p>
         <div class="row"><button id="resetOptions">RESET ALL OPTIONS</button></div>
       </div>
       <h2 id="graphicsHead">GRAPHICS</h2>
@@ -291,7 +296,8 @@
       <p id="saveNote">Moves your progress between the browser and the downloaded game, or to another computer.</p>
       <h2 id="upgradeHead">UPGRADES</h2>
       <div class="arsenal" id="upgradeList"></div>
-      <p id="menuNote">Sectors unlock as you reach them, and start with the cannon, launcher and missiles you last entered them with; the time shown is your best run. Press Esc during flight to open this menu.</p>
+      <div class="row" style="margin-top: 10px"><button class="primary" id="spendButton" hidden>SPEND POINTS</button></div>
+      <p id="menuNote">Sectors unlock as you reach them, and start with the launcher and missiles you last entered them with. Your level, weapons and skills are the campaign's and come with you; the time shown is your best run. Press Esc during flight to open this menu.</p>
       <p id="touchNote" hidden>Touch: drag the left stick to steer; push up to climb (PITCH flips this), and the nose levels out when you let go. Hold THRUST or BRAKE to change speed; it stays where you leave it. Hold FIRE to shoot, tap MSL for a missile.</p>
     </div>
   </div>
@@ -411,12 +417,12 @@
     const ship = { position: [0, -4, 0], yaw: 0, pitch: 0, roll: 0, speed: 8, strafe: [0, 0] };
     let shipVelocity = [0, 0, 0];
     // ?debug test switches: hold stops the frame loop advancing the game (a test steps it instead), god turns off damage.
-    const debugFlags = { hold: false, god: false };
+    const debugFlags = { hold: false, god: false, quiet: false };
     const STRAFE_SPEED = 14;
     let width = 0, height = 0, dpr = 1, lastTime = performance.now(), time = 0, paused = false, impactTimer = 0, hitTimer = 0, muzzleTimer = 0, fireCooldown = 0, lastFired = -9, wallCooldown = 0, health = 100, barrelsDestroyed = 0, kills = 0, destroyed = false, mouseFiring = false, audioContext = null, musicBus = null, musicOn = true, musicStep = 0, musicNextTime = 0;
     let effectsBus = null, musicIn = null, reverbIn = null, delayIn = null, driveIn = null, pumpIn = null, noiseBuffer = null, musicIntensity = 0;
     let shield = 34, shieldDelay = 0, shieldGlow = 0, redFlash = 0, trauma = 0, missileAmmo = 0, levelMissiles = 0, missileCooldown = 0, missileRequest = false, lockTarget = null, lockTimer = 0;
-    let sludgeCooldown = 0, weaponLevel = 1, levelWeapon = 1, launcherLevel = 1, levelLauncher = 1, railCount = 0, finished = false, warpTimer = 0, warpGlow = 0, noticeTimer = 0, storyTimer = 0;
+    let sludgeCooldown = 0, weaponLevel = 1, sniperLevel = 0, gunMode = 'cannon', launcherLevel = 1, levelLauncher = 1, railCount = 0, finished = false, warpTimer = 0, warpGlow = 0, noticeTimer = 0, storyTimer = 0;
     let seed = 0x5eed;
     const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 0x100000000; };
     const range = (a, b) => a + random() * (b - a);
@@ -4718,7 +4724,9 @@
     // Enemies get a little tougher in each later sector, up to 2.35 times as tough in the last; bosses and their parts,
     // mites and mines do not.
     // Arena foes toughen with the waves instead.
-    const toughness = (type) => arena ? (ENEMY_TYPES[type].boss ? 0.55 : 1) + arena.wave * 0.035 : ENEMY_TYPES[type].boss || ['pylon', 'node', 'relay', 'egg', 'core', 'mite', 'mine'].includes(type) ? 1 : 1 + 1.35 * levelIndex / (LEVELS.length - 1);
+    // The first bosses, and the first courier, are met with the early cannons.
+    const EARLY_EASE = { keeper: 0.67, overseer: 0.42, queen: 0.5 };
+    const toughness = (type) => arena ? (ENEMY_TYPES[type].boss ? 0.55 : 1) + arena.wave * 0.035 : type === 'courier' && levelIndex < 12 ? 0.6 : EARLY_EASE[type] ? EARLY_EASE[type] : ENEMY_TYPES[type].boss || ['pylon', 'node', 'relay', 'egg', 'core', 'mite', 'mine'].includes(type) ? 1 : 1 + 1.35 * levelIndex / (LEVELS.length - 1);
     // The sentinel cannot be hurt while any of its shield pylons stand.
     const pylonsLeft = () => enemies.filter(e => e.type === 'pylon' && e.hp > 0).length;
     // wrecks: fuel vats and pumps left burning where they were destroyed.
@@ -5020,7 +5028,7 @@
     }
     function startArena(seed, daily) {
       arena = { seed, daily, level: arenaLevel(seed), next: layout(seed ^ 0x5bd1e995), wave: 0, queue: [], spawnIn: 0, rest: 3.5, score: 0, chain: 1, chainLeft: 0, kills: 0, lostAt: 0 };
-      setRanks(null); weaponLevel = 2; missileAmmo = 6; launcherLevel = 1;
+      setRanks(null); weaponLevel = 2; sniperLevel = 0; gunMode = 'cannon'; missileAmmo = 6; launcherLevel = 1;
       startRun(0); loadLevel(ARENA_INDEX, 100);
     }
     function enterArena(seed, daily) {
@@ -5077,6 +5085,7 @@
       arena.score += bonus; arena.rest = 6;
       health = Math.min(100, health + 25); missileAmmo = Math.min(MISSILE_MAX, missileAmmo + 4);
       if (arena.wave % 2 === 0 && weaponLevel < WEAPONS.length) { weaponLevel++; gains.push(`CANNON ${WEAPONS[weaponLevel - 1].name}`); }
+      if (arena.wave % 2 === 1 && arena.wave > 1 && sniperLevel < SNIPERS.length) { sniperLevel++; gains.push(`${sniperLevel === 1 ? `NEW WEAPON: ${SNIPER_NAME} (${swapHint()})` : `${SNIPER_NAME} ${SNIPERS[sniperLevel - 1].name}`}`); resetPowers(); }
       if (arena.wave % 4 === 0 && launcherLevel < LAUNCHERS.length) { launcherLevel++; gains.push(`LAUNCHER ${LAUNCHERS[launcherLevel - 1].name}`); }
       const open = UPGRADES.filter(upgrade => ranks[upgrade.id] < 3 && upgradeOpen(upgrade));
       if (open.length) { const upgrade = open[Math.floor(arena.next() * open.length)]; ranks[upgrade.id]++; resetPowers(); gains.unshift(`${upgrade.name} ${'I'.repeat(ranks[upgrade.id])} // ${useOf(upgrade)}`); }
@@ -5132,7 +5141,8 @@
       const medals = LEVELS.reduce((sum, def) => sum + medalsOf(save.sectors[def.title]).filter(Boolean).length, 0);
       screenOpen = 'results'; paused = true; mouseFiring = false; keys.clear(); releaseTouch(); releasePad();
       if (document.pointerLockElement) document.exitPointerLock();
-      document.getElementById('resultsKicker').textContent = `SECTOR ${levelIndex + 1} CLEAR`;
+      const episode = EPISODES[episodeIndexOf(levelIndex)], closed = !LEVELS[levelIndex + 1] || EPISODES[episodeIndexOf(levelIndex + 1)] !== episode;
+      document.getElementById('resultsKicker').textContent = `SECTOR ${levelIndex + 1} CLEAR${closed ? ` // ${episode.name} COMPLETE // ${episode.title}` : ''}`;
       document.getElementById('resultsTitle').textContent = `${level.name} ${level.title}`;
       document.getElementById('resultsRows').replaceChildren(...results.rows.map(([name, value, grade, note]) => {
         const row = document.createElement('div'), head = document.createElement('span'), figure = document.createElement('b'), small = document.createElement('small');
@@ -5145,7 +5155,7 @@
     resultsDone.addEventListener('click', () => {
       if (screenOpen !== 'results') return;
       screenOpen = null; resultsScreen.classList.remove('show');
-      if (levelIndex + 1 < LEVELS.length) { loadLevel(levelIndex + 1, Math.min(100, health + 25)); showUpgrades(false); }
+      if (levelIndex + 1 < LEVELS.length) { loadLevel(levelIndex + 1, Math.min(100, health + 25)); bayNext = 'briefing'; leaveBay(); }
       else { paused = false; finishGame(); }
     });
 
@@ -5515,7 +5525,7 @@
     };
     const gateAt = (p) => gates.find(g => !g.opening && p[0] > g.x0 - 0.5 && p[0] < g.x1 + 0.5 && p[2] > g.z0 - 0.5 && p[2] < g.z1 + 0.5);
     const shots = [], enemyShots = [], explosions = [], particles = [], missiles = [], enemyMissiles = [];
-    const LOCK_TIME = 0.45, MISSILE_MAX = 24, SHIELD_MAX = 34;
+    const LOCK_TIME = 0.45, MISSILE_MAX = 24, SHIELD_MAX = 34, SHIELD_REST = 0.5;
 
     function createTextures() {
       let state = 0x71ea, fieldSeed = 17;
@@ -8427,6 +8437,7 @@
         if (action === 'map') mapOpen = !mapOpen;
         if (action === 'way') showWay();
         if (action === 'view') nextView();
+        if (action === 'swap') switchGun();
         if (action === 'pause') { paused = !paused; pausedText.classList.toggle('show', paused); }
         if (action === 'music') { musicOn = !musicOn; musicText.textContent = musicOn ? 'ON' : 'OFF'; musicNextTime = 0; applyVolumes(); }
         if (action === 'restart' && (destroyed || finished)) resetGame(event.shiftKey);
@@ -8441,6 +8452,13 @@
     // Switching apps or tabs pauses into the menu, which matters on phones where there is no mouse capture to lose.
     document.addEventListener('visibilitychange', () => { if (document.hidden && started && !menuOpen && !screenOpen && !destroyed && !finished) openMenu(); });
     canvas.addEventListener('contextmenu', (event) => event.preventDefault());
+    // The wheel switches weapons; a spin of it counts once.
+    let wheeledAt = 0;
+    window.addEventListener('wheel', (event) => {
+      if (menuOpen || screenOpen || paused || document.pointerLockElement !== canvas || Math.abs(event.deltaY) < 1) return;
+      const now = performance.now(), fresh = now - wheeledAt > 180;
+      wheeledAt = now; if (fresh) switchGun();
+    }, { passive: true });
     canvas.addEventListener('pointerdown', (event) => {
       if (event.pointerType === 'touch') return;
       if (event.button === 2) { startBoost(); ensureAudio(); return; }
@@ -8472,7 +8490,7 @@
     document.addEventListener('mousemove', (event) => {
       if (document.pointerLockElement !== canvas || paused || destroyed) return;
       if (event.movementX || event.movementY) setDevice('keys');
-      const rate = 0.0025 * option('mouse');
+      const rate = 0.0025 * option('mouse') / scope.zoom;
       ship.yaw += event.movementX * rate;
       ship.pitch = clamp(ship.pitch + event.movementY * rate * (option('invertMouse') ? 1 : -1), -1.35, 1.35);
     });
@@ -8480,7 +8498,7 @@
     // Gamepads are read once a frame. `held` lists the actions its buttons are holding; `was` is what was pressed last frame.
     const padState = { steerX: 0, steerY: 0, moveX: 0, moveY: 0, held: new Set(), was: new Set(), boost: false, found: false };
     const PAD_HOLD = { 4: 'brake', 5: 'thrust', 6: 'missile', 7: 'fire', 10: 'rollLeft', 11: 'rollRight' };
-    const PAD_POWERS = { 12: 'aegis', 15: 'emp', 13: 'overdrive', 14: 'turncoat', 2: 'singularity' };
+    const PAD_POWERS = { 12: 'aegis', 15: 'emp', 13: 'overdrive', 14: 'turncoat' };
     function releasePad() {
       if (padState.boost) endBoost();
       Object.assign(padState, { steerX: 0, steerY: 0, moveX: 0, moveY: 0, boost: false }); padState.held.clear();
@@ -8517,6 +8535,10 @@
         if (now.has(8)) { if (!padState.backAt) padState.backAt = time; else if (padState.backAt > 0 && time - padState.backAt > 0.45) { padState.backAt = -1; nextView(); } }
         else { if (padState.backAt > 0) showWay(); padState.backAt = 0; }
         for (const i in PAD_POWERS) if (tapped(+i)) usePower(PAD_POWERS[i]);
+        // A tap of X switches weapons and holding it fires the singularity; with only one weapon a tap fires it.
+        if (tapped(2) && !sniperLevel) usePower('singularity');
+        else if (now.has(2) && sniperLevel) { if (!padState.swapAt) padState.swapAt = time; else if (padState.swapAt > 0 && time - padState.swapAt > 0.4) { padState.swapAt = -1; usePower('singularity'); } }
+        else { if (padState.swapAt > 0) switchGun(); padState.swapAt = 0; }
         if (tapped(9)) { openMenu(); if (document.pointerLockElement) document.exitPointerLock(); }
       }
       padState.was = now;
@@ -9371,11 +9393,11 @@
       });
       ship.position = level.start.slice(); ship.yaw = level.yaw; ship.pitch = 0; ship.roll = 0; ship.speed = 8; ship.strafe = [0, 0];
       hudTimer = 0; // the HUD shows the new sector's objective and counts on the first frame, not the last sector's
-      health = startHealth; levelWeapon = weaponLevel; levelMissiles = missileAmmo; levelLauncher = launcherLevel; rails.length = 0; railCount = 0; shield = SHIELD_MAX; shieldDelay = 0;
+      health = startHealth; levelMissiles = missileAmmo; levelLauncher = launcherLevel; rails.length = 0; railCount = 0; shield = SHIELD_MAX; shieldDelay = 0;
       missiles.length = 0; enemyMissiles.length = 0; lockTarget = null; lockTimer = 0;
       barrelsDestroyed = 0; kills = 0; destroyed = false; finished = false; sludgeCooldown = 0; paused = menuOpen || !!screenOpen; mouseFiring = false;
       impactTimer = 0; hitTimer = 0; muzzleTimer = 0; fireCooldown = 0; wallCooldown = 0; warpTimer = 0; redFlash = 0; trauma = 0; storyTimer = 0; hitArcs.length = 0; mark.life = 0;
-      shots.length = 0; enemyShots.length = 0; explosions.length = 0; particles.length = 0; impacts.length = 0; trails.length = 0; wakes.length = 0;
+      shots.length = 0; enemyShots.length = 0; fragments.length = 0; rigScope(); explosions.length = 0; particles.length = 0; impacts.length = 0; trails.length = 0; wakes.length = 0;
       Object.assign(rig, { heat: 0, kick: 0 }); settleRig();
       gameOverText.classList.remove('show'); pausedText.classList.remove('show');
       bossBlast = null; resetMap(); secondTrack = false; setTrack(menuOpen || screenOpen ? 'menu' : sectorTrack());
@@ -9404,10 +9426,10 @@
     const option = (name) => typeof save.options[name] === typeof OPTIONS[name] ? save.options[name] : OPTIONS[name];
     // Where the ship is flown from: the nose, the pilot's seat, or behind the ship.
     const VIEWS = { nose: 'NOSE', cockpit: 'COCKPIT', chase: 'CHASE' };
-    const viewMode = () => VIEWS[option('view')] ? option('view') : 'nose';
+    const viewMode = () => VIEWS[option('view')] && !scoped() ? option('view') : 'nose';
     function showView() { for (const name in VIEWS) document.body.classList.toggle(`view-${name}`, viewMode() === name); }
     function nextView() {
-      const names = Object.keys(VIEWS); setOption('view', names[(names.indexOf(viewMode()) + 1) % names.length]);
+      rigScope(); const names = Object.keys(VIEWS); setOption('view', names[(names.indexOf(viewMode()) + 1) % names.length]);
       showView(); settleRig(); notice(`VIEW // ${VIEWS[viewMode()]}`, 1.2);
     }
     function setOption(name, value) {
@@ -9419,7 +9441,7 @@
       fire: ['FIRE', 'f', 'j'], missile: ['MISSILE', 'c'], thrust: ['ACCELERATE', 'x', ' '], brake: ['BRAKE', 'z'],
       strafeUp: ['STRAFE UP', 'w'], strafeLeft: ['STRAFE LEFT', 'a'], strafeDown: ['STRAFE DOWN', 's'], strafeRight: ['STRAFE RIGHT', 'd'],
       pitchUp: ['PITCH UP', 'arrowdown'], pitchDown: ['PITCH DOWN', 'arrowup'], turnLeft: ['TURN LEFT', 'arrowleft'], turnRight: ['TURN RIGHT', 'arrowright'],
-      rollLeft: ['ROLL LEFT', 'q'], rollRight: ['ROLL RIGHT', 'e'], map: ['MAP', 'tab'], view: ['CHANGE VIEW', 'v'], way: ['SHOW THE WAY', 'g'], pause: ['PAUSE', 'p'], music: ['MUSIC ON/OFF', 'm'], restart: ['RESTART', 'r'],
+      rollLeft: ['ROLL LEFT', 'q'], rollRight: ['ROLL RIGHT', 'e'], swap: ['SWITCH WEAPON', 't'], map: ['MAP', 'tab'], view: ['CHANGE VIEW', 'v'], way: ['SHOW THE WAY', 'g'], pause: ['PAUSE', 'p'], music: ['MUSIC ON/OFF', 'm'], restart: ['RESTART', 'r'],
       power1: ['AEGIS PULSE', '1'], power2: ['EMP BURST', '2'], power3: ['OVERDRIVE', '3'], power4: ['TURNCOAT HACK', '4'], power5: ['SINGULARITY', '5'],
     };
     const DEFAULT_KEYS = Object.fromEntries(Object.entries(ACTIONS).map(([action, [, ...bound]]) => [action, bound]));
@@ -9480,10 +9502,9 @@
     save.last = Math.max(0, LEVELS.findIndex(def => def.title === save.lastTitle));
     if (!recordOf(save.last)) save.last = 0;
     const writeSave = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch { /* storage may be blocked */ } };
-    // The upgrade tree. A pilot earns one point for each sector cleared, so sector N is flown with N - 1 points, spent one rank
-    // at a time at the end of a sector or kept for later. A power opens once the one above it in its branch is at rank 2, and
-    // the singularity charge once any two tier 3 powers are. Thirty ranks fill the tree, which a pilot can max out late in
-    // the third episode.
+    // The upgrade tree. Skill points come from levelling up (see "Levels"), and are spent one rank at a time or kept for
+    // later. A power opens once the one above it in its branch is at rank 2, and the singularity charge once any two tier 3
+    // powers are. A full campaign earns about half of the thirty ranks, so a build is a choice.
     // Each stat is [label, a value per rank, an optional format]; the game reads the same numbers through stat().
     const pct = (v) => `${Math.round(v * 100)}%`, secs = (v) => `${v} S`;
     const BRANCHES = ['FLIGHT', 'DEFENSE', 'SUPPORT'];
@@ -9516,10 +9537,71 @@
     const setRanks = (build) => { for (const upgrade of UPGRADES) ranks[upgrade.id] = clamp(Math.round((build && build[upgrade.id]) || 0), 0, 3); };
     const tierThrees = () => UPGRADES.filter(upgrade => upgrade.tier === 3 && ranks[upgrade.id] >= 2).length;
     const upgradeOpen = (upgrade) => upgrade.tier === 4 ? tierThrees() >= 2 : !upgrade.needs || ranks[upgrade.needs] >= 2;
+    // ---- Levels --------------------------------------------------------------------------------------------------------------
+    // Kills earn experience, kept in the campaign's save from sector to sector and through every crash and restart. Tougher
+    // types are worth more, elites twice as much, and a level-up crystal a good handful. Only hostiles that belong to the
+    // sector count: anything hatched or called in mid-fight is worth nothing, so nobody can farm a queen.
+    const FOE_XP = { drone: 10, hunter: 10, skimmer: 15, sentry: 15, phantom: 20, striker: 20, lancer: 20, miner: 20, aegis: 25, warden: 30, brood: 30, courier: 60,
+      keeper: 150, overseer: 250, queen: 250, carrier: 250, sentinel: 300, herald: 400 };
+    const CRYSTAL_XP = 200;
+    // The first level takes 900, about fifty kills, and each one after it 45 more than the last.
+    const levelCost = (level) => 900 + 45 * level, xpAt = (level) => 877.5 * level + 22.5 * level * level;
+    // What each sector's hostiles and crystals are worth on Normal, to judge what a pilot picking a later sector would have.
+    const SECTOR_XP = [780, 765, 940, 2010, 980, 1125, 2255, 1305, 1500, 1270, 2095, 1545, 2620, 1380, 2035, 5190, 1580, 1210, 2170, 2310, 2105, 1965, 1180, 1420, 2290, 1510, 2320, 1455, 1265, 1295, 700, 1795, 1295, 2865, 1940, 1345];
+    // Each level-up brings the next of these four in turn: a skill point, the second weapon (new, then better), another skill
+    // point, and a better cannon. When a weapon can't get better its turn is a skill point.
+    const REWARDS = ['skill', 'sniper', 'skill', 'cannon'];
+    function levelOf(xp) { let level = 0; while (xpAt(level + 1) <= xp) level++; return level; }
+    function rewardsUpTo(level) {
+      const got = { cannon: 1, sniper: 0, skill: 0, last: null };
+      for (let k = 0; k < level; k++) {
+        let kind = REWARDS[k % REWARDS.length];
+        if ((kind === 'cannon' && got.cannon >= WEAPONS.length) || (kind === 'sniper' && got.sniper >= SNIPERS.length)) kind = 'skill';
+        got[kind]++; got.last = kind;
+      }
+      return got;
+    }
+    const xpBefore = (index, share) => Math.round(SECTOR_XP.slice(0, index).reduce((sum, xp) => sum + xp, 0) * share);
+    // save.pilot: the experience earned, how many level-ups have been handed out, and any points an older save had spent.
+    function pilot() {
+      if (!save.pilot || !Number.isFinite(save.pilot.xp)) {
+        const reached = Object.keys(save.sectors).length ? Math.max(0, save.last) : 0, xp = xpBefore(reached, 0.75);
+        save.pilot = { xp, seen: levelOf(xp), bonus: 0 };
+        save.pilot.bonus = Math.max(0, ranksSpent(save.ranks || {}) - rewardsUpTo(save.pilot.seen).skill);
+      }
+      return save.pilot;
+    }
+    const pointsEarned = () => rewardsUpTo(pilot().seen).skill + (pilot().bonus || 0), pointsLeft = () => Math.max(0, pointsEarned() - ranksSpent());
+    function syncPilot() {
+      const got = rewardsUpTo(pilot().seen);
+      weaponLevel = got.cannon; sniperLevel = got.sniper; setRanks(save.ranks);
+      if (!sniperLevel) gunMode = 'cannon';
+    }
+    function newCampaign() {
+      arena = null; save.pilot = { xp: 0, seen: 0, bonus: 0 }; save.ranks = null; syncPilot(); missileAmmo = 0; launcherLevel = 1;
+      startRun(0); loadLevel(0, 100); showBriefing();
+    }
+    let levelUpIn = 1.2;
+    const levelsDue = () => !arena && levelOf(pilot().xp) > pilot().seen;
+    function addXp(amount) {
+      if (arena || teaser) return;
+      const due = levelsDue(); pilot().xp += amount; writeSave();
+      if (!due && levelsDue()) { levelUpIn = 1.2; notice(`LEVEL ${levelOf(pilot().xp) + 1}`, 2, true); playLevelUp(); }
+    }
+    function playLevelUp() {
+      if (!audioContext || audioContext.state !== 'running') return;
+      [523, 659, 784, 1047].forEach((freq, k) => { synth(freq, freq, 0.5, 0.05, 'triangle', audioContext.currentTime + k * 0.09); synth(freq * 2, freq * 2, 0.3, 0.018, 'sine', audioContext.currentTime + k * 0.09); });
+    }
+    // Hands out the next level-up and returns what it was.
+    function takeLevel() {
+      pilot().seen++; save.ranks = { ...ranks }; syncPilot(); resetPowers(); noteArsenal();
+      return rewardsUpTo(pilot().seen).last;
+    }
+
     // The arsenal remembers the best cannon and launcher tiers ever reached, for the menu's tier list.
     function noteArsenal() {
       const best = save.best || (save.best = { weapon: 1, launcher: 1 });
-      best.weapon = Math.max(best.weapon, weaponLevel); best.launcher = Math.max(best.launcher, launcherLevel);
+      best.weapon = Math.max(best.weapon, weaponLevel); best.sniper = Math.max(best.sniper || 0, sniperLevel); best.launcher = Math.max(best.launcher, launcherLevel);
       writeSave();
     }
     const menu = document.getElementById('menu'), resumeButton = document.getElementById('resumeButton');
@@ -9535,14 +9617,16 @@
     // Testing: every sector can be picked from the menu. A sector not reached yet starts with a loadout a pilot
     // would roughly have by then. Set UNLOCK_ALL to false to lock sectors until they are reached again.
     const UNLOCK_ALL = true;
-    const testKit = (index) => ({ weapon: Math.min(WEAPONS.length, 1 + Math.floor(index / 2)), missiles: Math.min(MISSILE_MAX, index * 2), launcher: index >= 9 ? 3 : index >= 2 ? 2 : 1 });
+    const testKit = (index) => ({ missiles: Math.min(MISSILE_MAX, index * 2), launcher: index >= 9 ? 3 : index >= 2 ? 2 : 1 });
     function startSector(index) {
       startRun(index); arena = null;
-      // A sector keeps the build it was last entered with; failing that the current one carries over if the sector's points cover it.
-      const build = recordOf(index)?.ranks || save.ranks;
-      setRanks(index > 0 && ranksSpent(build || {}) <= index ? build : null);
-      const kit = recordOf(index) || (UNLOCK_ALL && index > 0 ? testKit(index) : { weapon: 1, missiles: 0 });
-      weaponLevel = clamp(kit.weapon, 1, WEAPONS.length); missileAmmo = kit.missiles; launcherLevel = clamp(kit.launcher || 1, 1, LAUNCHERS.length);
+      // The pilot's level is the campaign's, whichever sector is picked. One who jumps ahead is given about the level a
+      // pilot would have by then; a sector already reached asks for less.
+      const me = pilot(), least = xpBefore(index, recordOf(index) ? 0.4 : 0.75);
+      if (me.xp < least) { me.xp = least; me.seen = Math.max(me.seen, levelOf(least)); }
+      syncPilot();
+      const kit = recordOf(index) || (UNLOCK_ALL && index > 0 ? testKit(index) : { missiles: 0 });
+      missileAmmo = kit.missiles || 0; launcherLevel = clamp(kit.launcher || 1, 1, LAUNCHERS.length);
       loadLevel(index, 100);
     }
     const dailyArena = document.getElementById('dailyArena'), randomArena = document.getElementById('randomArena'), arenaNote = document.getElementById('arenaNote'), sectorHead = document.getElementById('sectorHead');
@@ -9581,13 +9665,16 @@
       };
       arsenalList.replaceChildren(
         ...WEAPONS.map((w, i) => tier(w.name, `${w.name} ${w.title}`, w.info, i < best.weapon, i === weaponLevel - 1)),
+        ...SNIPERS.map((s, i) => tier(`${SNIPER_NAME} ${s.name}`, `${SNIPER_NAME} ${s.name}`, sniperInfo(i), i < (best.sniper || 0), i === sniperLevel - 1)),
         ...LAUNCHERS.map((l, i) => tier(`LAUNCHER ${i + 1}`, l.name, l.info, i < best.launcher, i === launcherLevel - 1)));
       upgradeList.replaceChildren(...UPGRADES.filter(upgrade => ranks[upgrade.id]).map(upgrade => {
         const item = document.createElement('div'), head = document.createElement('b'), body = document.createElement('small');
         item.className = 'tier got now'; head.textContent = `${upgrade.name} // RANK ${ranks[upgrade.id]}`; body.textContent = `${useOf(upgrade)}. ${upgrade.info}`;
         item.append(head, body); return item;
       }));
-      upgradeHead.textContent = arena ? `UPGRADES // ${ranksSpent()} RANKS THIS RUN` : `UPGRADES // ${ranksSpent()} OF ${levelIndex} POINTS SPENT`;
+      upgradeHead.textContent = arena ? `UPGRADES // ${ranksSpent()} RANKS THIS RUN` : `LEVEL ${pilot().seen + 1} // ${pilot().xp - xpAt(pilot().seen)} OF ${levelCost(pilot().seen)} XP // ${ranksSpent()} OF ${pointsEarned()} POINTS SPENT`;
+      spendButton.hidden = !!arena || !started || !pointsLeft(); spendButton.textContent = `SPEND ${pointsLeft()} ${pointsLeft() === 1 ? 'POINT' : 'POINTS'}`;
+      newGameAsked = false; newGameButton.textContent = 'NEW GAME';
       // The demo (no license yet) shows Episode I only: sectors 1-4 playable, the rest of it greyed out, and Episodes II and
       // III as one greyed card each. No loadouts are shown. (sectorLocked is defined further down, so guard the first render.)
       let demo = false; try { demo = Number.isFinite(FREE_SECTORS) && sectorLocked(FREE_SECTORS); } catch { /* not defined yet */ }
@@ -9611,15 +9698,15 @@
         label.textContent = `${i + 1}. ${def.name} ${def.title}`;
         const best = kit && kit.best ? ` / ${Math.floor(kit.best / 60)}:${String(kit.best % 60).padStart(2, '0')}` : '';
         const test = !kit && i > 0 && UNLOCK_ALL ? testKit(i) : null;
-        detail.textContent = kit ? `${WEAPONS[clamp(kit.weapon || 1, 1, WEAPONS.length) - 1].name} / ${kit.missiles || 0} MSL${best}`
-          : test ? `TEST // ${WEAPONS[test.weapon - 1].name} / ${test.missiles} MSL` : i === 0 ? 'MK I / 0 MSL' : 'LOCKED';
+        detail.textContent = kit ? `${kit.missiles || 0} MSL${best}`
+          : test ? `TEST // ${test.missiles} MSL` : i === 0 ? '0 MSL' : 'LOCKED';
         if (demo) detail.textContent = i >= FREE_SECTORS ? 'FULL GAME' : best ? `BEST ${best.slice(3)}` : 'DEMO';
         if (kit?.medals) detail.append(...medalsOf(kit).map(medalMark));
         button.append(label, detail);
         // In the demo a sector can be picked again only once it has been finished (it has a best time); CONTINUE carries on.
         button.disabled = demo ? i >= FREE_SECTORS || (i > 0 && !kit?.best) : !kit && i > 0 && !UNLOCK_ALL;
         if (!button.disabled) button.addEventListener('pointerenter', () => paintAhead(surfacesOf(def)));
-        button.addEventListener('click', () => oncePainted(def, () => { startSector(i); i ? showUpgrades(true) : showBriefing(); }));
+        button.addEventListener('click', () => oncePainted(def, () => { startSector(i); showLoadout(); }));
         return head ? [head, button] : [button];
       }));
     }
@@ -9840,9 +9927,9 @@
       if (screenOpen !== 'intro' || !booted) return;
       screenOpen = null; intro.classList.remove('show'); ensureAudio(); openMenu();
     }
-    // The upgrade bay opens at the end of each sector to spend the point just earned. Points already spent there are fixed;
-    // unspent ones carry over. Picking a sector from the menu opens it for testing instead, with the N - 1 points a pilot
-    // would have by sector N, and the whole build can be changed.
+    // The upgrade bay opens at every level-up, in the middle of the flight if need be, which waits. A skill point opens the
+    // tree: points already spent there are fixed and unspent ones carry over. A weapon opens a card of what it now does.
+    // Picking a sector from the menu opens the tree too, and there the whole build can be changed.
     const upgradesScreen = document.getElementById('upgrades'), upgradeTree = document.getElementById('upgradeTree'), upgradeCapstone = document.getElementById('upgradeCapstone');
     const upgradeDetail = document.getElementById('upgradeDetail'), upgradePoints = document.getElementById('upgradePoints'), upgradeDone = document.getElementById('upgradeDone');
     let upgradeFloor = {}, pickedUpgrade = 'reverse';
@@ -9855,7 +9942,7 @@
     }
     function changeRank(id, by) {
       const upgrade = upgradeOf[id];
-      if (by > 0 && ranks[id] < 3 && upgradeOpen(upgrade) && ranksSpent() < levelIndex) ranks[id]++;
+      if (by > 0 && ranks[id] < 3 && upgradeOpen(upgrade) && pointsLeft() > 0) ranks[id]++;
       if (by < 0 && canTakeBack(upgrade)) ranks[id]--;
       pickedUpgrade = id; renderUpgrades();
     }
@@ -9872,8 +9959,8 @@
     }
     const upgradeLink = (text) => { const link = document.createElement('div'); link.className = 'upgrade-link'; link.textContent = text; return link; };
     function renderUpgrades() {
-      const focused = document.activeElement?.dataset?.id, left = levelIndex - ranksSpent();
-      upgradePoints.textContent = `${left} ${left === 1 ? 'POINT' : 'POINTS'} TO SPEND // ${ranksSpent()} OF ${levelIndex} SPENT`;
+      const focused = document.activeElement?.dataset?.id, left = pointsLeft();
+      upgradePoints.textContent = `${left} ${left === 1 ? 'POINT' : 'POINTS'} TO SPEND // ${ranksSpent()} OF ${pointsEarned()} SPENT`;
       upgradeTree.replaceChildren(...BRANCHES.map((name, branch) => {
         const column = document.createElement('div'), head = document.createElement('h2');
         head.textContent = name; column.append(head);
@@ -9903,27 +9990,65 @@
       upgradeDetail.replaceChildren(title, info, list, buttons);
       if (focused) document.querySelector(`.power[data-id="${focused}"]`)?.focus();
     }
-    function showUpgrades(testing) {
-      menuOpen = false; menu.classList.remove('show');
-      screenOpen = 'upgrades'; paused = true; mouseFiring = false; keys.clear(); releaseTouch();
+    // Where the bay leads: on to the briefing between sectors, or back to the flight it interrupted.
+    let bayNext = 'briefing', bayOpenedAt = 0;
+    const upgradeClear = document.getElementById('upgradeClear'), roman = (n) => ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII'][n];
+    function openBay(kicker, title, note, weapon) {
+      menuOpen = false; menu.classList.remove('show'); endBoost(); rigScope();
+      screenOpen = 'upgrades'; paused = true; mouseFiring = false; keys.clear(); releaseTouch(); releasePad();
       if (document.pointerLockElement) document.exitPointerLock();
-      upgradeFloor = testing ? {} : { ...ranks };
-      document.getElementById('upgradeKicker').textContent = testing ? 'TEST LOADOUT' : 'UPGRADE BAY';
-      const closed = !testing && levelIndex === EPISODES[episodeIndexOf(levelIndex)].from && EPISODES[episodeIndexOf(levelIndex) - 1];
-      document.getElementById('upgradeTitle').textContent = testing ? `SECTOR ${levelIndex + 1} // ${levelIndex} POINTS`
-        : closed ? `${closed.name} COMPLETE // ${closed.title} // 1 POINT EARNED` : `SECTOR ${levelIndex} CLEAR // 1 POINT EARNED`;
-      document.getElementById('upgradeNote').textContent = testing ? `A pilot reaching this sector has earned ${levelIndex}. Assign them before it begins.` : 'Spend it now or keep it for later. Points spent here are fixed.';
-      upgradesScreen.classList.add('show'); upgradesScreen.scrollTop = 0;
-      renderUpgrades(); upgradeDone.focus(); setTrack('menu');
+      document.getElementById('upgradeKicker').textContent = kicker; document.getElementById('upgradeTitle').textContent = title; document.getElementById('upgradeNote').textContent = note;
+      for (const part of [upgradeTree, upgradeCapstone, upgradePoints, upgradeClear]) part.hidden = weapon;
+      upgradesScreen.classList.add('show'); upgradesScreen.scrollTop = 0; bayOpenedAt = performance.now();
+      setTrack('menu');
+    }
+    // Opened in the middle of a fight, the bay ignores buttons still being pressed for a moment.
+    const bayJustOpened = () => bayNext === 'flight' && performance.now() - bayOpenedAt < 700;
+    function showUpgrades(mode) {
+      upgradeFloor = mode === 'loadout' ? {} : { ...ranks };
+      const got = pilot().seen + 1;
+      if (mode === 'loadout') openBay('LOADOUT', `SECTOR ${levelIndex + 1} // LEVEL ${got}`, `Cannon ${WEAPONS[weaponLevel - 1].name}${sniperLevel ? `, ${SNIPER_NAME} ${roman(sniperLevel)}` : ''}. Assign your points as you like before the sector begins.`, false);
+      else openBay('LEVEL UP', `LEVEL ${got} // ${mode === 'spend' ? 'SKILL POINTS' : '1 SKILL POINT'}`, 'Spend it now or keep it for later. Points spent here are fixed until you pick a sector from the menu.', false);
+      renderUpgrades(); focusBay();
+    }
+    function focusBay() {
+      if (bayNext !== 'flight') { upgradeDone.focus(); return; }
+      document.activeElement?.blur?.();
+      setTimeout(() => { if (screenOpen === 'upgrades' && upgradesScreen.contains(document.activeElement) === false) upgradeDone.focus(); }, 720);
+    }
+    function showWeaponCard(kind) {
+      const sniper = kind === 'sniper', at = (sniper ? sniperLevel : weaponLevel) - 1, fresh = sniper && at === 0;
+      openBay('LEVEL UP', `LEVEL ${pilot().seen + 1} // ${fresh ? `NEW WEAPON: ${SNIPER_NAME}` : sniper ? `${SNIPER_NAME} ${roman(at + 1)}` : `CANNON ${WEAPONS[at].name} ${WEAPONS[at].title}`}`,
+        sniper ? `Hold fire to charge it, let go to shoot. To switch weapons: ${swapHint()}.` : 'Your main gun, better.', true);
+      const list = document.createElement('div'); list.className = 'upgrade-ranks weapon-ranks';
+      (sniper ? SNIPERS : WEAPONS).forEach((gun, i) => {
+        const cell = document.createElement('div'), head = document.createElement('b'), body = document.createElement('div');
+        cell.className = `rank${i <= at ? ' owned' : ''}${i === at ? ' now' : ''}`;
+        head.textContent = sniper ? `${SNIPER_NAME} ${gun.name}` : `${gun.name} ${gun.title}`; body.textContent = i <= at + 1 ? sniper ? sniperInfo(i) : gun.info : '???';
+        cell.append(head, body); list.append(cell);
+      });
+      upgradeDetail.replaceChildren(list); focusBay();
+    }
+    function showLevelUp() {
+      const kind = takeLevel();
+      if (kind === 'skill') showUpgrades('level'); else showWeaponCard(kind);
+    }
+    function showLoadout() { bayNext = 'briefing'; if (pointsEarned()) showUpgrades('loadout'); else showBriefing(); }
+    function leaveBay() {
+      if (levelsDue()) return showLevelUp();
+      if (bayNext === 'flight') {
+        screenOpen = null; paused = false; lastTime = performance.now(); immuneTimer = Math.max(immuneTimer, 1.5); setTrack(sectorTrack());
+        try { const request = canvas.requestPointerLock(); if (request && request.catch) request.catch(() => {}); } catch { /* click the view to capture the mouse */ }
+      } else if (sectorLocked(levelIndex) && !save.teased) playTeaser(); else showBriefing();
     }
     upgradeDone.addEventListener('click', () => {
-      if (screenOpen !== 'upgrades') return;
+      if (screenOpen !== 'upgrades' || bayJustOpened()) return;
       screenOpen = null; upgradesScreen.classList.remove('show');
-      save.ranks = { ...ranks }; (save.sectors[LEVELS[levelIndex].title] ||= {}).ranks = { ...ranks }; writeSave();
-      resetPowers();
-      if (sectorLocked(levelIndex) && !save.teased) playTeaser(); else showBriefing();
+      save.ranks = { ...ranks }; writeSave(); resetPowers(); leaveBay();
     });
-    document.getElementById('upgradeClear').addEventListener('click', () => { setRanks(upgradeFloor); renderUpgrades(); });
+    const spendButton = document.getElementById('spendButton');
+    spendButton.addEventListener('click', () => { bayNext = 'flight'; showUpgrades('spend'); });
+    upgradeClear.addEventListener('click', () => { setRanks(upgradeFloor); renderUpgrades(); });
     function showBriefing() {
       menuOpen = false; menu.classList.remove('show');
       screenOpen = 'briefing'; paused = true; mouseFiring = false; keys.clear(); releaseTouch();
@@ -9997,7 +10122,7 @@
     launchButton.addEventListener('click', launch);
     for (const screen of [intro, briefing, upgradesScreen, resultsScreen]) screen.addEventListener('pointerdown', () => ensureAudio());
     function openMenu() {
-      endBoost();
+      endBoost(); rigScope();
       menuOpen = true; menuOpenedAt = performance.now(); paused = true; mouseFiring = false; keys.clear(); releaseTouch(); releasePad();
       endRebind(); showAllOptions(); showPadState();
       pausedText.classList.remove('show');
@@ -10005,7 +10130,7 @@
       setTrack('menu');
     }
     function closeMenu() {
-      if (!started) return levelIndex ? showUpgrades(true) : showBriefing();
+      if (!started) return showLoadout();
       menuOpen = false; paused = false; lastTime = performance.now();
       menu.classList.remove('show'); ensureAudio(); setTrack(sectorTrack());
       try { const request = canvas.requestPointerLock(); if (request && request.catch) request.catch(() => {}); } catch { /* click the view to capture the mouse */ }
@@ -10082,12 +10207,12 @@
     // The line along the bottom of the cockpit lists the controls of whatever was used last.
     function showControls() {
       const strafe = strafeKeys(), pairs = device === 'pad'
-        ? [['R STICK', 'STEER'], ['L STICK', 'STRAFE'], ['RT', 'FIRE'], ['LT', 'MISSILE'], ['RB', 'ACCELERATE'], ['LB', 'BRAKE'], ['A', 'BOOST'], ['L3/R3', 'ROLL'], ['Y', 'MAP'], ['BACK', 'SHOW THE WAY'], ['HOLD BACK', 'VIEW'], ['START', 'MENU']]
+        ? [['R STICK', 'STEER'], ['L STICK', 'STRAFE'], ['RT', 'FIRE'], ['LT', 'MISSILE'], ...(sniperLevel ? [['X', 'SWITCH WEAPON']] : []), ['RB', 'ACCELERATE'], ['LB', 'BRAKE'], ['A', 'BOOST'], ['L3/R3', 'ROLL'], ['Y', 'MAP'], ['BACK', 'SHOW THE WAY'], ['HOLD BACK', 'VIEW'], ['START', 'MENU']]
         : [['MOUSE', 'STEER / FIRE'], [strafe.join(strafe.every(key => key.length === 1) ? '' : '/'), 'STRAFE'], [`${firstKey('pitchDown')}/${firstKey('pitchUp')}`, 'PITCH'], [`${firstKey('turnLeft')}/${firstKey('turnRight')}`, 'TURN'],
-          [`${firstKey('rollLeft')}/${firstKey('rollRight')}`, 'ROLL'], [firstKey('thrust'), 'ACCELERATE'], [firstKey('brake'), 'BRAKE'], [keyLabel('fire'), 'FIRE'], [firstKey('missile'), 'MISSILE'], ['RMB', 'BOOST'],
+          [`${firstKey('rollLeft')}/${firstKey('rollRight')}`, 'ROLL'], [firstKey('thrust'), 'ACCELERATE'], [firstKey('brake'), 'BRAKE'], [keyLabel('fire'), 'FIRE'], [firstKey('missile'), 'MISSILE'], ...(sniperLevel ? [[`${firstKey('swap')}/WHEEL`, 'SWITCH WEAPON']] : []), ['RMB', 'BOOST'],
           [firstKey('map'), 'MAP'], [firstKey('way'), 'SHOW THE WAY'], [firstKey('view'), 'VIEW'], [firstKey('pause'), 'PAUSE'], [firstKey('music'), 'MUSIC']];
       controlsText.replaceChildren(...pairs.flatMap(([key, does]) => [Object.assign(document.createElement('b'), { textContent: key }), ` ${does} \u00a0 `]));
-      for (const chip of powerChips) if (chip.element.dataset.key) chip.element.firstChild.textContent = `${firstKey(`power${chip.element.dataset.key}`)} ${upgradeOf[chip.id].chip}`;
+      for (const chip of powerChips) if (chip.id === 'gun') chip.element.firstChild.textContent = gunChip(); else if (chip.element.dataset.key) chip.element.firstChild.textContent = `${firstKey(`power${chip.element.dataset.key}`)} ${upgradeOf[chip.id].chip}`;
     }
     function setDevice(name) {
       if (device === name) return;
@@ -10159,7 +10284,13 @@
       if (!enter) return;
       Promise.resolve(enter.call(root)).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
     });
-    document.getElementById('newGameButton').addEventListener('click', () => { arena = null; setRanks(null); save.ranks = null; weaponLevel = 1; missileAmmo = 0; launcherLevel = 1; startRun(0); loadLevel(0, 100); showBriefing(); });
+    // A new game starts the pilot over, so once there is a level to lose the button asks first.
+    const newGameButton = document.getElementById('newGameButton');
+    let newGameAsked = false;
+    newGameButton.addEventListener('click', () => {
+      if (pilot().seen && !newGameAsked) { newGameAsked = true; newGameButton.textContent = `LOSE LEVEL ${pilot().seen + 1}? PRESS AGAIN`; return; }
+      newCampaign();
+    });
     // Checkpoints: opening a gate or destroying a boss records how far the sector has got. Spawns are seeded per
     // sector, so a restart reloads the sector and replays that progress: the same enemies stay dead, barrels and
     // pickups stay gone and gates stay open, with the ship back where it was and the loadout it had then.
@@ -10168,7 +10299,7 @@
     function takeCheckpoint() {
       if (destroyed || warpTimer > 0) return;
       if (ranks.phoenix >= 3) phoenixReady = true;
-      checkpoint = { position: ship.position.slice(), yaw: ship.yaw, health: Math.max(health, 60), weapon: weaponLevel, launcher: launcherLevel, missiles: missileAmmo,
+      checkpoint = { position: ship.position.slice(), yaw: ship.yaw, health: Math.max(health, 60), launcher: launcherLevel, missiles: missileAmmo,
         hostiles: hostileTotal, dead: indexesWhere(enemies, e => e.hp <= 0, hostileTotal), barrels: indexesWhere(barrels, b => b.exploded),
         pickups: indexesWhere(pickups, p => p.taken, pickupTotal), gates: indexesWhere(gates, g => g.opening), kills, barrelsDestroyed,
         explored: explored.slice(), zones: [...visitedZones], objective: objectiveIndex, broken: mask.broken };
@@ -10176,11 +10307,12 @@
     function resetGame(fromStart) {
       if (arena) { startArena(arena.seed, arena.daily); return; }
       const cp = checkpoint, elapsed = sectorTime, lost = hullLost;
-      if (finished) { arena = null; setRanks(null); save.ranks = null; weaponLevel = 1; missileAmmo = 0; launcherLevel = 1; startRun(0); loadLevel(0, 100); showBriefing(); return; }
-      weaponLevel = levelWeapon; missileAmmo = levelMissiles; launcherLevel = levelLauncher;
+      if (finished) { newCampaign(); return; }
+      // Whatever was learned before the crash is kept.
+      missileAmmo = levelMissiles; launcherLevel = levelLauncher;
       loadLevel(levelIndex, fromStart || !cp ? 100 : cp.health);
       if (fromStart || !cp || cp.hostiles !== hostileTotal) return;
-      weaponLevel = cp.weapon; launcherLevel = cp.launcher; missileAmmo = cp.missiles;
+      launcherLevel = cp.launcher; missileAmmo = cp.missiles;
       for (const i of cp.dead) enemies[i].hp = 0;
       for (const i of cp.barrels) barrels[i].exploded = true;
       for (const i of cp.pickups) pickups[i].taken = true;
@@ -10366,6 +10498,38 @@
       }
       rig.aim = dt > 0 ? 1 / (1 / rig.aim + (1 / reach - 1 / rig.aim) * ease(9)) : reach;
     }
+    // The long gun's charge and reload, and its scope: `zoom` is how much closer things look right now. Looking through it is
+    // always from the nose, with nothing of the ship in the way.
+    const scope = { charge: 0, wait: 0, zoom: 1, linger: 0 };
+    const scoped = () => scope.zoom > 1.04, sniping = () => gunMode === 'sniper' && sniperLevel > 0;
+    const gunTint = () => sniping() ? SNIPER_TINT : WEAPONS[weaponLevel - 1].tint;
+    const SNIPER_SET = [['gunrail', 'mid', 2.0]], gunSet = () => sniping() ? SNIPER_SET : GUN_SETS[weaponLevel - 1];
+    function rigScope() { Object.assign(scope, { charge: 0, zoom: 1, linger: 0 }); }
+    function switchGun() {
+      if (paused || destroyed || finished || warpTimer > 0) return;
+      if (!sniperLevel) { notice(arena ? 'NO SECOND WEAPON YET' : 'NO SECOND WEAPON YET // IT COMES WITH LEVEL 3', 1.6); return; }
+      gunMode = sniping() ? 'cannon' : 'sniper'; scope.charge = 0; scope.linger = 0;
+      notice(sniping() ? `${SNIPER_NAME} ${roman(sniperLevel)} // HOLD FIRE TO CHARGE, LET GO TO SHOOT` : `CANNON ${WEAPONS[weaponLevel - 1].name}`, 1.8); playPickup('weapon');
+    }
+    function updateSniper(dt, trigger, view) {
+      scope.wait = Math.max(0, scope.wait - dt); scope.linger = Math.max(0, scope.linger - dt);
+      const gun = SNIPERS[sniperLevel - 1], aiming = sniping() && (trigger || scope.linger > 0) && gun.zoom > 1;
+      scope.zoom += ((aiming ? gun.zoom : 1) - scope.zoom) * (1 - Math.exp(-dt * (aiming ? 9 : 14)));
+      if (!aiming && scope.zoom < 1.04) scope.zoom = 1;
+      if (!sniping()) return;
+      if (trigger) {
+        if (scope.wait > 0) return;
+        if (!scope.charge && audioContext) synth(140, 620, gun.charge, 0.03, 'sawtooth', audioContext.currentTime);
+        const before = scope.charge; scope.charge = Math.min(1, before + dt / gun.charge);
+        if (before < 1 && scope.charge === 1 && audioContext) synth(1760, 1760, 0.12, 0.04, 'triangle', audioContext.currentTime);
+        return;
+      }
+      if (scope.charge >= 1) {
+        lastFired = time; muzzleTimer = 0.12; scope.wait = gun.reload; scope.linger = 0.3;
+        dropMask('WEAPONS HOT // MASK DOWN'); fireRail(view, gun.damage, gun.through); rig.heat = 1;
+      } else if (scope.charge > 0.12) notice('HOLD FIRE UNTIL THE RING CLOSES', 1.2);
+      scope.charge = 0;
+    }
     // Where on screen the guns point. From behind the ship that isn't quite the middle.
     function aimSpot() {
       if (viewMode() !== 'chase') return [width / 2, height / 2];
@@ -10407,14 +10571,14 @@
     const mountAt = ([x, y, z], slot) => { const sway = viewMode() === 'chase' ? 0 : 1; return [x - rig.swing * 0.22 * sway, y - rig.nod * 0.2 * sway, z - rig.slots[slot] * 0.26]; };
     function muzzles(frame) {
       const places = MOUNTS[viewMode()];
-      return GUN_SETS[weaponLevel - 1].flatMap(([, slot, long]) => places[slot].map(at => { const [x, y, z] = mountAt(at, slot); return { slot, at: inFrame(frame, [x, y, z + long]) }; }));
+      return gunSet().flatMap(([, slot, long]) => places[slot].map(at => { const [x, y, z] = mountAt(at, slot); return { slot, at: inFrame(frame, [x, y, z + long]) }; }));
     }
-    const ownShipShows = () => !destroyed && !teaser && (viewMode() !== 'chase' || rig.back > 2.6);
+    const ownShipShows = () => !destroyed && !teaser && !scoped() && (viewMode() !== 'chase' || rig.back > 2.6);
     const HULL_PAINT = [0.86, 0.93, 1.0], SECOND_PAINT = [1.5, 0.62, 0.3], GLASS = [0.1, 0.2, 0.32], GUN_STEEL = [0.72, 0.76, 0.84];
     const seatAt = () => { const shake = rig.kick * option('shake'); return [-rig.swing * 0.06, -rig.nod * 0.06 + shake * 0.004, -shake * 0.01]; };
     function drawOwnShip(camera, exposure) {
       if (!enemyMeshes.gunship || !ownShipShows()) return;
-      const u = surfaceProgram.uniforms, mode = viewMode(), frame = shipFrame(camera), tint = WEAPONS[weaponLevel - 1].tint, lit = [];
+      const u = surfaceProgram.uniforms, mode = viewMode(), frame = shipFrame(camera), tint = gunTint(), lit = [];
       // Seen from inside, the guns and the cockpit go in front of everything, however close the nearest wall.
       if (mode !== 'chase') gl.depthRange(0, 0.01);
       gl.uniform1f(u.uCurve, 0);
@@ -10430,7 +10594,7 @@
         drawMesh(enemyMeshes.cockpit, whole, 0, [0.62, 0.68, 0.76], Math.max(exposure, 0.6));
         lit.push([enemyGlows.cockpit, whole, health > 35 ? [0.25, 0.7, 0.8] : [1.2, 0.25, 0.15]]);
       }
-      for (const [model, slot] of GUN_SETS[weaponLevel - 1]) for (const at of MOUNTS[mode][slot]) {
+      for (const [model, slot] of gunSet()) for (const at of MOUNTS[mode][slot]) {
         const matrix = frameMatrix(frame, mountAt(at, slot)), hot = mul(tint, Math.min(1.6, 0.35 + rig.heat * 0.8 + rig.slots[slot] * 0.6));
         drawMesh(enemyMeshes[model], matrix, 0, GUN_STEEL, exposure); lit.push([enemyGlows[model], matrix, hot]);
         if (model === 'gunrotary') { const turned = frameMatrix(frame, mountAt(at, slot), rig.spin); drawMesh(enemyMeshes.gunrotor, turned, 0, GUN_STEEL, exposure); lit.push([enemyGlows.gunrotor, turned, hot]); }
@@ -10447,7 +10611,7 @@
     const screenInk = screenArt.getContext('2d');
     let screenTexture = null, screenProgram = null, screenMesh = null, screenAt = -1;
     function paintScreens() {
-      const c = screenInk, weapon = WEAPONS[weaponLevel - 1];
+      const c = screenInk, weapon = sniping() ? { name: 'LONG', title: `RANK ${roman(sniperLevel)}` } : WEAPONS[weaponLevel - 1];
       const write = (text, x, y, px, color, align = 'left') => { c.font = `bold ${px}px ui-monospace, Consolas, monospace`; c.textAlign = align; c.fillStyle = color; c.fillText(String(text), x, y); };
       const meter = (x, y, w, h, share, color) => { c.fillStyle = '#12323d'; c.fillRect(x, y, w, h); c.fillStyle = color; c.fillRect(x, y, w * clamp(share, 0, 1), h); };
       c.fillStyle = '#04121a'; c.fillRect(0, 0, 1024, 256);
@@ -10458,7 +10622,7 @@
         .forEach(([name, value], k) => { write(name, 24, 118 + k * 38, 26, '#6fb3c0'); write(value, 360, 118 + k * 38, 28, '#eef5e0', 'right'); });
       c.drawImage(radar, 394, 10, 236, 236);
       [['SHIELD', shield / SHIELD_MAX, `${Math.floor(shield / SHIELD_MAX * 100)}%`, '#6fb6ff'], ['HULL', health / 100, `${health}%`, health > 35 ? '#69e4c2' : '#ff786a'], ['THRUST', Math.abs(ship.speed) / 45, ship.speed.toFixed(0), '#7be3f4']]
-        .forEach(([name, share, value, color], k) => { const y = 42 + k * 58; write(name, 666, y, 26, '#6fb3c0'); write(value, 1000, y, 28, '#eef5e0', 'right'); meter(666, y + 9, 334, 16, share, color); });
+        .forEach(([name, share, value, color], k) => { const y = 42 + k * 58; write(name, 666, y, 26, '#6fb3c0'); write(value, 1000, y, 28, '#eef5e0', 'right'); meter(666, y + 9, 334, 16, share, color); if (!k) { c.fillStyle = '#eef5e0'; c.fillRect(832, y + 6, 3, 22); } });
       write(`HDG ${headingText.textContent}`, 666, 232, 26, '#ffb066'); write(`ALT ${Math.round(ship.position[1])}`, 1000, 232, 26, '#ffb066', 'right');
     }
     function drawScreens(camera, frame) {
@@ -10490,7 +10654,7 @@
       gl.bindVertexArray(screenMesh); gl.drawArrays(gl.TRIANGLES, 0, 18);
       gl.useProgram(surfaceProgram.program); boundMaterial = null;
     }
-    function focalLength() { return Math.min(width * 0.75, height * 0.9); }
+    function focalLength() { return Math.min(width * 0.75, height * 0.9) * scope.zoom; }
     function viewProjection(camera) {
       const { right: r, up: u, forward: f } = camera.view, p = camera.position, focal = focalLength();
       const sx = 2 * focal / width, sy = 2 * focal / height, near = 0.25, far = 900;
@@ -10563,7 +10727,7 @@
       for (const missile of missiles) offerLight(missile.position, 14, 1.0, 0.55, 0.2);
       for (const missile of enemyMissiles) offerLight(missile.position, 14, 1.0, 0.25, 0.15);
       for (const explosion of explosions) { const k = explosion.life / 0.65; offerLight(explosion.position, (26 + 24 * (1 - k)) * explosion.scale, 2.1 * k, 1.05 * k, 0.32 * k); }
-      if (muzzleTimer > 0) { const k = (muzzleTimer / 0.12) ** 2 * 1.5, tint = WEAPONS[weaponLevel - 1].tint; offerLight(add(ship.position, mul(basis(ship.yaw, ship.pitch).forward, 3.4)), 22, tint[0] * k, tint[1] * k, tint[2] * k); }
+      if (muzzleTimer > 0) { const k = (muzzleTimer / 0.12) ** 2 * 1.5, tint = gunTint(); offerLight(add(ship.position, mul(basis(ship.yaw, ship.pitch).forward, 3.4)), 22, tint[0] * k, tint[1] * k, tint[2] * k); }
       if (viewMode() === 'cockpit' && !teaser) offerLight(add(camera.position, add(mul(camera.view.forward, 0.55), mul(camera.view.up, -0.1))), 2.2, 0.3, 0.42, 0.5);
       for (const hit of impacts) if (hit.life > 0.8) { const k = (hit.life - 0.8) * 5 * hit.size; offerLight(hit.position, 9, hit.tint[0] * k, hit.tint[1] * k, hit.tint[2] * k); }
       for (const enemy of enemies) if (enemy.hp > 0 && !enemy.cloaked) { const kind = ENEMY_TYPES[enemy.type], eye = kind.eye; offerLight(enemy.position, 10 * kind.scale, eye[0] * 0.85, eye[1] * 0.85, eye[2] * 0.85); }
@@ -10901,6 +11065,13 @@
         billboard(pickup.position, 1.6, PICKUP_COLORS[pickup.type], 1.1 * pulse);
         billboard(pickup.position, 4.2, PICKUP_COLORS[pickup.type], 0.3 * pulse);
       }
+      for (const bit of fragments) {
+        if (bit.age < 0) continue;
+        const flicker = 0.85 + 0.15 * Math.sin(time * 30 + bit.seed), tail = sub(bit.position, mul(bit.velocity, 0.055));
+        // Close to the eye they shrink and dim, so a stream of them never hides the fight.
+        const gap = gapBetween(bit.position, camera.position), close = clamp(Math.sqrt(dot(gap, gap)) / 26, 0.12, 1);
+        streak(tail, bit.position, 0.16 * close, FRAGMENT_COLOR, 1.1 * close); billboard(bit.position, 0.3 * close, [0.8, 0.9, 1.0], 1.7 * flicker * (0.4 + 0.6 * close)); billboard(bit.position, 0.95 * close, FRAGMENT_COLOR, 0.6 * flicker * close);
+      }
       const gate = exitCenter(), spansX = level.exit[3];
       if (exitOpen()) {
         // Close up the haze thins, so the frame and the way through stay readable.
@@ -10941,7 +11112,7 @@
       }
       // Muzzle flashes: a hot core, a tongue of fire forward and ragged spikes to the sides, different at every shot.
       if (ownShipShows()) {
-        const frame = shipFrame(camera), tint = WEAPONS[weaponLevel - 1].tint, hot = mul(add(tint, [1.1, 0.9, 0.7]), 0.6), inside = viewMode() !== 'chase';
+        const frame = shipFrame(camera), tint = gunTint(), hot = mul(add(tint, [1.1, 0.9, 0.7]), 0.6), inside = viewMode() !== 'chase';
         muzzles(frame).forEach(({ slot, at }, n) => {
           const k = rig.flash[slot] / 0.055; if (k <= 0) return;
           const from = laid(at, camera);
@@ -11476,6 +11647,25 @@
     }
     function drawReticle() {
       const [x, y] = aimSpot(), open = 9 + rig.kick * 7;
+      if (scoped() && !destroyed) {
+        // Through the scope: a dark surround, a fine cross and range ticks.
+        const k = clamp((scope.zoom - 1) / (SNIPERS[sniperLevel - 1].zoom - 1 || 1), 0, 1), r = Math.min(width, height) * (0.46 + 0.5 * (1 - k));
+        ctx.save(); ctx.globalAlpha = k; ctx.fillStyle = 'rgba(1,5,9,0.86)'; ctx.beginPath(); ctx.rect(0, 0, width, height); ctx.arc(x, y, r, 0, Math.PI * 2, true); ctx.fill();
+        ctx.strokeStyle = 'rgba(255,214,120,0.55)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.lineWidth = 1; ctx.beginPath();
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+          ctx.moveTo(x + dx * r, y + dy * r); ctx.lineTo(x + dx * 30, y + dy * 30);
+          for (let j = 1; j < 5; j++) { const at = 30 + (r - 30) * j / 5; ctx.moveTo(x + dx * at - dy * 5, y + dy * at - dx * 5); ctx.lineTo(x + dx * at + dy * 5, y + dy * at + dx * 5); }
+        }
+        ctx.stroke(); ctx.restore();
+      }
+      if (sniping() && !destroyed) {
+        // A ring closes round the sights as the charge builds, and an empty one fills dimly while it reloads.
+        const gun = SNIPERS[sniperLevel - 1], full = scope.charge >= 1, share = scope.wait > 0 ? 1 - scope.wait / gun.reload : scope.charge;
+        ctx.save(); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(255,214,120,0.2)'; ctx.beginPath(); ctx.arc(x, y, 34, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = scope.wait > 0 ? 'rgba(140,170,180,0.6)' : full ? '#fff3c4' : '#ffc45a'; ctx.lineWidth = full ? 4 : 3;
+        ctx.beginPath(); ctx.arc(x, y, 34, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * share); ctx.stroke(); ctx.restore();
+      }
       ctx.strokeStyle = mark.life > 0 ? MARK_COLORS[mark.kind] : muzzleTimer > 0 ? '#ffffff' : 'rgba(123,227,244,0.68)'; ctx.lineWidth = 1;
       ctx.beginPath();
       for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) { ctx.moveTo(x + dx * (open + 16), y + dy * (open + 16)); ctx.lineTo(x + dx * open, y + dy * open); }
@@ -11500,13 +11690,27 @@
     // adds an instant rail beam every few volleys.
     const WEAPONS = [
       { name: 'MK I', title: 'PULSE', tint: [0.35, 0.9, 1.0], cooldown: 0.16, bolts: [[0, 0, 1]], info: 'Single neutron bolt.' },
-      { name: 'MK II', title: 'RAPID', tint: [0.3, 1.0, 0.75], cooldown: 0.1, bolts: [[0, 0, 1]], info: 'Faster cycling single bolt.' },
-      { name: 'MK III', title: 'TWIN', tint: [0.4, 0.7, 1.0], cooldown: 0.1, bolts: [[-0.7, 0, 1], [0.7, 0, 1]], info: 'Two barrels crossing at the reticle.' },
+      { name: 'MK II', title: 'RAPID', tint: [0.3, 1.0, 0.75], cooldown: 0.1, bolts: [[0, 0, 1.5]], info: 'Faster cycling single bolt.' },
+      { name: 'MK III', title: 'TWIN', tint: [0.4, 0.7, 1.0], cooldown: 0.1, bolts: [[-0.7, 0, 1.5], [0.7, 0, 1.5]], info: 'Two barrels crossing at the reticle.' },
       { name: 'MK IV', title: 'TRIDENT', tint: [0.75, 0.6, 1.0], cooldown: 0.1, bolts: [[-0.8, 0, 2], [0, 0, 2], [0.8, 0, 2]], info: 'Three heavy bolts.' },
       { name: 'MK V', title: 'SCATTER', tint: [1.0, 0.72, 0.35], cooldown: 0.1, bolts: [[-0.8, 0, 2], [0, 0, 2], [0.8, 0, 2], [-1, -0.09, 1], [1, 0.09, 1]], info: 'Trident plus two fanned bolts for swarms.' },
       { name: 'MK VI', title: 'PLASMA', tint: [1.0, 0.55, 0.9], cooldown: 0.12, bolts: [[-0.9, 0, 4, 'plasma'], [0, 0, 2], [0.9, 0, 4, 'plasma']], info: 'Plasma bolts pierce three targets and splash.' },
       { name: 'MK VII', title: 'LANCE', tint: [0.85, 0.95, 1.0], cooldown: 0.12, bolts: [[-0.9, 0, 4, 'plasma'], [0, 0, 2], [0.9, 0, 4, 'plasma']], rail: { every: 3, damage: 8 }, info: 'Plasma plus a rail beam through everything in line.' },
     ];
+    // The second weapon: a long gun that has to be charged by holding fire and shoots, on letting go, an instant beam that goes
+    // through everything in line out to the first wall. From its third rank it looks through a scope while it charges.
+    const SNIPER_NAME = 'LONGSHOT', SNIPER_TINT = [1.0, 0.86, 0.45];
+    const SNIPERS = [
+      { name: 'I', damage: 6, charge: 0.9, reload: 1.6, zoom: 1 },
+      { name: 'II', damage: 8, charge: 0.8, reload: 1.4, zoom: 1 },
+      { name: 'III', damage: 10, charge: 0.8, reload: 1.3, zoom: 2, adds: '2x scope while charging' },
+      { name: 'IV', damage: 13, charge: 0.7, reload: 1.2, zoom: 2 },
+      { name: 'V', damage: 16, charge: 0.7, reload: 1.1, zoom: 4, adds: '4x scope' },
+      { name: 'VI', damage: 20, charge: 0.6, reload: 1.0, zoom: 4 },
+      { name: 'VII', damage: 26, charge: 0.5, reload: 0.9, zoom: 4, through: true, adds: 'Goes through carried shields' },
+    ];
+    const sniperInfo = (i) => { const s = SNIPERS[i]; return `${s.damage} damage to everything in line. Charges in ${s.charge} s, reloads in ${s.reload} s.${s.adds ? ` ${s.adds}.` : s.zoom > 1 ? ` ${s.zoom}x scope.` : ''}`; };
+    const swapHint = () => device === 'pad' ? 'TAP X' : touchMode ? 'TAP GUN' : `PRESS ${firstKey('swap')} OR TURN THE WHEEL`;
     // Missile launcher tiers fire more seekers for each missile spent, each at a different target where it can.
     const LAUNCHERS = [
       { name: 'SEEKER', salvo: 1, info: 'One homing missile per shot.' },
@@ -11674,6 +11878,7 @@
       if (enemy.hp > 0) { registerHit(enemy.type !== 'keeper' ? 'TARGET HIT' : enemy.vent > 0 ? 'VENTS HIT // DOUBLE DAMAGE' : 'ARMOR // WAIT FOR ITS VENTS TO OPEN', enemy.type === 'keeper' && !(enemy.vent > 0) ? 'block' : 'hit'); return; }
       if (timers.overdrive > 0 && ranks.overdrive >= 3) timers.overdrive += 0.5;
       if (!enemy.summoned) kills++;
+      const worth = earn(enemy);
       if (arena) arenaKill(enemy);
       if (enemy.craft?.sinks) sinking.push({ look: enemy.look, position: enemy.position.slice(), yaw: enemy.yaw, scale: ENEMY_TYPES[enemy.type].scale, t: 0 });
       if (enemy.type === 'mine') { detonateMine(enemy); registerHit('MINE DESTROYED', 'kill'); return; }
@@ -11704,7 +11909,7 @@
         return;
       }
       const kind = ENEMY_TYPES[enemy.type], scale = kind.scale;
-      registerHit(`${enemy.elite ? 'ELITE ' : ''}${kind.name} ${kind.bump ? 'DESTROYED' : 'DOWN'}`, 'kill');
+      registerHit(`${enemy.elite ? 'ELITE ' : ''}${kind.name} ${kind.bump ? 'DESTROYED' : 'DOWN'}${worth ? ` // +${worth} XP` : ''}`, 'kill');
       if (enemy.type === 'brood') {
         // A brood bursts into four mites.
         for (const [dx, dz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) { const spot = add(enemy.position, [dx, 0, dz]); summon('mite', freeAt(...spot, 1) ? spot : enemy.position.slice(), null); }
@@ -11715,6 +11920,44 @@
       explosions.push({ position: enemy.position.slice(), life: 0.65, scale });
       sparks(enemy.position, Math.round(22 * scale), [1.0, 0.45, 0.35], 20);
       playExplosionSound();
+    }
+    // What a kill is worth: experience from anything that belongs to the sector, and shield fragments from anything destroyed
+    // close by. Small hostiles leave one and big ones three; what hatches or is called in leaves nothing, except in the arena.
+    const FRAGMENT_REACH = 30, FRAGMENT_COLOR = [0.28, 0.5, 1.0], fragments = [];
+    function earn(enemy) {
+      const kind = ENEMY_TYPES[enemy.type], worth = enemy.summoned || arena ? 0 : (FOE_XP[enemy.type] || 0) * (enemy.elite ? 2 : 1), gap = gapBetween(enemy.position, ship.position);
+      if (worth) addXp(worth);
+      if (FOE_XP[enemy.type] && (arena || !enemy.summoned) && !destroyed && Math.sqrt(dot(gap, gap)) < FRAGMENT_REACH + (kind.boss ? 20 : 0)) {
+        const [count, amount] = kind.boss ? [6, 17] : kind.bump ? [3, 8] : [1, 3];
+        for (let k = 0; k < count && fragments.length < 40; k++) {
+          const a = k / count * Math.PI * 2 + Math.random(), out = 9 + Math.random() * 6;
+          fragments.push({ position: enemy.position.slice(), velocity: [Math.cos(a) * out, 5 + Math.random() * 6, Math.sin(a) * out], amount: amount / count, age: -k * 0.06, seed: Math.random() * 6 });
+        }
+      }
+      return worth;
+    }
+    // They burst outward, then curve in to the ship, faster the longer they take.
+    function updateFragments(dt) {
+      for (let i = fragments.length - 1; i >= 0; i--) {
+        const bit = fragments[i], gap = gapBetween(ship.position, bit.position), far = Math.sqrt(dot(gap, gap)) || 0.01;
+        bit.age += dt;
+        if (bit.age > 0.22) {
+          const speed = 20 + bit.age * 75;
+          bit.velocity = add(bit.velocity, mul(sub(mul(gap, speed / far), bit.velocity), Math.min(1, dt * (5 + bit.age * 8))));
+          if (far < 2.2 + speed * dt || bit.age > 5) {
+            const before = shield; shield = Math.min(SHIELD_MAX, shield + bit.amount); fragments.splice(i, 1);
+            if (shield > before) shieldGlow = Math.max(shieldGlow, 0.35);
+            playFragment(shield / SHIELD_MAX); continue;
+          }
+        }
+        bit.position = add(bit.position, mul(bit.velocity, dt));
+      }
+    }
+    let fragmentAt = -1;
+    function playFragment(full) {
+      if (!audioContext || audioContext.state !== 'running' || Math.abs(time - fragmentAt) < 0.04) return;
+      fragmentAt = time; const at = audioContext.currentTime, freq = 900 + full * 900;
+      synth(freq, freq * 1.5, 0.12, 0.035, 'sine', at); synth(freq * 2, freq * 2.02, 0.22, 0.014, 'triangle', at + 0.03);
     }
     // A square around the enemy being locked (amber, shrinking) or locked (red), and around every
     // enemy a missile in flight is tracking (green).
@@ -12350,7 +12593,7 @@
         if (enemy.hp > 0 && enemy !== skip && Math.hypot(...sub(enemy.position, position)) < 4.5 + ENEMY_TYPES[enemy.type].radius) hurtEnemy(enemy, 2);
     }
     // The lance's rail: an instant beam out to the first wall that hurts everything along it.
-    function fireRail(view, amount) {
+    function fireRail(view, amount, through = false) {
       // Like the bolts, the beam runs straight as seen, so on a curved world it bends in world terms: it is swept as a path.
       const along = (reach) => { const p = add(ship.position, mul(view.forward, reach)); return curve ? unbend(p, ship.position) : p; };
       const from = along(1.5);
@@ -12358,7 +12601,7 @@
       let guarded = null;
       while (reach < 260) {
         const p = along(reach);
-        if (stopsShots(p) || (guarded = shieldStop(along(reach - 0.8), p))) break;
+        if (stopsShots(p) || (!through && (guarded = shieldStop(along(reach - 0.8), p)))) break;
         reach += 0.8;
       }
       if (guarded) shieldBlocked(guarded);
@@ -12366,7 +12609,9 @@
       if (curve) for (let r = 9.5; r < reach; r += 8) path.push(along(r));
       path.push(to);
       const struck = (center, radius) => path.some((p, k) => k > 0 && (!curve || Math.hypot(...sub(p, path[k - 1])) < 24) && segmentHitsSphere(path[k - 1], p, center, radius));
-      rails.push({ path, to, life: 0.22 }); wakes.push({ path, life: 0.8 }); rig.kick = 1.5; rig.slots.mid = 1.5; rig.flash.mid = 0.08;
+      // It is drawn from the gun under the nose, rising to the line it truly takes, or from the pilot's seat it would be a dot.
+      const look = path.map((p, k) => add(p, mul(view.up, -0.8 * (1 - k / (path.length - 1)))));
+      rails.push({ path: look, to, life: 0.22 }); wakes.push({ path: look, life: 0.8 }); rig.kick = 1.5; rig.slots.mid = 1.5; rig.flash.mid = 0.08;
       strike(to, mul(view.forward, -1), [0.6, 0.85, 1.0], 2.2);
       for (const enemy of enemies)
         if (enemy.hp > 0 && hullSpheres(enemy).some(([center, radius]) => struck(center, radius + 0.4))) { sparks(enemy.position, 10, [0.7, 0.9, 1.0], 16); hurtEnemy(enemy, amount); }
@@ -12491,13 +12736,20 @@
         element.textContent = `${upgrade.key ? `${firstKey(`power${upgrade.key}`)} ` : ''}${upgrade.chip}`; element.dataset.key = upgrade.key || ''; element.append(value);
         return { id: upgrade.id, element, value };
       });
+      // Ahead of the powers: the pilot's level, and the second weapon once there is one.
+      const extra = (id, text) => { const element = document.createElement('div'), value = document.createElement('b'); element.textContent = text; element.append(value); return { id, element, value }; };
+      if (sniperLevel) powerChips.unshift(extra('gun', gunChip()));
+      if (!arena) powerChips.unshift(extra('level', 'LEVEL'));
       powerBar.replaceChildren(...powerChips.map(chip => chip.element));
       const button = (label, action) => { const element = document.createElement('button'); element.className = 'tbutton small'; element.textContent = label; bindTap(element, action); return element; };
-      powerButtons.replaceChildren(...owned.filter(upgrade => upgrade.key).map(upgrade => button(upgrade.chip.slice(0, 4), () => usePower(upgrade.id))),
+      powerButtons.replaceChildren(...(sniperLevel ? [button('GUN', switchGun)] : []), ...owned.filter(upgrade => upgrade.key).map(upgrade => button(upgrade.chip.slice(0, 4), () => usePower(upgrade.id))),
         ...(ranks.dash ? [button('DASH', () => dashShip(touch.steerX < 0 ? 'a' : 'd'))] : []), ...(ranks.reverse >= 2 ? [button('FLIP', flipShip)] : []));
       showControls();
     }
+    const gunChip = () => device === 'pad' ? `X ${SNIPER_NAME}` : touchMode ? SNIPER_NAME : `${firstKey('swap')} ${SNIPER_NAME}`;
     function chipReading(id) {
+      if (id === 'level') return ['', `${pilot().seen + 1} // ${Math.min(99, Math.floor((pilot().xp - xpAt(pilot().seen)) / levelCost(pilot().seen) * 100))}%`];
+      if (id === 'gun') return !sniping() ? ['wait', roman(sniperLevel)] : scope.wait > 0 ? ['wait', 'RELOADING'] : scope.charge >= 1 ? ['live', 'LET GO'] : ['live', roman(sniperLevel)];
       if (id === 'dash') return [dashCharges ? '' : 'wait', `${dashCharges}/${stat('dash', 'charges')}`];
       if (id === 'wingman') return wingman.rebuild > 0 ? ['wait', `${Math.ceil(wingman.rebuild)} S`] : ['', `${wingman.hits}/${stat('wingman', 'hits')}`];
       if (id === 'phoenix') return phoenixReady ? ['', 'READY'] : ['wait', 'SPENT'];
@@ -12707,7 +12959,9 @@
       fireCooldown = Math.max(0, fireCooldown - dt); updateTraces(dt);
       muzzleTimer = Math.max(0, muzzleTimer - dt);
       const view = basis(ship.yaw, ship.pitch, ship.roll), weapon = WEAPONS[weaponLevel - 1];
-      if ((mouseFiring || down('fire') || touch.fire) && fireCooldown === 0) {
+      const trigger = mouseFiring || down('fire') || touch.fire;
+      updateSniper(dt, trigger, view);
+      if (trigger && !sniping() && fireCooldown === 0) {
         const camera = cameraForShip(), ends = muzzles(shipFrame(camera)), weight = weapon.bolts.reduce((sum, bolt) => sum + bolt[2], 0);
         for (const [offset, angle, amount, kind] of weapon.bolts) {
           // Side barrels angle in slightly so their bolts cross near the reticle; fanned barrels angle outward.
@@ -12776,7 +13030,7 @@
             gate.hp -= shot.damage; gate.flash = 1;
             if (gate.hp <= 0) openGate(gate, 'SECRET AREA FOUND');
           }
-          if (gate && gate.kind === 'cracked' && shot.kind !== 'plasma') { gate.flash = 0.4; registerHit('REINFORCED // USE MISSILES OR PLASMA', 'block'); }
+          if (gate && gate.kind === 'cracked' && shot.kind !== 'plasma') { gate.flash = 0.4; registerHit('REINFORCED // USE MISSILES, PLASMA OR A BEAM', 'block'); }
           if (shot.kind === 'plasma') plasmaSplash(previous, null);
           strikeWall(previous, shot.position, shot.kind === 'plasma' ? [0.9, 0.45, 1.0] : shot.tint || BOLT_TINT, shot.kind === 'plasma' ? 1.6 : 0.8 + shot.damage * 0.15); hit = true;
         }
@@ -12846,8 +13100,7 @@
           if (launcherLevel < LAUNCHERS.length) { launcherLevel++; missileAmmo = Math.min(MISSILE_MAX, missileAmmo + 4); notice(`LAUNCHER UPGRADED // ${LAUNCHERS[launcherLevel - 1].name} // MISSILES +4`, 2.2); }
           else { missileAmmo = Math.min(MISSILE_MAX, missileAmmo + 6); notice('LAUNCHER AT MAXIMUM // MISSILES +6', 1.6); }
         }
-        else if (weaponLevel < WEAPONS.length) { weaponLevel++; notice(`NEUTRON CANNON UPGRADED // ${WEAPONS[weaponLevel - 1].name} ${WEAPONS[weaponLevel - 1].title}`, 2.2); }
-        else { health = Math.min(100, health + 15); notice('CANNON AT MAXIMUM // HULL +15', 1.6); }
+        else { notice(`DATA CRYSTAL // +${CRYSTAL_XP} XP`, 2); addXp(CRYSTAL_XP); }
         noteArsenal();
       }
       const atExit = Math.hypot(...gapBetween(exitCenter(), ship.position)) < 7;
@@ -12893,13 +13146,13 @@
         return;
       }
       const previous = ship.position;
-      const turn = clamp(Number(down('turnRight')) - Number(down('turnLeft')) + touch.steerX * 1.5, -1.5, 1.5) + padState.steerX * 1.5 * option('stick');
+      const steady = 1 / scope.zoom, turn = clamp(Number(down('turnRight')) - Number(down('turnLeft')) + touch.steerX * 1.5, -1.5, 1.5) + padState.steerX * 1.5 * option('stick');
       const climb = clamp(Number(down('pitchUp')) - Number(down('pitchDown')) + touch.steerY * (save.invertTouch ? 1.4 : -1.4), -1.4, 1.4)
         + padState.steerY * (option('invertStick') ? 1.4 : -1.4) * option('stick');
       const bank = Number(down('rollRight')) - Number(down('rollLeft'));
       const slideX = clamp(Number(down('strafeRight')) - Number(down('strafeLeft')) + padState.moveX, -1, 1), slideY = clamp(Number(down('strafeUp')) - Number(down('strafeDown')) - padState.moveY, -1, 1);
-      ship.yaw += turn * dt * 1.2;
-      ship.pitch = clamp(ship.pitch + climb * dt * 0.9, -1.35, 1.35);
+      ship.yaw += turn * dt * 1.2 * steady;
+      ship.pitch = clamp(ship.pitch + climb * dt * 0.9 * steady, -1.35, 1.35);
       // With the touch stick centred vertically, the nose eases back to level so small drifts don't add up.
       if (touchMode && touch.steerY === 0 && climb === 0) ship.pitch -= ship.pitch * Math.min(1, dt * 0.9);
       ship.roll += bank * dt * 1.4;
@@ -12967,7 +13220,9 @@
         if (laser.beams.some(([a, b]) => segmentHitsSphere(a, b, ship.position, 1.7))) { damage(14, 'LASER GRID'); laserCooldown = 0.5; sparks(ship.position, 10, [1.0, 0.3, 0.3], 10); }
       }
       shieldDelay = Math.max(0, shieldDelay - dt);
-      if (shieldDelay === 0) shield = Math.min(SHIELD_MAX, shield + SHIELD_MAX * 0.07 * dt);
+      // Left alone it only comes back half way; the rest has to be won from kills at close range.
+      if (shieldDelay === 0 && shield < SHIELD_MAX * SHIELD_REST) shield = Math.min(SHIELD_MAX * SHIELD_REST, shield + SHIELD_MAX * 0.07 * dt);
+      updateFragments(dt);
       shieldGlow = Math.max(0, shieldGlow - dt * 2.5);
       redFlash = Math.max(0, redFlash - dt * 1.1); trauma = Math.max(0, trauma - dt * 1.4);
       impactTimer = Math.max(0, impactTimer - dt);
@@ -12977,6 +13232,7 @@
       const c0 = performance.now();
       updateRig(dt);
       updateCombat(dt, world);
+      if (warpTimer === 0 && !destroyed && levelsDue() && (levelUpIn -= dt) <= 0) { if (debugFlags.quiet) takeLevel(); else { bayNext = 'flight'; showLevelUp(); } }
       if (warpTimer === 0 && !destroyed) { updateMission(dt); updateObjectives(); updateWay(dt); }
       perfParts.combat += performance.now() - c0;
       setStyle(impactText, 'opacity', String(clamp(impactTimer, 0, 1)));
@@ -12995,7 +13251,7 @@
         setText(altitudeText, String(Math.round(ship.position[1])));
         setText(barrelText, `${barrelsDestroyed} / ${barrels.length}`);
         setText(killText, arena ? String(arena.kills) : `${kills} / ${hostileTotal}`);
-        setText(cannonText, WEAPONS[weaponLevel - 1].name);
+        setText(cannonText, sniping() ? `${SNIPER_NAME} ${roman(sniperLevel)}` : WEAPONS[weaponLevel - 1].name);
         setText(healthText, String(health));
         setStyle(healthBar, 'width', `${health}%`);
         setStyle(healthBar, 'background', health > 35 ? '#69e4c2' : '#ff786a');
@@ -13074,8 +13330,9 @@
         debugFlags, touch, keys, shipFits, lineOfSight, objectiveSpot, sealed, zoneAt, get objectives() { return objectives; }, get fumes() { return fumes; }, get levelIndex() { return levelIndex; },
         get grid() { return { x0: GRID_X0, z0: GRID_Z0, w: GRID_W, d: GRID_D, cell: CELL, top: WALL_TOP, spaceFloor }; }, get shield() { return shield; },
         get destroyed() { return destroyed; }, get warping() { return warpTimer > 0; }, get sectorTime() { return sectorTime; }, get kills() { return kills; },
-        get weaponLevel() { return weaponLevel; }, set weaponLevel(v) { weaponLevel = v; }, setView(name) { setOption('view', name); showView(); settleRig(); }, rig, soundBank, SOUNDS, aimSpot, camera: () => cameraForShip(), onScreen(p) { const c = cameraForShip(), d = sub(bend(p, c.position), c.position), z = dot(d, c.view.forward); return z > 0.5 ? [width / 2 + dot(d, c.view.right) / z * focalLength(), height / 2 - dot(d, c.view.up) / z * focalLength()] : null; }, get missileAmmo() { return missileAmmo; }, get notice() { return statusText.textContent; },
-        fly() { menuOpen = false; menu.classList.remove('show'); intro.classList.remove('show'); briefing.classList.remove('show'); upgradesScreen.classList.remove('show');
+        get weaponLevel() { return weaponLevel; }, set weaponLevel(v) { weaponLevel = v; }, get sniperLevel() { return sniperLevel; }, set sniperLevel(v) { sniperLevel = v; resetPowers(); }, get gunMode() { return gunMode; }, switchGun, scope, SNIPERS, WEAPONS, FOE_XP, xpAt, get LEVEL_XP() { return levelCost(pilot().seen); }, CRYSTAL_XP, fragments, pilot, addXp, rewardsUpTo, syncPilot, pointsLeft, save, set shield(v) { shield = v; }, setView(name) { setOption('view', name); showView(); settleRig(); }, rig, soundBank, SOUNDS, aimSpot, camera: () => cameraForShip(), onScreen(p) { const c = cameraForShip(), d = sub(bend(p, c.position), c.position), z = dot(d, c.view.forward); return z > 0.5 ? [width / 2 + dot(d, c.view.right) / z * focalLength(), height / 2 - dot(d, c.view.up) / z * focalLength()] : null; }, get missileAmmo() { return missileAmmo; }, get notice() { return statusText.textContent; },
+        // Debug flights hand out level-ups without stopping for them.
+        fly() { debugFlags.quiet = true; menuOpen = false; menu.classList.remove('show'); intro.classList.remove('show'); briefing.classList.remove('show'); upgradesScreen.classList.remove('show');
           resultsScreen.classList.remove('show'); teaser = null; document.body.classList.remove('teasing'); teaserBox.classList.remove('show'); screenOpen = null; started = true; paused = false; } };
     let perfSums = [0, 0, 0, 0], perfFrames = 0, perfStart = 0;
     const perfParts = { combat: 0, reveal: 0, music: 0 }, slowFactor = Number(new URLSearchParams(location.search).get('slow')) || 1;

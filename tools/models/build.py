@@ -8,12 +8,13 @@ Needs `forma` on the PATH (github.com/wrong-nebula/forma) and numpy. Nothing her
 Packed form, deflated and base64'd: for each craft a name, then four meshes: the hull, the hull's half of
 the parts that come in mirrored pairs, and the same two for the glow. A mesh is corners (12-bit x, y, z over
 the craft's own box, a normal as two bytes, a shade byte with the baked shadow) and triangles (16-bit corner numbers).
+Then a count and that many solid boxes (six corners, 12-bit like the rest): only the structures in structures.py have any.
 """
 import base64, hashlib, pickle, struct, subprocess, sys, zlib
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
-import craft
+import craft, structures
 
 HERE = Path(__file__).parent
 FORMA, CACHE = HERE / 'forma', HERE / '.cache'
@@ -25,13 +26,29 @@ def run(args):
     r = subprocess.run(['forma', *args], capture_output=True, text=True, encoding='utf-8')
     return r.returncode, (r.stdout + r.stderr)
 
+def triangles(ids, v):
+    """A face as triangles: a fan where it bulges outward all round, else its corners are cut off one at a time."""
+    fan = [[ids[0], ids[k], ids[k + 1]] for k in range(1, len(ids) - 1)]
+    if len(ids) < 4: return fan
+    q = np.array([v[i] for i in ids]); n = np.cross(q, np.roll(q, -1, 0)).sum(0); n = n / (np.linalg.norm(n) or 1)
+    turn = lambda a, b, c: np.cross(v[b] - v[a], v[c] - v[b]) @ n
+    if all(turn(ids[k - 2], ids[k - 1], ids[k]) > -1e-9 for k in range(len(ids))): return fan
+    left, out = list(ids), []
+    while len(left) > 3:
+        for k in range(len(left)):
+            a, b, c = left[k - 1], left[k], left[(k + 1) % len(left)]
+            if turn(a, b, c) <= 1e-9: continue
+            if any(turn(a, b, p) >= -1e-9 and turn(b, c, p) >= -1e-9 and turn(c, a, p) >= -1e-9 for p in left if p not in (a, b, c)): continue
+            out.append([a, b, c]); left.pop(k); break
+        else: return fan
+    return out + [left]
+
 def read_obj(path):
     v, t = [], []
     for line in path.read_text().splitlines():
-        if line.startswith('v '): v.append([float(x) for x in line.split()[1:4]])
+        if line.startswith('v '): v.append(np.array([float(x) for x in line.split()[1:4]]))
         elif line.startswith('f '):
-            ids = [int(x.split('/')[0]) - 1 for x in line.split()[1:]]
-            t += [[ids[0], ids[k], ids[k + 1]] for k in range(1, len(ids) - 1)]
+            t += triangles([int(x.split('/')[0]) - 1 for x in line.split()[1:]], v)
     return np.array(v, float).reshape(-1, 3), np.array(t, int).reshape(-1, 3)
 
 def part_mesh(name, part, source):
@@ -108,10 +125,44 @@ def build(fn):
         P, N, S, T = np.array(P, float).reshape(-1, 3), np.array(N, float).reshape(-1, 3), np.array(S, float), np.array(T, int).reshape(-1, 3)
         if kinds == 'ht' and len(P): S = S * (.22 + .78 * np.clip(shade(P, N, solid, reach), 0, 1))
         out.append((P, N, S, T))
+    if fn in structures.STRUCTURES: out.append(solid_boxes(meshes, paired))
     cached.write_bytes(pickle.dumps((key, out)))
     return name, out, notes
 
-def pack(name, meshes):
+def solid_boxes(parts, paired, step=1.1, smallest=.5):
+    """Boxes that fill each separate piece of the h and t parts: a long or curved piece is cut across into slices.
+    Mirrored halves are boxed one at a time, or an arch whose halves touch would be filled in."""
+    boxes = []
+    for p, (v, t) in parts:
+        if p[0] not in 'ht': continue
+        if p in paired: t = t[v[t][:, :, 0].mean(1) > 0]
+        first = len(boxes)
+        # Corners that touch belong to one piece.
+        _, same = np.unique(np.round(v, 3), axis=0, return_inverse=True); same = same.reshape(-1)
+        root = np.arange(same.max() + 1)
+        def find(i):
+            while root[i] != i: root[i] = root[root[i]]; i = root[i]
+            return i
+        for a, b, c in same[t]:
+            a, b, c = find(a), find(b), find(c); root[b] = a; root[find(c)] = a
+        piece = np.array([find(i) for i in same[t[:, 0]]])
+        for k in np.unique(piece):
+            tri = v[t[piece == k]]; lo, hi = tri.reshape(-1, 3).min(0), tri.reshape(-1, 3).max(0); size = hi - lo
+            if size.max() < smallest: continue
+            axis = int(size.argmax()); cuts = max(1, min(18, int(np.ceil(size[axis] / step))))
+            if np.prod(size) < 1.3 * abs(np.einsum('ij,ij->i', tri[:, 0], np.cross(tri[:, 1], tri[:, 2])).sum() / 6): cuts = 1
+            a, b = tri.reshape(-1, 3), tri[:, [1, 2, 0]].reshape(-1, 3); edges = np.linspace(lo[axis], hi[axis], cuts + 1)
+            for e0, e1 in zip(edges, edges[1:]):
+                points = [a[(a[:, axis] >= e0 - 1e-6) & (a[:, axis] <= e1 + 1e-6)]]
+                for e in (e0, e1):
+                    da, db = a[:, axis] - e, b[:, axis] - e; cross = da * db < 0
+                    points.append(a[cross] + (b[cross] - a[cross]) * (da[cross] / (da[cross] - db[cross]))[:, None])
+                points = np.concatenate(points)
+                if len(points): boxes.append([*points.min(0), *points.max(0)])
+        if p in paired: boxes += [[-x1, y0, z0, -x0, y1, z1] for x0, y0, z0, x1, y1, z1 in boxes[first:]]
+    return boxes
+
+def pack(name, meshes, boxes=()):
     b = bytearray([len(name)]) + name.encode()
     every = np.concatenate([m[0] for m in meshes]); every = np.concatenate([every, every * [-1, 1, 1]]); lo, hi = every.min(0), every.max(0)
     b += struct.pack('<6f', *lo, *hi)
@@ -128,16 +179,20 @@ def pack(name, meshes):
         for o in (ox2, oy2): b += np.round((o * .5 + .5) * 255).astype(np.uint8).tobytes()
         b += np.round(np.clip(S, 0, 1) * 255).astype(np.uint8).tobytes()
         i = np.diff(T.reshape(-1), prepend=0) & 0xffff; b += (i & 255).astype(np.uint8).tobytes() + (i >> 8).astype(np.uint8).tobytes()
+    b += struct.pack('<H', len(boxes))
+    for box in boxes: b += np.clip(np.round((np.array(box) - np.tile(lo, 2)) / np.tile(hi - lo, 2) * 4095), 0, 4095).astype('<u2').tobytes()
     return bytes(b)
 
 if __name__ == '__main__':
     raw, total = bytearray(), 0
-    with ProcessPoolExecutor(5) as pool: built = list(pool.map(build, craft.CRAFT))
+    with ProcessPoolExecutor(12) as pool: built = list(pool.map(build, craft.CRAFT + structures.STRUCTURES))
     for name, meshes, notes in built:
+        meshes, boxes = meshes[:4], (meshes[4] if len(meshes) > 4 else [])
+        if boxes: notes = [f'{len(boxes)} solid boxes', *notes]
         a, b, c, d = (len(m[3]) for m in meshes); tris = a + 2 * b, c + 2 * d; total += sum(tris)
         every = np.concatenate([m[0] for m in meshes]); size = np.ptp(np.concatenate([every, every * [-1, 1, 1]]), axis=0)
         print(f'{name:9} {tris[0]:5} + {tris[1]:4} triangles, size {size.round(1)}', *notes, sep='  ', flush=True)
-        raw += pack(name, meshes)
+        raw += pack(name, meshes, boxes)
     z = zlib.compressobj(9, zlib.DEFLATED, -15); data = z.compress(bytes(raw)) + z.flush()
     text = base64.b64encode(data).decode()
     (HERE / 'craft.b64').write_text(text)

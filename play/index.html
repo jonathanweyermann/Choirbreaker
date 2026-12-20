@@ -7491,10 +7491,12 @@
             const bottom = Math.max(roofY[i], neighborCeil);
             if (roofY[n] > bottom) band(sideOf[n] || 'crown', bottom, roofY[n], roofY[n], TEXTURE_HEIGHT[sideOf[n]] || 4);
           }
-          if ((neighborFloor > floor + 0.01 || groundEnds?.some(y => y > floor + 0.01)) && !(floorOf[i] && floorOf[i] === floorOf[n])) {
-            const top = groundEnds ? Math.max(...groundEnds) : Math.min(neighborFloor, ceil), side = sideOf[n], nextFloor = floorOf[n] ? shapes[floorOf[n] - 1] : null;
-            const ends = groundEnds || (nextFloor ? [a, b].map(([x, z]) => Math.min(nextFloor.floorAt(x, z), ceil)) : null);
-            if (groundEnds) band(side || def.terrain.side || 'wallMoon', floor, top, 0, 16, ends, true);
+          // Not across a cave's mouth, though: there the cutting runs on under the hill, and only the lintel below is drawn.
+          const bankEnds = capped[n] === 1 ? null : groundEnds;
+          if ((neighborFloor > floor + 0.01 || bankEnds?.some(y => y > floor + 0.01)) && !(floorOf[i] && floorOf[i] === floorOf[n])) {
+            const top = bankEnds ? Math.max(...bankEnds) : Math.min(neighborFloor, ceil), side = sideOf[n], nextFloor = floorOf[n] ? shapes[floorOf[n] - 1] : null;
+            const ends = bankEnds || (nextFloor ? [a, b].map(([x, z]) => Math.min(nextFloor.floorAt(x, z), ceil)) : null);
+            if (bankEnds) band(side || def.terrain.side || 'wallMoon', floor, top, 0, 16, ends, true);
             else if (side) band(side, floor, top, top, TEXTURE_HEIGHT[side] || 10, ends);
             else band(lower, floor, top, floor + lowerSize, lowerSize, ends);
             if (neighborFloor - floor > 3) radarEdges.push([a[0], a[1], b[0], b[1]]);

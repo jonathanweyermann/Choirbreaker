@@ -49,22 +49,26 @@ lumps = [rock(t.r, 7, .5) for _ in range(4)]
 for e in lumps: t.add('r', e, t.spread(13, .1, (.1, .38), .2))
 
 # ---- Ceilings and trim ---------------------------------------------------------------------------------------------------
-t = Tile('ceilA')                                   # ribbed panels with sunk light troughs
+t = Tile('ceilA')                                   # ribbed panels, with a pair of tubes in every other bay
 t.add('d', slab(8, 8, .02, .01), (4, 4, -.3)); t.add('f', slab(8, .5, .42, .1), [(4, 0, -.1), (4, 4, -.1)])
 for x, y in quads:
-    t.add('h', slab(1.2, 3.4, .16, .05), [(x - 1.35, y, -.16, 0, 1, t.tone(.1)), (x + 1.35, y, -.16, 0, 1, t.tone(.1))]); t.add('g', slab(.7, 2.7, .05, .02), (x, y, -.24))
-    t.add('f', slab(.16, 3.3, .3, .05), [(x - .62, y, -.2), (x + .62, y, -.2)]); t.add('l', slab(1.1, .1, .12, .03), [(x, y + k * .62, -.14) for k in (-2, -1, 0, 1, 2)])
+    t.add('h', slab(1.2, 3.4, .16, .05), [(x - 1.35, y, -.16, 0, 1, t.tone(.1)), (x + 1.35, y, -.16, 0, 1, t.tone(.1))])
+    t.add('f', slab(.16, 3.3, .3, .05), [(x - .62, y, -.2), (x + .62, y, -.2)])
     t.add('l', slab(.9, .09, .07, .03), [(x + s * 1.35, y + k * .3, 0) for s in (-1, 1) for k in range(-3, 4)])
+    if (x, y) in ((2, 2), (6, 6)):
+        t.add('m', slab(1.02, 3, .05, .02), (x, y, -.28)); t.add('g', rod(.085, 2.5, 'y', 14), [(x - .24, y, -.1), (x + .24, y, -.1)])
+        t.add('s', slab(.9, .2, .26, .06), [(x, y - 1.32, -.24), (x, y + 1.32, -.24)])
+    else: t.add('h', slab(1, 3.1, .12, .04), (x, y, -.24, 0, 1, -.1)); t.add('l', slab(.6, .07, .06, .02), [(x, y + k * .22, -.12) for k in range(-4, 5)])
 t.add('s', hexbolt(.1, .07), [(x + .5, y, .32) for x in range(8) for y in (0, 4)])
 t = Tile('ceilB')                                   # ducts and pipe runs under the deck above
 t.add('d', slab(8, 8, .02, .01), (4, 4, -.3)); t.add('h', slab(8, 1.9, .9, .25), (4, 1.6, -.3)); t.add('f', slab(.3, 2.2, 1, .12), [(1.2, 1.6, -.3), (5.2, 1.6, -.3)])
 t.add('d', slab(1.9, 1.1, .04, .01), (3.2, 1.6, .6)); t.add('l', slab(1.9, .12, .12, .04), [(3.2, 1.6 + k * .24, .58) for k in (-2, -1, 0, 1, 2)])
 for y, r, m in ((3.25, .24, 'c'), (3.8, .16, 's'), (4.2, .16, 's'), (4.85, .34, 'h'), (7.4, .2, 'c')):
     t.add(m, rod(r, 8, 'x', 18), (4, y, r - .1)); t.add('s', rod(r + .07, .24, 'x', 18), [(2.6, y, r - .1), (6.6, y, r - .1)])
-t.add('f', slab(.3, 2.6, .3, .06), [(.2, 4, -.25), (4.4, 4, -.25)]); t.add('f', slab(7.4, 1.3, .22, .06), (4, 6.2, -.3)); t.add('g', slab(6.6, .5, .05, .02), (4, 6.2, -.12)); t.add('l', slab(.09, .8, .12, .03), [(1 + k * .6, 6.2, -.09) for k in range(11)])
+t.add('f', slab(.3, 2.6, .3, .06), [(.2, 4, -.25), (4.4, 4, -.25)]); t.add('f', slab(7.4, 1.3, .22, .06), (4, 6.2, -.3)); t.add('m', slab(6.8, .8, .05, .02), (4, 6.2, -.1)); t.add('g', rod(.1, 6, 'x', 14), (4, 6.2, .06)); t.add('s', slab(.22, .6, .3, .06), [(.95, 6.2, -.1), (4, 6.2, -.1), (7.05, 6.2, -.1)])
 t = Tile('crownA', 8, 4)                            # trim: lamps behind a brow
 t.add('d', slab(8, 4, .02, .01), (4, 2, -.2)); t.add('h', slab(8, 1.05, .5, .18), (4, .55, -.2)); t.add('f', slab(8, .5, .36, .1), (4, 3.7, -.2))
-t.add('g', slab(1.05, .42, .06, .02), [(1 + 2 * k, 2.15, -.16) for k in range(4)]); t.add('f', slab(.5, 1.7, .42, .1), [(2 * k, 2.25, -.2) for k in range(4)]); t.add('s', ring(.14, .07, .06), [(2 * k, 2.2, .22) for k in range(4)])
+t.add('m', slab(8, 1.6, .05, .02), (4, 2.25, -.2)); t.add('g', rod(.07, 8, 'x', 12), (4, 1.62, -.04)); t.add('f', slab(.34, 1.7, .3, .08), [(0, 2.25, -.2), (4, 2.25, -.2)]); t.add('s', ring(.12, .06, .06), [(0, 2.4, .1), (4, 2.4, .1)])
 t.add('s', hexbolt(.11, .08), [(.5 + k, .55, .3) for k in range(8)]); t.add('c', rod(.1, 8, 'x', 12), [(4, 1.35, -.06), (4, 3.08, -.06)])
 t = Tile('crownB', 8, 4)                            # trim: a cable tray
 t.add('d', slab(8, 4, .02, .01), (4, 2, -.3)); t.add('h', slab(8, .6, .5, .14), [(4, .32, -.2), (4, 3.66, -.2)])
@@ -172,7 +176,7 @@ def bulkhead(name, upper=True, lower=True, foot=True):
     for on, y, h in ((upper, 3.15, 5.9), (lower, 10.5, 6.2)):
         if not on: continue
         t.add('h', plate(7.7, h, .3, .55, .08), (4, y, -.25, 0, 1, t.tone(.08))); t.add('l', plate(6.1, h - 1.5, .12, .4, .06), (4, y, .02, 0, 1, t.tone(.06))); t.add('s', hexbolt(.1, .07), [(4 + a * 3.35, y + b * (h / 2 - .4), .05) for a in (-1, -.33, .33, 1) for b in (-1, 1)])
-    t.add('c', rod(.12, 8, 'x', 12), [(4, 6.42, -.2), (4, 7.1, -.2)]); t.add('g', slab(.4, .16, .06, .02), [(.5 + k, 6.76, -.3) for k in range(8)]); t.add('f', slab(.3, 1.1, .3, .07), [(0, 6.76, -.3), (4, 6.76, -.3)])
+    t.add('c', rod(.12, 8, 'x', 12), [(4, 6.42, -.2), (4, 7.1, -.2)]); t.add('g', slab(3, .07, .06, .02), [(2, 6.76, -.3), (6, 6.76, -.3)]); t.add('f', slab(.3, 1.1, .3, .07), [(0, 6.76, -.3), (4, 6.76, -.3)])
     if foot:
         t.add('f', slab(8, 2.2, .6, .22), (4, 14.95, -.3)); t.add('y', slab(.26, 1.25, .12, .04), [(.5 + k, 14.95, .28, 24) for k in range(8)]); t.add('f', slab(8, .2, .16, .05), [(4, 14.05, .25), (4, 15.85, .25)])
     return t
@@ -249,7 +253,7 @@ t.add('f', slab(8, .62, .55, .12), [(4, .32, -.25), (4, 7.68, -.25)]); t.add('f'
 t = Tile('crystals'); t.add('d', slab(8, 8, .02, .01), (4, 4, -.6))
 for k in range(9):
     w, L = t.r.uniform(.3, .62), t.r.uniform(1.6, 3.4); t.add('hhlhk'[k % 5], f'cyl({f(w)},{f(L)},segs=6,axis=y) | add(cone({f(w)},.02,{f(w * 2.2)}) | rot(-90,0,0) | move(0,{f(L / 2 + w * 1.05)},0))' if False else f'loft([(0,{pts([(w * math.cos(a * math.pi / 3), w * math.sin(a * math.pi / 3)) for a in range(6)])}),({f(L)},{pts([(w * .8 * math.cos(a * math.pi / 3), w * .8 * math.sin(a * math.pi / 3)) for a in range(6)])}),({f(L + w * 1.7)},{pts([(w * .05 * math.cos(a * math.pi / 3), w * .05 * math.sin(a * math.pi / 3)) for a in range(6)])})]) | rot({f(t.r.uniform(78, 92))},0,0)', [(t.r.uniform(0, 8), t.r.uniform(0, 8), t.r.uniform(-.5, 0), t.r.uniform(-22, 22) + t.r.choice((0, 180)), t.r.uniform(.6, 1.1), t.tone(.3)) for _ in range(5)])
-t = Tile('core'); t.add('d', slab(8, 8, .02, .01), (4, 4, -.6)); t.add('g', slab(8, .5, .04, .01), [(4, y, -.5) for y in (1, 3, 5, 7)]); t.add('h', slab(.42, 8, .5, .14), [(.4 + k * .8, 4, -.5, 0, 1, t.tone(.08)) for k in range(10)]); t.add('f', slab(8, .8, .7, .2), [(4, y, -.45) for y in (0, 2, 4, 6)]); t.add('s', hexbolt(.13, .09), [(1 + k * 2, y, .24) for k in range(4) for y in (0, 2, 4, 6)]); t.add('c', rod(.14, 8, 'x', 14), [(4, y, .1) for y in (2.75, 6.75)])
+t = Tile('core'); t.add('d', slab(8, 8, .02, .01), (4, 4, -.6)); t.add('m', slab(8, 1.1, .04, .01), [(4, y, -.52) for y in (1, 3, 5, 7)]); t.add('g', rod(.1, 8, 'x', 12), [(4, y, -.42) for y in (1, 3, 5, 7)]); t.add('h', slab(.3, 8, .5, .14), [(k * 4, 4, -.45, 0, 1, t.tone(.08)) for k in range(2)]); t.add('f', slab(8, .8, .7, .2), [(4, y, -.45) for y in (0, 2, 4, 6)]); t.add('s', hexbolt(.13, .09), [(1 + k * 2, y, .24) for k in range(4) for y in (0, 2, 4, 6)]); t.add('c', rod(.14, 8, 'x', 14), [(4, y, .1) for y in (2.75, 6.75)])
 t = Tile('bark'); t.add('d', slab(8, 8, .02, .01), (4, 4, -.3))
 for k in range(19):
     xs = [t.r.uniform(-.22, .22) for _ in range(9)]; xs.append(xs[0]); t.add('h', tube([(a, 8 * j / 9, .1 * math.sin(j * 4 * math.pi / 9 + k)) for j, a in enumerate(xs)], t.r.uniform(.16, .3)), (k * 8 / 19, 0, t.r.uniform(-.2, 0), 0, 1, t.tone(.25)))
@@ -298,7 +302,7 @@ for k, (x, y) in enumerate(hexes(3, 2)):
     for a in range(6):
         (x0, y0), (x1, y1) = out[a], out[(a + 1) % 6]; t.add('h', slab(math.hypot(x1 - x0, y1 - y0) + .1, .34, .8, .1), (x + (x0 + x1) / 2, y + (y0 + y1) / 2, -.7, math.degrees(math.atan2(y1 - y0, x1 - x0))))
     t.add('f', block(inset(hexagon(r, 1, sy), .22), .2, .06), (x, y, -.85)); t.add('s', disc(.2, .25, .06, 16), [(x + px, y + py, 0) for px, py in out[:2]])
-    if k % 3 == 0: t.add('g', disc(.62, .1, .03, 28), (x, y, -.62)); t.add('l', ring(.86, .66, .24), (x, y, -.66)); t.add('l', slab(1.6, .08, .08, .02), [(x, y, -.46, a) for a in (0, 90)])
+    if k % 3 == 0: t.add('m', disc(.9, .05, .02, 32), (x, y, -.66)); t.add('g', f'torus(.56,.075) | move(0,0,.08)', (x, y, -.6)); t.add('l', ring(.98, .86, .3), (x, y, -.66)); t.add('s', disc(.3, .2, .07, 24), (x, y, -.64)); t.add('s', slab(.1, .34, .2, .03), [(x + .56 * math.cos(math.radians(a)), y + .56 * math.sin(math.radians(a)), -.62, a + 90) for a in (30, 150, 270)])
     else: t.add('l', slab(1.5, .14, .12, .04), [(x, y + (m - 2) * .36, -.66) for m in range(5)])
 t = bulkhead('wallLowerB', False, False); t.add('h', slab(8, 6, .1, .02), [(4, 3.1, -.35), (4, 10.4, -.35)])          # braced frames between heavy ribs
 t.add('f', slab(.7, 13.6, .75, .2), [(0, 6.9, -.35), (4, 6.9, -.35)]); t.add('s', hexbolt(.12, .08), [(x, .6 + k * 1.05, .4) for x in (0, 4) for k in range(13) if k not in (5, 6)])
@@ -308,7 +312,7 @@ for x in (2, 6):
 t = Tile('rustB'); t.add('d', slab(8, 8, .02, .01), (4, 4, -.4)); t.add('h', rod(.34, 8, 'y', 14) + ' | scale(1,1,.75)', [(.33 + k * 2 / 3, 4, -.3, 0, 1, t.tone(.1)) for k in range(12)])   # corrugated sheet under straps
 t.add('f', slab(8, .7, .36, .1), [(4, 1, -.16), (4, 5, -.16)]); t.add('s', dome(.13, .7), [(.33 + k * 2 / 3, y, .2) for k in range(12) for y in (1, 5)]); t.add('r', plate(2.4, 1.9, .14, .15, .04), [(2.1, 3, .0, 4), (6.2, 6.9, .0, -3)]); t.add('s', dome(.1, .6), corners(2.1, 3, 1.02, .78, .13) + corners(6.2, 6.9, 1.02, .78, .13)); t.add('r', rod(.2, 8, 'y', 16), (4.9, 4, .28)); t.add('f', slab(.7, .3, .4, .08), [(4.9, y, .1) for y in (2.6, 6.6)])
 t = Tile('techC'); t.add('d', slab(8, 8, .02, .01), (4, 4, -.3)); r = 8 / 3 / math.sqrt(3); sy = 8 / 4 / (1.5 * r)           # six-sided tiles with lit joints
-t.add('g', slab(.1, 1, .05, .02), [(x + 8 / 6, y, -.26) for k, (x, y) in enumerate(hexes(3, 4)) if k % 4 == 1])
+t.add('g', slab(.1, 1, .05, .02), [(x + 8 / 6, y, -.26) for k, (x, y) in enumerate(hexes(3, 4)) if k == 5])
 for k, (x, y) in enumerate(hexes(3, 4)):
     t.add('h', block(inset(hexagon(r, 1, sy), .08), .28, .08, 2), (x, y, -.26, 0, 1, t.tone(.05)))
     if k % 4 == 0: t.add('f', disc(.7, .06, .02, 30), (x, y, .02)); t.add('l', ring(.7, .52, .12), (x, y, .02)); t.add('s', disc(.22, .16, .05, 18), (x, y, .04))
@@ -361,14 +365,14 @@ for i in range(4):
 t.add('s', hexbolt(.11, .08), [(2 * i, 2 * j, -.3) for i in range(4) for j in range(4)])
 t = Tile('grateC'); t.add('g', slab(8, 8, .02, .01), (4, 4, -.9)); t.add('c', rod(.26, 8, 'x', 14), [(4, 2.5, -.7), (4, 6.1, -.7)])          # punched plate with round holes
 t.add('h', 'box(1,1,.2,z0=0) | cut(cyl(.36,1))', [(i + .5, j + .5, -.25, 0, 1, t.tone(.04)) for i in range(8) for j in range(8)]); t.add('l', ring(.42, .35, .07), [(i + .5, j + .5, -.07) for i in range(8) for j in range(8)]); t.add('f', slab(8, .22, .2, .06), [(4, 0, -.1), (4, 4, -.1)]); t.add('f', slab(.22, 8, .2, .06), [(0, 4, -.1), (4, 4, -.1)])
-t = Tile('ceilD'); t.add('d', slab(8, 8, .02, .01), (4, 4, -.8)); t.add('h', slab(8, 2.6, .3, .1), [(4, 1.7, -.4), (4, 6.3, -.4)]); t.add('g', slab(7, .3, .04, .01), (4, 4, -.72)); t.add('l', slab(.14, 1.3, .16, .04), [(.4 + k * .8, 4, -.6) for k in range(10)])     # a long lit slot between beams
+t = Tile('ceilD'); t.add('d', slab(8, 8, .02, .01), (4, 4, -.8)); t.add('h', slab(8, 2.6, .3, .1), [(4, 1.7, -.4), (4, 6.3, -.4)]); t.add('m', slab(7.4, 1, .04, .01), (4, 4, -.74)); t.add('g', rod(.09, 6.7, 'x', 14), (4, 4, -.56)); t.add('l', slab(.16, 1.2, .2, .05), [(.55, 4, -.66), (7.45, 4, -.66)])     # a long lit slot between beams
 t.add('f', slab(.8, 8, .5, .14), [(0, 4, -.4)]); t.add('f', slab(.5, 8, .4, .1), (4, 4, -.36)); t.add('s', hexbolt(.13, .09), [(x, y, .05) for x in (0, 4) for y in (.7, 1.7, 2.7, 5.3, 6.3, 7.3)]); t.add('l', plate(2.5, 1.5, .1, .25, .04), [(2, 1.7, -.1), (6, 6.3, -.1)]); t.add('c', rod(.2, 8, 'x', 14), (4, 0, -.4))
 for y0, x0 in ((1.7, 6), (6.3, 2)): t.add('l', slab(2.2, .14, .1, .03), [(x0, y0 + (m - 2) * .32, -.1) for m in range(5)])
-t = Tile('crownC', 8, 4); t.add('d', slab(8, 4, .02, .01), (4, 2, -.5)); t.add('h', slab(8, .8, .5, .2), [(4, .4, -.4), (4, 3.6, -.4)]); t.add('h', rod(.5, 8, 'x', 20), (4, 2, -.25)); t.add('s', rod(.6, .34, 'x', 20), [(1, 2, -.25), (5, 2, -.25)]); t.add('g', slab(1, .16, .06, .02), [(3, 2, .22), (7, 2, .22)]); t.add('f', slab(.4, 2.6, .5, .12), [(1, 2, -.45), (5, 2, -.45)]); t.add('s', hexbolt(.09, .06), [(.5 + k, y, .1) for k in range(8) for y in (.4, 3.6)])
+t = Tile('crownC', 8, 4); t.add('d', slab(8, 4, .02, .01), (4, 2, -.5)); t.add('h', slab(8, .8, .5, .2), [(4, .4, -.4), (4, 3.6, -.4)]); t.add('h', rod(.5, 8, 'x', 20), (4, 2, -.25)); t.add('s', rod(.6, .34, 'x', 20), [(1, 2, -.25), (5, 2, -.25)]); t.add('g', slab(2.6, .1, .06, .02), [(3, 2, .22), (7, 2, .22)]); t.add('f', slab(.4, 2.6, .5, .12), [(1, 2, -.45), (5, 2, -.45)]); t.add('s', hexbolt(.09, .06), [(.5 + k, y, .1) for k in range(8) for y in (.4, 3.6)])
 t = Tile('techD'); t.add('d', slab(8, 8, .02, .01), (4, 4, -.3))              # wide panels lapped like scales, with a light under every other lip
 for j in range(4):
     t.add('h', slab(3.9, 2.3, .22, .1) + ' | rot(-4,0,0)', [((i + (j % 2) / 2) * 4 + 2, j * 2 + 1, -.16, 0, 1, t.tone(.05)) for i in range(2)]); t.add('l', slab(1.4, .5, .08, .03), ((j % 2) * 4 + 2.2, j * 2 + .95, .1)); t.add('s', hexbolt(.08, .05), [((i + (j % 2) / 2) * 4 + 2 + s, j * 2 + .4, .06) for i in range(2) for s in (-1.7, 1.7)])
-    if j % 2: t.add('g', slab(2.6, .1, .05, .02), (4, j * 2 + 1.86, .16))
+    if j == 1: t.add('g', slab(2.6, .1, .05, .02), (4, j * 2 + 1.86, .16))
 
 # ---- More natural ground: each sector gets one build of its rock -------------------------------------------------------------
 def chunk(r, w, h, t, b=.08):

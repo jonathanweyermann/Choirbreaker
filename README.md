@@ -14,7 +14,7 @@ Open `play/index.html` in a browser that supports WebGL 2. No installation or we
 
 **Gamepad:** a standard pad (Xbox or PlayStation layout) works as soon as you press a button on it. The right stick steers and the left stick strafes. RT fires, LT launches missiles, RB accelerates, LB brakes (double-tap to flip), and holding A gives full thrust. L3 and R3 roll, Y shows the map and START opens the menu. A tap of BACK shows the way, and holding it changes the view. B dashes the way the left stick points, the D-pad fires aegis (up), EMP (right), overdrive (down) and turncoat (left), and X switches weapons (hold it for the singularity). In menus the D-pad moves and A presses; after a crash A restarts from the checkpoint and X from the sector's start.
 
-**Difficulty:** Easy spawns about two thirds as many enemies, lets 60% of incoming damage through, and enemies aim where you are. Normal enemies aim partly ahead of a moving ship. Hard spawns 30% more enemies, deals 35% more damage, and enemies lead their shots almost fully. Changing it mid-flight changes damage and aim at once, and enemy numbers from the next sector you start.
+**Difficulty:** Easy spawns about two thirds as many enemies, lets 60% of incoming damage through, and enemies aim where you are. Normal enemies have 25% more health than on Easy and aim partly ahead of a moving ship. Hard gives them 50% more health than Easy, spawns 30% more enemies than Normal, deals 35% more damage, and enemies lead their shots almost fully. Realistic is Hard with twice the health on every enemy, bosses included, and a third of the shield on your ship. Changing it mid-flight changes damage, aim, enemy health and your shield at once, and enemy numbers from the next sector you start.
 
 **Progress** is saved in the browser (localStorage) as you enter each sector: the last sector you flew, your difficulty, the launcher and missiles you last entered each sector with, and the best weapons you have ever reached (shown in the menu's tier list). Your level, weapons and skills belong to the campaign and are saved at every kill. Picking a sector from the menu starts it with all of that and a full hull. Move the mouse to steer. Hold the left mouse button to fire the cannon, and press C to launch seeker missiles. Hold the right mouse button for full thrust; when you let go the ship drops back to the speed it had before. The weapons make short synthesized sounds.
 
@@ -176,17 +176,17 @@ The second weapon, the **Longshot**, comes with level 3. Hold fire to charge it 
 
 | Rank | Damage | Charge | Reload | Also |
 | --- | --- | --- | --- | --- |
-| I | 6 | 0.9 s | 1.6 s | |
-| II | 8 | 0.8 s | 1.4 s | |
-| III | 10 | 0.8 s | 1.3 s | a 2x scope while it charges |
-| IV | 13 | 0.7 s | 1.2 s | |
-| V | 16 | 0.7 s | 1.1 s | a 4x scope |
-| VI | 20 | 0.6 s | 1 s | |
-| VII | 26 | 0.5 s | 0.9 s | goes through carried shields |
+| I | 15 | 0.9 s | 1.6 s | |
+| II | 20 | 0.8 s | 1.4 s | |
+| III | 25 | 0.8 s | 1.3 s | a 2x scope while it charges |
+| IV | 33 | 0.7 s | 1.2 s | |
+| V | 40 | 0.7 s | 1.1 s | a 4x scope |
+| VI | 50 | 0.6 s | 1 s | |
+| VII | 65 | 0.5 s | 0.9 s | goes through carried shields |
 
 ### Shield fragments
 
-Left alone, the shield recharges to half and no further. The rest has to be won: a hostile destroyed within 45 units bursts into blue fragments that fly to the ship and fill the shield: 12% for a small one, 24% for a tougher one (strikers, lancers, sentries, wardens and the like) and half for a boss. The kill message says how much is on its way. Nothing comes from kills further off, or from mites, mines and anything hatched or called in during the fight (in the arena, where everything is called in, they all count). A warp still refills the shield.
+Left alone, the shield recharges to half and no further. The rest has to be won: a hostile destroyed within 45 units bursts into blue fragments that fly to the ship and fill the shield: 12% for a small one, 24% for a tougher one (strikers, lancers, sentries, wardens and the like) and half for a boss. On Realistic the shield is a third the size, so the same fragments fill three times the share. The kill message says how much is on its way. Nothing comes from kills further off, or from mites, mines and anything hatched or called in during the fight (in the arena, where everything is called in, they all count). A warp still refills the shield.
 
 ### Levels
 

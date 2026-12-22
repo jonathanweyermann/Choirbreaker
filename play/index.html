@@ -495,6 +495,8 @@
     //   dimLights: 0-1, how many whole banks of painted lights are dark (a sector running on reserve power)
     //   lamps: [x, y, z, reach, [r, g, b], bare] lights that really light the rooms round them, walls and all that flies there, and
     //     are stopped by walls. Each has a glowing panel, unless `bare`. alarms: [x, y, z, reach] red ones, lit when the power says so
+    //   alarmLook: { color, steady, pace, bare } makes the alarms a second bank of lights: another colour, not pulsing, pulsing at
+    //     another pace (3.4 as usual), or with no lamp to be seen
     //   power: [[lamps, alarms], ...] how bright each are, 0 to 1, before the first goal is done, after it and so on; the last stays
     //   falling: [x, y, z] the direction of something burning as it falls through the sky (the high station, over Omega)
     //   escort: the Requiem follows the ship on the exit leg, a long dark hull showing only its running lights
@@ -515,6 +517,7 @@
     //   sky.ambient, sky.bounce: the light out in the open on faces turned up and down, in place of the usual grey
     //   fog: [start, full, strength] for how distance fades into the fog colour, and haze for the mist along the floor
     //   lit: covered rooms are lit as brightly as open ones (for ceilings that are light panels, not shade)
+    //   gloom: a sealed sector with no light but its lamps, however high its rooms go
     //   ceiling, crown: the textures for ceilings and for the trim along wall tops (default 'ceiling' and 'crown'), so a
     //     cave can be rock all over; posts: false leaves out the striped posts at outside corners
     //   rocks: loose rocks [x, y, z, size] baked anywhere (asteroids in open space), in `rockMaterial`
@@ -586,6 +589,14 @@
       return [...along(x0, x1).flatMap(x => [[x, z0, 0], [x, z1, Math.PI]]), ...along(z0, z1).flatMap(z => [[x0, z, Math.PI / 2], [x1, z, -Math.PI / 2]])]
         .filter(([x, z]) => !open.some(([ox, oz, r]) => Math.hypot(x - ox, z - oz) < r)).map(([x, z, yaw]) => ['buttress', x, floor, z, yaw, (top - floor) / 3 * WORLD_SCALE]);
     };
+    // Lamps hung at one height: each spot is [x, z] or [x, z, a height of its own]. `alarmsAt` does the same for alarms.
+    const lampsAt = (y, reach, color, spots, bare) => spots.map(([x, z, up = y]) => [x, up, z, reach, color, bare]);
+    const alarmsAt = (y, reach, spots) => spots.map(([x, z, up = y]) => [x, up, z, reach]);
+    const GLOW = { warm: [1.3, 0.86, 0.46], bulb: [1.0, 0.72, 0.42], cold: [0.65, 0.9, 1.45], ice: [0.72, 1.0, 1.25], green: [0.4, 0.8, 0.68], acid: [0.62, 1.0, 0.28],
+      ember: [1.45, 0.82, 0.42], lava: [1.45, 0.7, 0.32], red: [1.4, 0.3, 0.16], violet: [1.1, 0.75, 1.4], amber: [1.5, 0.92, 0.3], white: [1.15, 1.15, 1.2] };
+    // A still pipe or column, `length` long about its middle, along 'x', 'y' or 'z'. Give a speed and it turns.
+    const pipeAt = (axis, x, y, z, length, radius, skin = 'wallPipes', speed = 0) =>
+      ({ kind: 'core', at: [x, y, z], axis: [axis === 'x' ? 1 : 0, axis === 'y' ? 1 : 0, axis === 'z' ? 1 : 0], radius, inner: 0, length, speed, materials: [skin, skin, 'crown'] });
     const tube = (path, width, material, floor = BASE, ceil, more) => ({ path, width, material, floor, ceil, ...more });
     // Points round a circle for a tube, at bearings in degrees clockwise from north (+z).
     const arc = (x, z, r, from, to, steps = 8) => Array.from({ length: steps + 1 }, (_, k) => { const a = (from + (to - from) * k / steps) * Math.PI / 180; return [x + r * Math.sin(a), z + r * Math.cos(a)]; });
@@ -874,20 +885,28 @@
       })(),
       {
         // A refinery is round things joined by pipes: settling basins, clarifier pools and storage tanks with domed tops,
-        // towers in the yards, and a long barrel-roofed hall. The ducts and sheds between them stay square.
+        // towers in the yards, a filter room with great drums hung in it, and a barrel-roofed hall as tall as a cathedral. The
+        // ducts and sheds between them stay square and low. When the fuel vats go up the hall burns, and its north wall goes out.
         name: 'DELTA-9', title: 'TOXIN REFINERY', music: 'acidbath', music2: 'toxin', top: 75, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 24, 700, true],
         // The flare burns round the stack's lip.
         flames: [0, 1, 2, 3, 4, 5, 6, 7].map(k => [Math.cos(k * Math.PI / 4) * 22.6, 72, 644 + Math.sin(k * Math.PI / 4) * 22.6, 9]),
         sky: { zenith: [0.04, 0.06, 0.03], fog: [0.19, 0.23, 0.15], sun: [0.7, 0.75, 0.5], sunDir: [-0.3, 0.45, 0.8] },
         walls: { lower: [['wallRust', 0.45], ['wallPipes', 0.3], ['wallVent', 0.25]], upper: [['wallRust', 0.55], ['wallUpper', 0.45]] },
         rooms: [
-          [-24, -32, 24, 32, PAD, BASE, 11],
+          // Set back round the open yards, the refinery's roofs.
+          oval(0, 128, 88, 70, PLATE, 24, SKY, { power: 4, side: 'wallPipes' }), [-200, 84, -96, 224, PLATE, 22, SKY, 'wallRust'],
+          oval(0, 444, 78, 70, PLATE, 26, SKY, { power: 4, side: 'wallPipes' }), [-128, 500, 124, 616, PLATE, 30, SKY, 'wallRust'],
+          [144, 226, 256, 416, PLATE, 28, SKY, 'wallPipes'], [-68, 680, 68, 744, PLATE, 40, SKY, 'wallRust'],
+          // The receiving bay, under a skylight.
+          [-24, -32, 24, 32, PAD, BASE, 38], [-12, -20, 12, 20, PAD, BASE],
           // Ducts, sheds and yards.
           [-8, 32, 8, 84, PLATE, BASE, 1], [60, 120, 112, 136, PLATE, BASE, 7], [-112, 120, -60, 136, PLATE, BASE, 7],
-          [112, 96, 176, 192, GRATE, BASE, 19], [176, 160, 184, 176, PLATE, BASE, 9], [184, 144, 232, 192, PLATE, BASE, 9],
+          [112, 96, 176, 192, GRATE, BASE, 56], [176, 160, 184, 176, PLATE, BASE, 9], [184, 144, 232, 192, PLATE, BASE, 9],
           [-176, 96, -112, 208, GRATE], [-184, 148, -176, 164, PLATE, BASE, 9], [-216, 140, -184, 172, PLATE, BASE, 9],
           [-8, 172, 8, 244, PLATE, BASE, 3], [128, 192, 152, 272, PLATE, -3, 9], [68, 264, 152, 280, PLATE, -3, 9],
           [-176, 208, -152, 300, PLATE, BASE, 5], [-152, 284, -68, 300, PLATE, BASE, 5], [-8, 316, 8, 404, PLATE, BASE, 5], [-8, 476, 8, 520, PLATE, -3, 9],
+          // The breach: out through the hall's north wall and along the roofs to the outflow pool.
+          [28, 316, 48, 332, PLATE, BASE, 13], [28, 332, 48, 424, GRATE, BASE],
           [-96, 520, 96, 616, GRATE], [152, 248, 160, 264, PLATE, -3, 9], [160, 240, 240, 400, GRATE],
           [176, 400, 192, 536, PLATE, BASE, 5], [96, 520, 176, 536, PLATE, BASE, 5], [-24, 612, 24, 626, PLATE, BASE, 12],
           // The settling basin: a round pool crossed by two walkways.
@@ -898,7 +917,7 @@
           oval(144, 144, 18, 34, SLUDGE, BASE, undefined, { raise: true }), tube([[120, 144], [168, 144]], 8, PLATE, -5, undefined, { raise: true, side: 'wallRust' }),
           oval(-144, 120, 26, 18, SLUDGE, BASE, undefined, { raise: true }), oval(-156, 180, 13, 13, PLATE, 13, undefined, { raise: true, crown: 7, side: 'wallRust' }),
           // The refinery hall, under a barrel roof.
-          oval(0, 280, 72, 40, GRATE, BASE, 23, { power: 8, dome: 22, arch: 'x' }),
+          oval(0, 280, 72, 40, GRATE, BASE, 40, { power: 8, dome: 28, arch: 'x' }), [-32, 256, -20, 304, GRATE, BASE], [20, 256, 32, 304, GRATE, BASE],
           oval(-40, 280, 16, 24, SLUDGE, BASE, undefined, { raise: true }), oval(40, 280, 16, 24, SLUDGE, BASE, undefined, { raise: true }),
           // Rusted rims round the two vats.
           oval(-40, 280, 18, 26, PLATE, -7, undefined, { raise: true, hole: 0.86, side: 'wallRust' }), oval(40, 280, 18, 26, PLATE, -7, undefined, { raise: true, hole: 0.86, side: 'wallRust' }),
@@ -921,27 +940,54 @@
           [-40, 148, -32, 156, COLUMN], [32, 96, 40, 104, COLUMN], [40, 152, 48, 160, COLUMN],
           [116, 100, 124, 108, COLUMN], [164, 180, 172, 188, COLUMN],
           [-128, 176, -120, 184, COLUMN],
-          [-8, 272, 8, 288, REACTOR], [-68, 244, -60, 252, COLUMN], [60, 244, 68, 252, COLUMN], [-68, 308, -60, 316, COLUMN], [60, 308, 68, 316, COLUMN],
+          [-68, 244, -60, 252, COLUMN], [60, 244, 68, 252, COLUMN], [-68, 308, -60, 316, COLUMN], [60, 308, 68, 316, COLUMN],
           [200, 160, 216, 176, BULKHEAD],
           [-64, 544, -48, 560, REACTOR], [48, 556, 64, 572, REACTOR], [-52, 596, -36, 612, REACTOR], [216, 368, 232, 384, REACTOR],
           [-28, 700, -20, 708, COLUMN], [20, 700, 28, 708, COLUMN],
         ],
-        girders: [[-64, 2, 104, 64, 5, 108], [112, 6, 160, 176, 9, 164], [-72, 12, 260, 72, 15, 264], [-48, 8, 428, 48, 11, 432],
+        girders: [[-64, 2, 104, 64, 5, 108], [112, 6, 160, 176, 9, 164], [-72, 12, 252, 72, 15, 256], [-72, 30, 304, 72, 33, 308], [-4, 30, 244, 0, 33, 316], [112, 9, 176, 176, 12, 180], [112, 26, 108, 176, 29, 112], [156, 40, 96, 160, 43, 192], [-48, 8, 428, 48, 11, 432],
           [-96, 25, 564, 96, 28, 568], [-72, 11, 604, 72, 14, 608], [160, 17, 300, 240, 20, 304]],
         gates: [
           [64, 120, 68, 136, 'west', 'chain'], [-8, 176, 8, 180, 'south', 'chain'],
           [-76, 284, -72, 300, 'west', 'chain'], [-8, 320, 8, 324, 'south', 'chain'],
           [176, 160, 180, 176, 'west', 'secret'], [-180, 148, -176, 164, 'east', 'secret'],
           [152, 248, 156, 264, 'west', 'chain'], [-24, 616, 24, 620, 'south', 'chain'], [-100, 560, -96, 576, 'east', 'cracked'],
+          [28, 320, 48, 324, 'south', 'blast'],
         ],
         lasers: [[-8, 212, 8, 212, -10, 3, 3.4, 0], [176, 460, 192, 460, -10.4, 5, 4, 0.5]],
+        // Each vat feeds the burner that hangs in the middle of the hall; the scrubbers vent straight up.
+        feeds: [{ title: 'FUEL VAT', to: [0, 27, 280], color: [1.0, 0.6, 0.2], width: 1.3 }, { title: 'SCRUBBER CORE', up: 120, color: [0.5, 1.0, 0.3], width: 1.4 }],
+        // Acid green over the pools, warm lamps in the ducts, and in the hall white lamps that give way to the fire.
+        power: [[1, 0], [0.35, 1]], alarmLook: { color: [1.45, 0.66, 0.24], pace: 5.2 },
+        lamps: [
+          ...lampsAt(35, 60, GLOW.warm, [[-18, -26], [18, -26], [-18, 26], [18, 26]]), ...lampsAt(-1, 24, GLOW.bulb, [[0, 44], [0, 70]]),
+          ...lampsAt(5, 28, GLOW.bulb, [[74, 128], [100, 128], [-74, 128], [-100, 128]]), ...lampsAt(1, 26, GLOW.bulb, [[0, 192], [0, 224], [0, 340], [0, 376]]),
+          ...lampsAt(53, 66, [1.0, 1.05, 0.8], [[132, 104], [160, 104], [132, 184], [156, 184]]), ...lampsAt(-4, 54, GLOW.acid, [[144, 124], [144, 164]], true), ...lampsAt(22, 40, GLOW.acid, [[116, 144], [172, 144]]),
+          ...lampsAt(7, 34, GLOW.bulb, [[190, 168], [220, 150], [220, 186], [-200, 156]]), ...lampsAt(7, 28, GLOW.bulb, [[140, 210], [140, 244], [120, 272], [84, 272]]),
+          ...lampsAt(3, 26, GLOW.bulb, [[-164, 226], [-164, 262], [-140, 292], [-100, 292]]), ...lampsAt(7, 24, GLOW.bulb, [[0, 500]]), ...lampsAt(19, 40, GLOW.acid, [[-120, 568]]),
+          ...lampsAt(3, 26, GLOW.bulb, [[184, 420], [184, 446], [184, 484], [184, 520], [150, 528], [116, 528]]),
+          // The hall: white lamps along its walls, green off the vats and the burner's own light.
+          ...lampsAt(36, 62, [1.15, 1.1, 0.9], [[-60, 258], [60, 258], [-60, 302], [60, 302]]), ...lampsAt(-2, 46, GLOW.acid, [[-40, 280], [40, 280]], true), [0, 27, 280, 66, [1.4, 0.8, 0.4], true], [38, 11, 326, 20, GLOW.bulb],
+          // Heat in the flare stack.
+          ...lampsAt(20, 60, GLOW.ember, [[0, 644, 0], [0, 644, 48]], true), [0, 9, 620, 24, GLOW.bulb],
+        ],
+        alarms: [
+          ...alarmsAt(4, 76, [[-40, 280], [40, 280]]), ...alarmsAt(38, 60, [[0, 248], [0, 312], [-64, 280], [64, 280]]), ...alarmsAt(1, 34, [[0, 208], [0, 330], [0, 360], [0, 392]]), ...alarmsAt(3, 34, [[-90, 288], [-130, 294], [84, 268]]),
+          ...alarmsAt(30, 60, [[144, 98], [144, 190]]), ...alarmsAt(3, 34, [[184, 434], [184, 500], [130, 528]]), ...alarmsAt(8, 34, [[0, 512], [0, 622]]), ...alarmsAt(5, 34, [[104, 128], [-104, 128]]),
+        ],
         // Air intakes: fans turning round the scrubber towers, drawing in Delta-9's poison air.
         spinners: [
           { kind: 'ring', at: [-56, 14, 552], axis: [0, 1, 0], radius: 13, inner: 9, length: 3, speed: 0.8, materials: ['wallPipes', 'reactor', 'crown'] },
           { kind: 'ring', at: [56, 32, 564], axis: [0, 1, 0], radius: 13, inner: 9, length: 3, speed: -0.8, materials: ['wallPipes', 'reactor', 'crown'] },
           // The filter room's plumbing: risers in two corners and headers along the long walls.
-          { kind: 'core', at: [170, 4, 102], axis: [0, 1, 0], radius: 2, inner: 0, length: 30, speed: 0, materials: ['wallPipes', null, 'crown'] },
-          { kind: 'core', at: [118, 4, 186], axis: [0, 1, 0], radius: 2, inner: 0, length: 30, speed: 0, materials: ['wallPipes', null, 'crown'] },
+          pipeAt('y', 170, 22, 102, 67, 2), pipeAt('y', 118, 22, 186, 67, 2), pipeAt('x', 144, 46, 99, 64, 2), pipeAt('x', 144, 34, 189, 64, 2),
+          // Three filter drums hang over the pool, turning.
+          pipeAt('y', 130, 38, 144, 36, 7, 'wallVent', 0.35), pipeAt('y', 150, 34, 124, 44, 7, 'wallVent', -0.3), pipeAt('y', 150, 41, 166, 30, 7, 'wallVent', 0.4),
+          // The refinery hall: the burner in its cage, and the pipes that feed it.
+          { kind: 'ring', at: [0, 27, 280], axis: [0, 1, 0], radius: 14, inner: 10, length: 4, speed: 0.4, materials: ['wallRust', 'reactor', 'crown'] },
+          { kind: 'ring', at: [0, 27, 280], axis: [1, 0, 0.3], radius: 19, inner: 16, length: 3, speed: 0.3, materials: ['wallRust', 'wallPipes', 'crown'] },
+          { kind: 'sphere', at: [0, 27, 280], axis: [0, 1, 0], radius: 5, speed: 0.6, materials: ['reactor', null, null] },
+          pipeAt('y', 0, 50, 280, 36, 3, 'wallRust'), pipeAt('x', 0, 44, 268, 142, 3, 'wallRust'), pipeAt('x', 0, 20, 296, 142, 2.5), pipeAt('z', -52, 36, 280, 78, 2.5), pipeAt('z', 52, 36, 280, 78, 2.5),
           { kind: 'core', at: [144, 14, 99], axis: [1, 0, 0], radius: 1.5, inner: 0, length: 56, speed: 0, materials: ['wallPipes', null, 'crown'] },
           { kind: 'core', at: [144, 14, 189], axis: [1, 0, 0], radius: 1.5, inner: 0, length: 40, speed: 0, materials: ['wallPipes', null, 'crown'] },
           // The flare chimney: rusted ribs up the stack and a lip glowing with the heat of the flare.
@@ -949,7 +995,7 @@
           { kind: 'ring', at: [0, 70, 644], axis: [0, 1, 0], radius: 23.8, inner: 21.5, length: 2.5, speed: 0, materials: ['reactor', 'reactor', 'reactor'] },
         ],
         objectives: [
-          { kind: 'destroy', text: 'BURN THE FUEL VATS IN THE REFINERY HALL', ward: 'vent', targets: [['core', -40, -9.3, 280, 'FUEL VAT'], ['core', 40, -9.3, 280, 'FUEL VAT']] },
+          { kind: 'destroy', text: 'BURN THE FUEL VATS IN THE REFINERY HALL', ward: 'vent', blows: 9, done: 'THE HALL IS BURNING // ITS NORTH WALL IS GONE', targets: [['core', -40, -9.3, 280, 'FUEL VAT'], ['core', 40, -9.3, 280, 'FUEL VAT']] },
           { kind: 'destroy', text: 'DESTROY THE SCRUBBER CORES', ward: 'lance', targets: [['core', -80, 8.7, 560, 'SCRUBBER CORE', 0.3], ['core', 88, 20.7, 572, 'SCRUBBER CORE', -0.3]] },
           { kind: 'exit', text: 'RIDE THE FLARE STACK UP TO THE GATE' },
         ],
@@ -1056,29 +1102,34 @@
         ],
       },
       {
-        // The fighters sleep under barrel vaults. The well between the halls is a round shaft that goes down a long way, the
-        // reservoir has a frozen shore, and the spire at the end is one tall bore.
+        // The fighters sleep in racks five high under a barrel vault, in the dark, by the blue light of their own berths. Killing
+        // them brings the lights up. The well between the halls is a round shaft that goes down a long way, the reservoir has a
+        // frozen shore, and the spire at the end is one tall bore. Smashing the pods bursts the cryo chamber's north wall.
         name: 'EPSILON-5', title: 'CRYO VAULTS', music: 'cryo', music2: 'nadir', top: 80, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 24, 724, true], tint: [0.88, 0.96, 1.1],
         sky: { zenith: [0.05, 0.08, 0.14], fog: [0.36, 0.44, 0.54], sun: [0.8, 0.9, 1.0], sunDir: [0.3, 0.6, 0.7] },
         walls: { lower: [['wallIce', 0.5], ['wallLower', 0.2], ['wallComputer', 0.15], ['wallDoor', 0.15]], upper: [['wallIce', 0.6], ['wallWindows', 0.4]] },
         rooms: [
-          [-24, -32, 24, 24, PAD, BASE, 13],
+          // The roofs round the reservoir, the breach and the spire.
+          oval(204, 290, 56, 98, ICE, 22, SKY, { power: 4, side: 'wallIce' }), [20, 456, 124, 516, ICE, 24, SKY, 'wallIce'], [-76, 640, 76, 752, ICE, 32, SKY, 'wallIce'],
+          [-24, -32, 24, 24, PAD, BASE, 36], [-12, -20, 12, 12, PAD, BASE],
+          // The breach: out of the cryo chamber's north wall and along under the sky to the storage link.
+          [40, 436, 60, 456, PLATE, BASE, 9], [40, 456, 60, 528, ICE, BASE],
           // Corridors and the square rooms off them.
-          [-8, 24, 8, 100, PLATE, BASE, 5], [-112, 128, -60, 144, PLATE, BASE, 7], [-176, 112, -112, 240, GRATE, BASE, 17],
+          [-8, 24, 8, 100, PLATE, BASE, 5], [-112, 128, -60, 144, PLATE, BASE, 7], [-176, 112, -112, 240, GRATE, BASE, 54], [-152, 184, -136, 196, GRATE, BASE],
           [-184, 160, -176, 176, PLATE, BASE, 9], [-216, 152, -184, 184, PLATE, BASE, 9],
           [-160, 240, -144, 400, PLATE, BASE, 3], [-144, 384, -76, 400, PLATE, BASE, 3], [-8, 436, 8, 524, PLATE, BASE, 5],
           [76, 388, 124, 428, PAD, BASE, 9], [60, 160, 168, 176, PLATE, BASE, 9], [184, 340, 200, 460, PLATE, BASE, 5],
-          [136, 460, 216, 540, GRATE, BASE, 21], [36, 524, 136, 540, PLATE, BASE, 9], [-64, 256, 64, 280, PLATE, 9, 21], [-8, 356, 8, 376, PLATE, BASE, 9],
+          [136, 460, 216, 540, GRATE, BASE, 50], [168, 488, 184, 512, GRATE, BASE], [36, 524, 136, 540, PLATE, BASE, 9], [-64, 256, 64, 280, PLATE, 9, 34], [-8, 356, 8, 376, PLATE, BASE, 9],
           [-16, 616, 16, 632, PLATE, BASE, 9],
           // The vault hall, the cryo chamber and the exit vault, each under a barrel roof.
-          oval(0, 144, 68, 48, ICE, BASE, 25, { power: 8, dome: 26, arch: 'x' }),
-          oval(0, 406, 80, 34, ICE, BASE, 21, { power: 6, dome: 16, arch: 'z' }),
-          oval(0, 570, 40, 50, PAD, BASE, 25, { power: 6, dome: 14, arch: 'x' }),
+          oval(0, 144, 68, 48, ICE, BASE, 48, { power: 8, dome: 26, arch: 'x' }), [-8, 112, 8, 128, ICE, BASE], [-8, 160, 8, 176, ICE, BASE],
+          oval(0, 406, 80, 34, ICE, BASE, 36, { power: 6, dome: 26, arch: 'z' }),
+          oval(0, 570, 40, 50, PAD, BASE, 46, { power: 6, dome: 22, arch: 'x' }), [-8, 560, 8, 584, PAD, BASE],
           // The cold well: a round shaft under a dome, going down a long way past the door on its far side.
-          oval(0, 320, 34, 40, ICE, -70, 21, { dome: 16 }),
+          oval(0, 320, 34, 40, ICE, -70, 46, { dome: 22 }),
           // The frozen reservoir, with shelves round its shore and an island.
-          oval(196, 252, 52, 108, ICE, -27, undefined, { wobble: 6, grain: 40 }),
-          oval(196, 160, 72, 36, ICE, 1, undefined, { raise: true, side: 'wallIce' }), oval(256, 270, 36, 100, ICE, 13, undefined, { raise: true, side: 'wallIce' }),
+          oval(196, 252, 52, 108, ICE, -27, undefined, { wobble: 6, grain: 40, tag: 'basin' }),
+          oval(196, 160, 72, 36, ICE, 1, undefined, { raise: true, side: 'wallIce' }), oval(256, 270, 36, 100, ICE, 13, undefined, { raise: true, within: 'basin', side: 'wallIce' }),
           oval(180, 296, 20, 16, ICE, -7, undefined, { raise: true, side: 'wallIce' }), oval(160, 328, 8, 8, VENT, -27, undefined, { raise: true }),
           // The cryo spire, one tall bore with an updraft at its foot and a ledge at its far end.
           oval(0, 684, 42, 58, ICE, -27),
@@ -1089,8 +1140,9 @@
         dressing: [
           ...[-62, -44, 44, 62].flatMap(x => [104, 120, 136, 152, 168, 184].map(z => ['sleeping', x, -9.3, z, x < 0 ? 0.2 : -0.2])),
           // Two more tiers stacked on rack shelves up the walls.
-          ...[3.9, 13.9].flatMap(y => [-62, 62].flatMap(x => [104, 120, 136, 152, 168, 184].map(z => ['sleeping', x, y, z, x < 0 ? 0.2 : -0.2]))),
+          ...[3.9, 13.9, 23.9, 33.9].flatMap(y => [-62, 62].flatMap(x => [104, 120, 136, 152, 168, 184].map(z => ['sleeping', x, y, z, x < 0 ? 0.2 : -0.2]))),
           ...[378, 434].flatMap(z => [-72, -60, -48, -36, -24, -12, 0, 12, 24, 36, 48, 60, 72].filter(x => z !== 378 || Math.abs(x) > 12).map(x => ['pod', x, -9.3, z, z > 406 ? Math.PI : 0])),
+          ...[8.7, 20.7].flatMap(y => [-72, -60, -48, -36, -24, -12, 0, 12, 24, 36, 48, 60, 72].map(x => ['pod', x, y, 434, Math.PI])),
         ],
         blocks: [
           [-40, 120, -32, 128, CRYSTAL], [32, 120, 40, 128, CRYSTAL], [-40, 160, -32, 168, CRYSTAL], [32, 160, 40, 168, CRYSTAL],
@@ -1100,18 +1152,50 @@
           [152, 480, 160, 488, COLUMN], [192, 512, 200, 520, COLUMN],
         ],
         shards: [[176, 224, 3, 40], [212, 304, 3, 36], [-30, 684, 3, 50], [28, 664, 3, 44]],
-        girders: [[-66, 1, 98, -57, 2.2, 190], [57, 1, 98, 66, 2.2, 190], [-66, 11, 98, -57, 12.2, 190], [57, 11, 98, 66, 12.2, 190],
-          [-64, 10, 140, 64, 13, 144], [-24, -2, 316, 24, 1, 320], [-80, 8, 428, 80, 11, 432], [136, 9, 236, 248, 12, 240], [-40, 5, 690, 40, 8, 694]],
+        girders: [[-66, 1, 98, -57, 2.2, 190], [57, 1, 98, 66, 2.2, 190], [-66, 11, 98, -57, 12.2, 190], [57, 11, 98, 66, 12.2, 190], ...[21, 31].flatMap(y => [[-66, y, 98, -57, y + 1.2, 190], [57, y, 98, 66, y + 1.2, 190]]),
+          [-56, 12, 142, 56, 15, 146], [-56, 32, 106, 56, 35, 110], [-56, 32, 178, 56, 35, 182], [-176, 14, 142, -112, 17, 146], [-176, 32, 208, -112, 35, 212], [-40, 22, 548, 40, 25, 552], [136, 16, 496, 216, 19, 500], [-32, 10, 300, 32, 13, 304], [-24, -2, 316, 24, 1, 320], [-78, 5.8, 430, 78, 7, 438], [-78, 17.8, 430, 78, 19, 438], [136, 9, 236, 248, 12, 240], [-40, 5, 690, 40, 8, 694]],
         gates: [
           [-8, 88, 8, 92, 'south', 'chain'], [-8, 364, 8, 368, 'south', 'chain'], [-84, 384, -80, 400, 'west', 'chain'],
           [-8, 440, 8, 444, 'south', 'chain'], [-180, 160, -176, 176, 'east', 'secret'], [80, 400, 84, 416, 'west', 'cracked'],
           [132, 160, 136, 176, 'west', 'chain'], [-16, 620, 16, 624, 'south', 'chain'],
+          [40, 440, 60, 444, 'south', 'blast'],
         ],
         lasers: [[184, 410, 200, 410, -10.4, 5, 4, 0]],
+        // The racks' own light, blue and steady, is all there is until the fighters are dead; it dies with the pods.
+        power: [[0.28, 0.9], [1, 0.55], [1, 0.55], [0.5, 0]], alarmLook: { color: [0.42, 0.8, 1.35], steady: true, bare: true },
+        alarms: [
+          ...alarmsAt(0, 46, [[-40, 108], [40, 108], [-40, 144], [40, 144], [-40, 182], [40, 182]]), ...alarmsAt(34, 48, [[-22, 124], [22, 124], [-22, 166], [22, 166]]),
+          ...alarmsAt(-2, 44, [[-50, 418], [-20, 418], [20, 418], [50, 418]]), ...alarmsAt(-50, 60, [[0, 320]]), ...alarmsAt(4, 44, [[-144, 130], [-144, 222]]), ...alarmsAt(-4, 30, [[0, 40], [0, 76]]),
+        ],
+        lamps: [
+          ...lampsAt(33, 56, GLOW.warm, [[-18, -26], [18, -26], [-18, 18], [18, 18]]), ...lampsAt(3, 24, GLOW.bulb, [[0, 40], [0, 76]]),
+          ...lampsAt(50, 70, GLOW.ice, [[-40, 112], [40, 112], [-40, 176], [40, 176]]), ...lampsAt(8, 44, GLOW.ice, [[-30, 144], [30, 144]]),
+          ...lampsAt(5, 28, GLOW.bulb, [[-74, 136], [-100, 136], [76, 168], [104, 168], [148, 168]]),
+          ...lampsAt(51, 66, [0.5, 1.0, 1.05], [[-166, 124], [-122, 124], [-166, 228], [-122, 228]]), ...lampsAt(6, 42, GLOW.warm, [[-170, 188], [-118, 160]]), [-200, 7, 168, 32, GLOW.bulb],
+          ...lampsAt(1, 24, GLOW.bulb, [[-152, 256], [-152, 290], [-152, 324], [-152, 358], [-128, 392], [-98, 392]]),
+          ...lampsAt(31, 48, GLOW.warm, [[-48, 268], [48, 268], [0, 268]]), ...lampsAt(8, 34, GLOW.warm, [[-52, 224], [52, 224]]),
+          // Down the well, colder the deeper it goes.
+          [0, 56, 320, 60, GLOW.ice], ...lampsAt(-20, 50, [0.3, 0.8, 1.5], [[-24, 320], [24, 320]]), ...lampsAt(-60, 54, [0.2, 0.55, 1.6], [[-18, 334], [18, 306]]),
+          ...lampsAt(34, 54, GLOW.ice, [[-60, 392], [-20, 392], [20, 392], [60, 392]]), ...lampsAt(50, 50, GLOW.ice, [[-44, 406], [44, 406]]), [100, 7, 408, 40, GLOW.bulb], [0, 7, 372, 22, GLOW.bulb],
+          ...lampsAt(3, 24, GLOW.bulb, [[0, 456], [0, 484], [0, 512]]), [50, 7, 448, 22, GLOW.bulb],
+          ...lampsAt(43, 62, GLOW.warm, [[-12, 530], [12, 530], [-28, 600], [28, 600]]), [0, 7, 628, 22, GLOW.bulb],
+          ...lampsAt(47, 62, [0.5, 1.0, 1.05], [[146, 470], [206, 470], [146, 530], [206, 530]]), ...lampsAt(4, 44, GLOW.warm, [[142, 500], [210, 500]]),
+          ...lampsAt(7, 28, GLOW.bulb, [[64, 532], [96, 532], [124, 532]]), ...lampsAt(3, 26, GLOW.bulb, [[192, 372], [192, 404], [192, 436]]),
+        ],
+        spinners: [
+          // The cold well: cooling rings round it all the way down, and the lines that feed them.
+          ...[24, -8, -34, -56].map((y, k) => ({ kind: 'ring', at: [0, y, 320], axis: [0, 1, 0], radius: 31, inner: 27, length: 4, speed: k % 2 ? 0.3 : -0.3, materials: ['wallIce', 'wallPipes', 'crown'] })),
+          pipeAt('y', 26, -10, 336, 118, 2), pipeAt('y', -26, -10, 304, 118, 2),
+          // Coolant headers through the halls.
+          pipeAt('z', -34, 46, 144, 92, 2.5), pipeAt('z', 34, 46, 144, 92, 2.5), pipeAt('x', 0, 30, 418, 156, 2.5), pipeAt('x', 0, 44, 398, 156, 3),
+          // The cold store's chillers, turning.
+          pipeAt('y', -160, 30, 170, 46, 6, 'wallVent', 0.3), pipeAt('y', -128, 24, 190, 58, 6, 'wallVent', -0.3), pipeAt('x', -144, 44, 120, 62, 2), pipeAt('x', -144, 24, 232, 62, 2),
+          pipeAt('z', 150, 38, 500, 78, 2.5), pipeAt('z', 202, 28, 500, 78, 2.5), pipeAt('x', 0, 36, 580, 78, 2.5),
+        ],
         objectives: [
-          { kind: 'destroy', text: 'DESTROY THE SLEEPING FIGHTERS', targets: [[-52, 120], [52, 120], [-52, 168], [52, 168]].map(([x, z]) => ['core', x, -9.3, z, 'SLEEPING FIGHTER']) },
+          { kind: 'destroy', text: 'DESTROY THE SLEEPING FIGHTERS', done: 'THE VAULTS KNOW YOU ARE HERE // LIGHTS COMING UP', targets: [[-52, 120], [52, 120], [-52, 168], [52, 168]].map(([x, z]) => ['core', x, -9.3, z, 'SLEEPING FIGHTER']) },
           { kind: 'gate', text: 'SHOOT THE LOCKS ON THE CRYO CHAMBER', gate: 1 },
-          { kind: 'destroy', text: 'SMASH THE CRYO PODS BEFORE THEY WAKE', wake: 18, lost: 'THE LAST OF THEM ARE AWAKE // SHOOT THEM DOWN', targets: [-48, 0, 48].map(x => ['core', x, -9.3, 402, 'CRYO POD']) },
+          { kind: 'destroy', text: 'SMASH THE CRYO PODS BEFORE THEY WAKE', wake: 18, blows: 8, done: 'THE CHAMBER\'S NORTH WALL HAS BURST // THE COLD IS GETTING OUT', lost: 'THE LAST OF THEM ARE AWAKE // SHOOT THEM DOWN', targets: [-48, 0, 48].map(x => ['core', x, -9.3, 402, 'CRYO POD']) },
           { kind: 'exit', text: 'CLIMB THE CRYO SPIRE TO THE GATE' },
         ],
         zones: [
@@ -1138,11 +1222,18 @@
       },
       {
         // Molten metal doesn't keep to rectangles: the lava lies in wandering pools, the flues are round bores through the rock,
-        // and the cooling tower and crucibles are round. The yards and the sheds between them are built square.
+        // and the cooling tower and crucibles are round. The smelter is one great hall with a ladle hung over its crucible, open
+        // to the sky across the middle; a kiln stands on each flue. When the smelter cores go, so does the works' west wall.
         name: 'EPSILON-5', title: 'MAGMA WORKS', music: 'press', music2: 'magma', top: 80, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 32, 728, true], tint: [1.12, 0.95, 0.85],
         sky: { zenith: [0.12, 0.05, 0.03], fog: [0.4, 0.23, 0.14], sun: [1.0, 0.6, 0.35], sunDir: [0.5, 0.35, 0.8] },
         walls: { lower: [['wallBasalt', 0.5], ['wallRust', 0.3], ['wallPipes', 0.2]], upper: [['wallBasalt', 0.6], ['wallRust', 0.4]] },
         rooms: [
+          // The rock round the lava field, the falls, the pour deck and the casting pit.
+          oval(0, 164, 124, 66, SLAG, 26, SKY, { power: 4, side: 'wallBasalt' }), [-256, 164, -184, 376, SLAG, 26, SKY, 'wallBasalt'],
+          [-72, 568, 72, 632, SLAG, 34, SKY, 'wallRust'], [-132, 656, 132, 752, SLAG, 38, SKY, 'wallBasalt'], [-56, 380, 56, 440, PLATE, 30, SKY, 'wallRust'],
+          [-196, 468, -100, 500, SLAG, 34, SKY, 'wallBasalt'],
+          // The breach from the upper works to the cinder walk.
+          [-100, 476, -80, 492, PLATE, 7, 21], [-216, 476, -100, 492, SLAG, 10],
           [-24, -32, 24, 32, PAD],
           [-12, 32, 12, 130, PLATE],
           // Door frames, then the flues and runs bored through the rock.
@@ -1150,6 +1241,8 @@
           [-12, 212, 12, 300, PLATE, -5, 7], [96, 672, 118, 688, PAD, 1, 13], [-16, 636, 16, 652, PAD, 7, 23],
           tube([[90, 160], [150, 160], [150, 330], [104, 330]], 20, PLATE, -5, 5, { dome: 4 }),
           tube([[-90, 160], [-150, 160], [-150, 310], [-104, 310]], 20, PLATE, -5, 5, { dome: 4 }),
+          // The kilns.
+          oval(-150, 202, 24, 24, SLAG, -5, 42, { dome: 14 }), oval(150, 210, 24, 24, SLAG, -5, 42, { dome: 14 }),
           tube([[216, 310], [216, 412], [84, 412]], 16, PLATE, 21, 28, { dome: 3 }),
           tube([[-224, 352], [-224, 648], [-120, 648], [-88, 672]], 16, PLATE, 13, 22, { dome: 3 }),
           // The lava field, with a wandering shore, causeways across it and two vents.
@@ -1158,8 +1251,8 @@
           oval(76, 134, 12, 8, VENT, -27, undefined, { raise: true }), oval(-76, 200, 12, 8, VENT, -27, undefined, { raise: true }),
           oval(-72, 138, 16, 10, PAD, -3, undefined, { raise: true, side: 'wallBasalt' }), oval(72, 198, 16, 12, PAD, -3, undefined, { raise: true, side: 'wallBasalt' }),
           // The smelter yard, with the great crucible sunk in it, and the works above.
-          [-80, 300, 80, 380, SLAG, -5], oval(0, 340, 40, 24, LAVA, BASE, undefined, { raise: true }),
-          [-80, 440, 80, 500, GRATE, 7],
+          [-80, 300, 80, 380, SLAG, -5, 58], [-56, 316, -40, 364, SLAG, -5], [40, 316, 56, 364, SLAG, -5], oval(0, 340, 40, 24, LAVA, BASE, undefined, { raise: true }),
+          [-80, 440, 80, 500, GRATE, 7, 58], [-8, 460, 8, 484, GRATE, 7],
           [-24, 500, 24, 564, PLATE, 7, 19],
           oval(0, 600, 42, 40, PAD, 7),
           // Side rooms.
@@ -1172,8 +1265,8 @@
           oval(-228, 196, 34, 24, SLAG, BASE, undefined, { raise: true, side: 'wallBasalt' }), oval(-244, 280, 18, 22, SLAG, 1, undefined, { raise: true, side: 'wallBasalt' }),
           oval(-214, 340, 18, 22, SLAG, 13, undefined, { raise: true, side: 'wallBasalt' }), oval(-228, 232, 8, 8, VENT, -27, undefined, { raise: true }),
           // The casting pit.
-          oval(0, 698, 100, 48, LAVA, -27, undefined, { wobble: 4, grain: 40, power: 2.4 }),
-          oval(-92, 700, 30, 50, SLAG, 13, undefined, { raise: true, side: 'wallBasalt' }), oval(90, 680, 24, 24, SLAG, 1, undefined, { raise: true, side: 'wallBasalt' }),
+          oval(0, 698, 100, 48, LAVA, -27, undefined, { wobble: 4, grain: 40, power: 2.4, tag: 'pit' }),
+          oval(-92, 700, 30, 50, SLAG, 13, undefined, { raise: true, within: 'pit', side: 'wallBasalt' }), oval(90, 680, 24, 24, SLAG, 1, undefined, { raise: true, within: 'pit', side: 'wallBasalt' }),
           oval(-8, 676, 18, 14, SLAG, BASE, undefined, { raise: true, side: 'wallBasalt' }), oval(36, 684, 12, 12, VENT, -27, undefined, { raise: true }),
           oval(0, 728, 34, 24, PAD, 25, undefined, { raise: true, side: 'wallBasalt' }),
         ],
@@ -1184,15 +1277,41 @@
           [184, 152, 192, 160, COLUMN], [-28, 600, -20, 608, COLUMN], [20, 600, 28, 608, COLUMN],
           [-56, 680, -48, 688, REACTOR], [48, 712, 56, 720, REACTOR], [-244, 340, -236, 348, REACTOR],
         ],
-        girders: [[-96, 6, 190, 96, 9, 194], [-80, 14, 330, 80, 17, 334], [-80, 20, 470, 80, 23, 474], [-252, 21, 268, -200, 24, 272], [-72, 33, 676, 72, 36, 680]],
+        girders: [[-96, 6, 190, 96, 9, 194], [-80, 14, 312, 80, 17, 316], [-80, 40, 326, 80, 44, 330], [-80, 40, 350, 80, 44, 354], [-80, 12, 366, 80, 15, 370], [-80, 24, 452, 80, 27, 456], [-34, 38, 440, -30, 41, 500], [30, 30, 440, 34, 33, 500], [-252, 21, 268, -200, 24, 272], [-72, 33, 676, 72, 36, 680]],
         gates: [
           [-12, 220, 12, 224, 'south', 'chain'], [80, 320, 84, 340, 'east', 'chain'], [-84, 300, -80, 320, 'west', 'chain'],
           [-24, 500, 24, 504, 'south', 'chain'], [160, 152, 164, 168, 'west', 'secret'], [160, 260, 164, 276, 'west', 'chain'],
           [-200, 232, -196, 248, 'east', 'chain'], [-16, 640, 16, 644, 'south', 'chain'], [104, 672, 108, 688, 'west', 'cracked'],
+          [-84, 476, -80, 492, 'east', 'blast'],
         ],
         lasers: [[120, 404, 120, 420, 22, 31.5, 3, 0], [-232, 460, -216, 460, 14, 25.5, 3.6, 0]],
+        // The ladle over the smelter's crucible, hung from its crane, and the pipes and stacks of the works.
+        spinners: [
+          { kind: 'core', at: [0, 24, 340], axis: [0, 1, 0], radius: 13, inner: 0, length: 14, speed: 0.15, materials: ['wallRust', null, 'crown'] },
+          { kind: 'ring', at: [0, 31, 340], axis: [0, 1, 0], radius: 16, inner: 12, length: 3, speed: 0.15, materials: ['wallBasalt', 'reactor', 'crown'] },
+          pipeAt('y', 0, 38, 340, 14, 2, 'wallRust'), pipeAt('x', 0, 46, 340, 24, 4, 'wallRust'),
+          pipeAt('x', 0, 28, 374, 156, 3), pipeAt('x', 0, 50, 306, 156, 3, 'wallRust'), pipeAt('z', -72, 30, 340, 78, 2.5), pipeAt('z', 72, 30, 340, 78, 2.5),
+          pipeAt('y', -66, 32, 448, 50, 5, 'wallRust'), pipeAt('y', 66, 32, 448, 50, 5, 'wallRust'), pipeAt('x', 0, 48, 492, 156, 3), pipeAt('x', 0, 36, 482, 156, 2.5, 'wallRust'),
+          // A burner turning in each kiln.
+          ...[[-150, 202], [150, 210]].flatMap(([x, z], k) => [{ kind: 'ring', at: [x, 28, z], axis: [0, 1, 0], radius: 17, inner: 13, length: 4, speed: k ? -0.5 : 0.5, materials: ['wallRust', 'reactor', 'crown'] },
+            { kind: 'ring', at: [x, 14, z], axis: [0, 1, 0], radius: 21, inner: 18, length: 3, speed: k ? 0.3 : -0.3, materials: ['wallBasalt', 'wallBasalt', 'crown'] }]),
+        ],
+        // Fire is the works' own light. When the cores burst it floods the hall and the lamps give out.
+        power: [[1, 0], [0.45, 1]], alarmLook: { color: [1.6, 0.62, 0.18], pace: 1.7, bare: true },
+        lamps: [
+          ...lampsAt(1, 30, GLOW.ember, [[0, 232], [0, 262], [0, 290]]), ...lampsAt(3, 26, GLOW.ember, [[-108, 160], [-134, 160], [108, 160], [134, 160], [-150, 240], [-150, 274], [-132, 308], [150, 252], [150, 284], [140, 330]]),
+          ...lampsAt(44, 60, [1.7, 0.75, 0.3], [[-150, 202], [150, 210]], true), ...lampsAt(3, 34, GLOW.lava, [[-150, 202], [150, 210]], true), ...lampsAt(6, 26, GLOW.bulb, [[180, 268], [-180, 240], [188, 172]]),
+          // The smelter: the crucible's glare from below, tungsten lamps under the roof.
+          ...lampsAt(-1, 52, GLOW.lava, [[-20, 340], [20, 340]], true), ...lampsAt(54, 70, [1.3, 1.08, 0.8], [[-68, 312], [-20, 320], [20, 320], [68, 312], [-68, 368], [68, 368]]), ...lampsAt(14, 36, GLOW.ember, [[-76, 326], [76, 326], [-76, 372], [76, 372]]),
+          ...lampsAt(54, 70, [1.3, 1.1, 0.85], [[-54, 460], [-20, 460], [20, 460], [54, 460], [-50, 494], [50, 494]]), ...lampsAt(20, 40, GLOW.ember, [[-76, 466], [76, 466], [0, 446]]),
+          ...lampsAt(16, 32, GLOW.ember, [[0, 516], [0, 544]]), ...lampsAt(26, 26, GLOW.ember, [[216, 340], [216, 376], [180, 412], [140, 412], [100, 412]]), ...lampsAt(20, 28, GLOW.ember, [[-224, 390], [-224, 430], [-224, 500], [-224, 550], [-224, 610], [-180, 648], [-140, 648]]),
+          [0, 20, 648, 34, GLOW.bulb], [132, 12, 680, 34, GLOW.bulb], [-90, 19, 484, 24, GLOW.bulb],
+        ],
+        alarms: [
+          ...alarmsAt(6, 80, [[-48, 312], [48, 312], [0, 366]]), ...alarmsAt(24, 80, [[-50, 470], [50, 470]]), ...alarmsAt(48, 60, [[0, 320, 42], [0, 462]]), ...alarmsAt(14, 40, [[0, 530], [-90, 484]]), ...alarmsAt(2, 40, [[0, 270], [-120, 310], [120, 332]]),
+        ],
         objectives: [
-          { kind: 'destroy', text: 'DESTROY THE SMELTER CORES', ward: 'vent', targets: [['core', -48, -3.3, 310, 'SMELTER CORE'], ['core', 48, -3.3, 310, 'SMELTER CORE']] },
+          { kind: 'destroy', text: 'DESTROY THE SMELTER CORES', ward: 'vent', blows: 9, done: 'THE SMELTER IS LOOSE // THE WEST WALL OF THE UPPER WORKS HAS GONE', targets: [['core', -48, -3.3, 310, 'SMELTER CORE'], ['core', 48, -3.3, 310, 'SMELTER CORE']] },
           { kind: 'destroy', text: 'SMASH THE CASTING MOULDS BEFORE THEY RESET', chain: 24, targets: [['core', -92, 14.7, 700, 'CASTING MOULD'], ['core', 90, 2.7, 680, 'CASTING MOULD'], ['core', -8, -9.3, 676, 'CASTING MOULD']] },
           { kind: 'exit', text: 'REACH THE GATE ON THE CROWN FORGE' },
         ],
@@ -1290,11 +1409,15 @@
       },
       {
         // The spire itself now stands in the plaza, a tapering stack of rings that climbs out of sight. The terraces are built
-        // square, but the summit hall is rounded, the observatory has its dome and the array its dishes.
+        // square, but the summit hall is a rounded nave open at its crown, the observatory has its telescope under a slit dome
+        // and the array its dishes. Cutting the turret relays puts the summit hall in the dark with the overseer.
         name: 'EPSILON-5', title: 'SIGNAL SPIRE', music: 'spire', music2: 'ascent', top: 120, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 52, 724, true], tint: [0.95, 0.95, 1.06],
         sky: { zenith: [0.015, 0.015, 0.05], fog: [0.12, 0.12, 0.2], sun: [0.5, 0.56, 0.9], sunDir: [-0.4, 0.55, 0.7] },
         walls: { lower: [['wallTech', 0.4], ['wallComputer', 0.3], ['wallDoor', 0.3]], upper: [['wallTech', 0.4], ['wallWindows', 0.4], ['wallSign', 0.2]] },
         rooms: [
+          // The spire city's roofs, stepping up round the open terraces.
+          oval(0, 120, 148, 104, PLATE, 34, SKY, { power: 5, side: 'wallWindows' }), [-148, 200, 148, 360, PLATE, 44, SKY, 'wallTech'],
+          [148, 32, 256, 212, PLATE, 52, SKY, 'wallTech'], [-76, 560, 76, 612, PLATE, 56, SKY, 'wallTech'], [-104, 632, 104, 752, PLATE, 44, SKY, 'wallWindows'],
           [-24, -32, 24, 44, PAD],
           // Door frames, bores and the terraces.
           [-132, 100, -112, 116, PLATE, BASE, 9], [112, 96, 164, 112, PLATE, BASE, 7],
@@ -1306,7 +1429,7 @@
           // The pool in the lower terrace, and the bridge over it.
           oval(0, 240, 56, 40, WATER, BASE, undefined, { raise: true }), tube([[-60, 240], [60, 240]], 16, PLATE, -3, undefined, { raise: true, side: 'wallTech' }),
           // The summit hall, the deck and the antenna crown.
-          oval(0, 480, 62, 40, GRATE, 9, 29, { power: 4, dome: 14 }),
+          oval(0, 480, 62, 40, GRATE, 9, 62, { power: 4, dome: 30 }), oval(0, 480, 18, 14, GRATE, 9),
           oval(0, 590, 42, 30, PAD, 27),
           oval(0, 684, 66, 58, GRATE, 27), oval(-48, 648, 8, 8, VENT, 27, undefined, { raise: true }), oval(0, 724, 26, 20, PAD, 45, undefined, { raise: true, side: 'wallTech' }),
           // The dish array: three dishes on pedestals.
@@ -1314,7 +1437,7 @@
           oval(180, 172, 14, 14, GRATE, 33, undefined, { raise: true, dish: 4, side: 'wallTech' }), oval(224, 72, 8, 8, VENT, BASE, undefined, { raise: true }),
           oval(200, 22, 24, 14, PAD, BASE, 9, { dome: 4 }),
           // The observatory, under its dome.
-          oval(204, 420, 44, 60, PAD, 9, 25, { dome: 34 }), oval(208, 420, 16, 20, PAD, 17, undefined, { raise: true, side: 'wallTech' }),
+          oval(204, 420, 44, 60, PAD, 9, 40, { dome: 44 }), [196, 384, 212, 456, PAD, 9], oval(208, 420, 16, 20, PAD, 17, undefined, { raise: true, side: 'wallTech' }),
         ],
         stairs: [
           [-104, 196, -80, 232, PAD, BASE, -3, 'z'], [80, 196, 104, 232, PAD, BASE, -3, 'z'],
@@ -1325,7 +1448,7 @@
         extras: {},
         brief: 'THE SPIRE OVERSEER HOLDS THE SUMMIT HALL',
         objectives: [
-          { kind: 'destroy', text: 'DESTROY THE TWO TURRET RELAYS', targets: [['relay', -48, 12, 452], ['relay', 48, 12, 452]] },
+          { kind: 'destroy', text: 'DESTROY THE TWO TURRET RELAYS', done: 'THE SUMMIT HALL HAS LOST POWER // THE OVERSEER HAS NOT', targets: [['relay', -48, 12, 452], ['relay', 48, 12, 452]] },
           { kind: 'destroy', text: 'DESTROY THE SPIRE OVERSEER', targets: [['overseer', 0, 21, 488, 'SPIRE OVERSEER']] },
           { kind: 'exit', text: 'CLIMB TO THE GATE ON THE ANTENNA CROWN' },
         ],
@@ -1336,11 +1459,24 @@
           [200, 96, 208, 104, REACTOR], [176, 376, 184, 384, COLUMN], [232, 456, 240, 464, COLUMN],
           [-8, 648, 8, 664, REACTOR], [-48, 680, -40, 688, COLUMN], [40, 660, 48, 668, COLUMN],
         ],
-        girders: [[-120, 16, 180, 120, 19, 184], [-56, 6, 264, 56, 9, 268], [-60, 18, 480, -24, 21, 484], [24, 18, 480, 60, 21, 484], [160, 29, 104, 248, 32, 108], [-64, 37, 668, 64, 40, 672]],
+        girders: [[-120, 16, 180, 120, 19, 184], [-56, 6, 264, 56, 9, 268], [-60, 24, 480, -28, 27, 484], [28, 24, 480, 60, 27, 484], [-60, 44, 466, 60, 47, 470], [-60, 44, 494, 60, 47, 498], [164, 32, 402, 244, 35, 406], [164, 32, 436, 244, 35, 440], [160, 29, 104, 248, 32, 108], [-64, 37, 668, 64, 40, 672]],
         gates: [
           [-12, 360, 12, 364, 'south', 'chain'], [-120, 360, -100, 364, 'south', 'chain'], [-12, 520, 12, 524, 'south', 'boss'],
           [-124, 100, -120, 116, 'east', 'secret'],
           [192, 36, 208, 40, 'north', 'cracked'], [156, 456, 160, 472, 'east', 'chain'], [-16, 620, 16, 624, 'south', 'chain'],
+        ],
+        // White lamps in the bores, blue in the summit hall and the observatory. The relays are the hall's power.
+        power: [[1, 0], [0.12, 1], [0.8, 0]],
+        lamps: [
+          ...lampsAt(6, 30, GLOW.white, [[-126, 108], [126, 104], [150, 104], [-150, 96], [200, 20]]),
+          ...lampsAt(14, 32, GLOW.white, [[0, 376], [0, 416], [0, 440]]), ...lampsAt(12, 32, GLOW.white, [[-110, 376], [-110, 410], [-110, 440], [-88, 464]]), ...lampsAt(18, 34, GLOW.white, [[82, 464], [116, 464], [148, 464]]),
+          ...lampsAt(30, 30, GLOW.white, [[208, 220], [208, 256], [208, 300], [208, 336]]),
+          ...lampsAt(60, 74, GLOW.cold, [[-42, 466], [42, 466], [-42, 494], [42, 494]]), ...lampsAt(24, 46, [0.4, 0.9, 1.4], [[0, 448], [-56, 474], [56, 474], [0, 512]]), [0, 74, 480, 60, [0.45, 0.8, 1.3], true],
+          ...lampsAt(38, 64, GLOW.violet, [[172, 390], [236, 390], [172, 450], [236, 450]]), ...lampsAt(14, 48, GLOW.warm, [[180, 420], [232, 420]]), [204, 60, 420, 60, [0.5, 0.7, 1.4], true],
+          [0, 22, 530, 24, GLOW.white], [0, 38, 628, 32, GLOW.white],
+        ],
+        alarms: [
+          ...alarmsAt(20, 64, [[-50, 462], [50, 462], [-50, 500], [50, 500]]), ...alarmsAt(56, 64, [[-34, 480], [34, 480]]), ...alarmsAt(12, 36, [[0, 392], [0, 430], [-110, 392], [-110, 426], [-74, 464]]), ...alarmsAt(19, 40, [[68, 464], [132, 464]]),
         ],
         // The spire: stages of tech panel, narrowing as they climb, with a collar at each joint.
         spinners: [
@@ -1356,6 +1492,14 @@
           { kind: 'core', at: [62, 56, 670], axis: [0, 1, 0], radius: 1, inner: 0, length: 32, speed: 0, materials: ['wallTech', null, 'crown'] },
           { kind: 'sphere', at: [-62, 73, 670], axis: [0, 1, 0], radius: 1.6, speed: 0, materials: ['reactor', null, null] },
           { kind: 'sphere', at: [62, 73, 670], axis: [0, 1, 0], radius: 1.6, speed: 0, materials: ['reactor', null, null] },
+          // The summit hall's signal rings, turning under the open crown, and its organ of conduits.
+          { kind: 'ring', at: [0, 54, 480], axis: [0, 1, 0], radius: 30, inner: 25, length: 5, speed: 0.25, materials: ['wallWindows', 'wallComputer', 'crown'] },
+          { kind: 'ring', at: [0, 74, 480], axis: [0, 1, 0], radius: 22, inner: 18, length: 4, speed: -0.4, materials: ['wallTech', 'wallComputer', 'crown'] },
+          ...[-52, -45, 45, 52].flatMap(x => [pipeAt('y', x, 38, x % 2 ? 504 : 456, 58, 2.5)]),
+          // The telescope, looking out through the slit in the observatory's dome.
+          { kind: 'core', at: [204, 46, 424], axis: [0, 0.8, 0.6], radius: 8, inner: 0, length: 44, speed: 0.05, materials: ['wallTech', null, 'reactor'] },
+          { kind: 'ring', at: [204, 46, 424], axis: [0, 0.8, 0.6], radius: 13, inner: 9, length: 5, speed: 0.3, materials: ['crown', 'wallTech', 'crown'] },
+          { kind: 'ring', at: [204, 46, 424], axis: [1, 0, 0], radius: 26, inner: 23, length: 4, speed: 0.1, materials: ['wallTech', 'wallTech', 'crown'] },
         ],
         zones: [
           { name: 'BASE CAMP', area: [-24, -32, 24, 40], barrels: 3 },
@@ -1443,21 +1587,27 @@
         };
       })(),
       {
-        // Quays, cranes and container yards are straight. What isn't: the fuel tanks, the arched roof of the submarine pen, the
+        // Quays, cranes and container yards are straight. The dry dock is a covered hall sixty units high with the carrier under
+        // its skylights. What isn't straight: the fuel tanks, the arched roof of the submarine pen with a boat moored in it, the
         // storm seawall curving round the outer harbour, and the lighthouse at the end of it.
         name: 'TAU-3', title: 'DROWNED DOCKS', music: 'docks', music2: 'furnace', top: 70, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 36, 728, true], tint: [0.92, 1.02, 1.05],
         sky: { zenith: [0.08, 0.12, 0.14], fog: [0.3, 0.36, 0.38], sun: [0.7, 0.75, 0.8], sunDir: [0.2, 0.5, 0.8] },
         walls: { lower: [['wallContainer', 0.25], ['wallContainerB', 0.2], ['wallPipes', 0.25], ['wallRust', 0.3]], upper: [['wallContainer', 0.2], ['wallContainerB', 0.2], ['wallUpper', 0.3], ['wallRust', 0.3]] },
         rooms: [
+          // The port's roofs, stepping back from the water.
+          [-128, 84, 128, 236, PLATE, 22, SKY, 'wallContainer'], [140, 104, 232, 232, PLATE, 22, SKY, 'wallContainerB'], [-124, 440, 124, 516, PLATE, 32, SKY, 'wallContainer'],
+          [136, 404, 256, 576, PLATE, 38, SKY, 'wallContainerB'], [-68, 564, 68, 628, PLATE, 34, SKY, 'wallTech'], [-140, 656, 140, 752, PLATE, 34, SKY, 'wallContainer'], [-76, 400, 76, 440, PLATE, 26, SKY, 'wallRust'],
+          // Through the quay wall, once the cranes have come down on it.
+          [100, 440, 156, 452, PLATE, 5, 19],
           [-24, -32, 24, 32, PAD],
           [-12, 32, 12, 96, PLATE],
           [-112, 96, 112, 240, WATER, -19], [-8, 96, 8, 240, PLATE, -7, SKY, 'wallContainer'], [-112, 160, 112, 172, PLATE, -7, SKY, 'wallContainer'],
           [-96, 112, -64, 140, PAD, -5, SKY, 'wallContainer'], [64, 200, 96, 228, PAD, -5, SKY, 'wallContainer'],
-          [-148, 160, -112, 172, PLATE, BASE, 9], [-216, 128, -148, 224, GRATE, BASE, 17],
+          [-148, 160, -112, 172, PLATE, BASE, 9], [-216, 128, -148, 224, GRATE, BASE, 54], [-192, 156, -172, 196, GRATE, BASE],
           [112, 160, 148, 172, PLATE, BASE, 9], [148, 120, 216, 220, SLAG],
           [216, 160, 224, 176, PLATE, BASE, 9], [224, 148, 252, 188, PAD, BASE, 9],
           [-12, 240, 12, 300, PLATE, -7, 7],
-          [-100, 300, 100, 400, GRATE, -7],
+          [-100, 300, 100, 400, GRATE, -7, 60], [-60, 308, -44, 392, GRATE, -7], [44, 308, 60, 392, GRATE, -7], [-12, 312, 12, 324, GRATE, -7], [-12, 376, 12, 388, GRATE, -7],
           [-80, 316, -64, 332, PLATE, 3, SKY, 'wallContainer'], [56, 360, 72, 384, PLATE, 5, SKY, 'wallContainer'], [-56, 364, -44, 388, PLATE, 1, SKY, 'wallContainer'],
           [-100, 440, 100, 500, PLATE, 5],
           [-12, 500, 12, 564, PLATE, 5, 17],
@@ -1486,10 +1636,10 @@
           [-200, 144, -192, 152, COLUMN], [-172, 144, -164, 152, COLUMN], [-200, 200, -192, 208, COLUMN], [-172, 200, -164, 208, COLUMN],
           [196, 136, 204, 144, COLUMN],
           [-80, 460, -72, 468, COLUMN], [72, 460, 80, 468, COLUMN], [-20, 472, 20, 484, BULKHEAD],
-          [176, 344, 184, 352, COLUMN], [236, 420, 244, 428, COLUMN], [-88, 716, -80, 724, REACTOR], [80, 652, 88, 660, COLUMN],
+          [236, 420, 244, 428, COLUMN], [-88, 716, -80, 724, REACTOR], [80, 652, 88, 660, COLUMN],
           [-28, 600, -20, 608, COLUMN], [20, 600, 28, 608, COLUMN],
         ],
-        girders: [[-112, 10, 200, 112, 13, 204], [-216, 8, 176, -148, 11, 180], [-100, 6, 308, 100, 9, 312], [-100, 16, 390, 100, 19, 394], [-100, 18, 488, 100, 21, 492],
+        girders: [[-112, 10, 200, 112, 13, 204], [-216, 8, 176, -148, 11, 180], [-216, 34, 140, -148, 37, 144], [-216, 34, 208, -148, 37, 212], [-100, 6, 304, 100, 9, 308], [-100, 16, 392, 100, 19, 396], [-100, 42, 336, 100, 46, 340], [-100, 42, 362, 100, 46, 366], [-100, 18, 488, 100, 21, 492],
           [152, 13, 350, 252, 16, 354], [-120, 21, 700, 120, 24, 704],
           [-30, 22, 336, 30, 24, 338], [-30, 22, 364, 30, 24, 366],
           // The loading cranes: a post and a boom for each, the hoist hanging under the boom's end.
@@ -1499,17 +1649,38 @@
           [-116, 160, -112, 172, 'east', 'chain'], [112, 160, 116, 172, 'west', 'chain'], [-12, 240, 12, 244, 'south', 'chain'],
           [-12, 500, 12, 504, 'south', 'chain'], [216, 160, 220, 176, 'west', 'secret'], [100, 464, 104, 480, 'west', 'cracked'],
           [148, 320, 152, 336, 'west', 'chain'], [232, 236, 244, 240, 'north', 'cracked'], [-16, 640, 16, 644, 'south', 'chain'],
+          [100, 440, 104, 452, 'west', 'blast'],
         ],
         lasers: [[216, 610, 232, 610, -6.4, 4, 3.4, 0]],
         objectives: [
-          { kind: 'destroy', text: 'SCUTTLE THE CARRIER HULL IN THE DRY DOCK', targets: [['core', -24.5, -5.3, 338, 'KEEL CHARGE'], ['core', 24.5, -5.3, 338, 'KEEL CHARGE'], ['core', 0, 14.7, 350, 'KEEL CHARGE']] },
-          { kind: 'destroy', text: 'DESTROY THE LOADING CRANES', ward: 'lob', targets: [['core', -50, 11, 452, 'LOADING CRANE'], ['core', 50, 11, 452, 'LOADING CRANE'], ['core', 0, 11, 462, 'LOADING CRANE']] },
+          { kind: 'destroy', text: 'SCUTTLE THE CARRIER HULL IN THE DRY DOCK', done: 'THE HULL IS BURNING // DOCK POWER IS OUT', targets: [['core', -24.5, -5.3, 338, 'KEEL CHARGE'], ['core', 24.5, -5.3, 338, 'KEEL CHARGE'], ['core', 0, 14.7, 350, 'KEEL CHARGE']] },
+          { kind: 'destroy', text: 'DESTROY THE LOADING CRANES', ward: 'lob', blows: 9, done: 'THE CRANES HAVE TAKEN THE QUAY WALL WITH THEM // THE CRANE YARD IS OPEN', targets: [['core', -50, 11, 452, 'LOADING CRANE'], ['core', 50, 11, 452, 'LOADING CRANE'], ['core', 0, 11, 462, 'LOADING CRANE']] },
           { kind: 'exit', text: 'REACH THE GATE BY THE LIGHTHOUSE' },
+        ],
+        // Sodium lamps over the docks, cold ones in the pen; the dock's power goes with the carrier.
+        power: [[1, 0], [0.4, 1]], alarmLook: { color: [1.5, 0.42, 0.14], pace: 2.6 },
+        lamps: [
+          ...lampsAt(6, 28, GLOW.amber, [[-124, 166], [-140, 166], [124, 166], [140, 166], [220, 168], [240, 168], [238, 216, 2]]), ...lampsAt(4, 28, GLOW.amber, [[0, 252], [0, 284]]),
+          ...lampsAt(51, 66, GLOW.amber, [[-206, 138], [-158, 138], [-206, 214], [-158, 214]]), ...lampsAt(10, 40, GLOW.cold, [[-210, 164], [-154, 190]]),
+          // The dry dock, under its skylights.
+          ...lampsAt(56, 74, GLOW.amber, [[-84, 316], [-28, 330], [28, 330], [84, 316], [-84, 384], [-28, 370], [28, 370], [84, 384]]), ...lampsAt(6, 42, GLOW.cold, [[-94, 350], [94, 350], [-34, 396], [34, 396]]), ...lampsAt(20, 40, [0.6, 0.9, 1.5], [[0, 304]]),
+          ...lampsAt(2, 28, GLOW.amber, [[114, 328], [140, 328], [224, 580], [224, 604], [224, 634], [190, 648], [150, 648], [114, 648]]), ...lampsAt(14, 32, GLOW.amber, [[0, 516], [0, 544], [124, 472], [128, 446], [0, 649]]),
+          // The submarine pen: cold light off the water.
+          ...lampsAt(38, 66, [0.5, 0.9, 1.2], [[178, 268], [226, 268], [178, 320], [226, 320], [178, 372], [226, 372]]), ...lampsAt(-12, 40, [0.3, 0.85, 1.0], [[164, 270], [240, 290], [190, 384]], true),
+        ],
+        alarms: [
+          ...alarmsAt(10, 76, [[-30, 350], [30, 350]]), ...alarmsAt(44, 64, [[-70, 310], [70, 310], [-70, 390], [70, 390]]), ...alarmsAt(4, 36, [[128, 328], [0, 268]]), ...alarmsAt(34, 60, [[-182, 134], [-182, 218]]), ...alarmsAt(12, 36, [[0, 530]]), ...alarmsAt(40, 60, [[202, 290], [202, 350]]),
         ],
         // The lighthouse: a tall mast behind the warp gate, its lamp turning at the top.
         spinners: [
           { kind: 'core', at: [0, 72, 738], axis: [0, 1, 0], radius: 4, inner: 0, length: 86, speed: 0, materials: ['wallTech', null, 'crown'] },
           { kind: 'ring', at: [0, 112, 738], axis: [0, 1, 0], radius: 8, inner: 4, length: 5, speed: 1.2, materials: ['reactor', 'reactor', 'crown'] },
+          // A boat moored in the pen: its hull and its sail.
+          pipeAt('z', 176, -17, 346, 62, 8, 'wallTech'), { kind: 'sphere', at: [176, -17, 315], axis: [0, 1, 0], radius: 8, speed: 0, materials: ['wallTech', null, null] }, { kind: 'sphere', at: [176, -17, 377], axis: [0, 1, 0], radius: 8, speed: 0, materials: ['wallTech', null, null] },
+          pipeAt('y', 176, -6, 340, 16, 4, 'wallTech'), pipeAt('y', 176, 6, 340, 12, 0.7, 'crown'),
+          // The dry dock's travelling crane, and the hangar's ducts.
+          pipeAt('x', 0, 40, 351, 30, 4, 'wallContainer'), pipeAt('y', 0, 32, 351, 14, 1.2, 'wallRust'), pipeAt('z', -92, 34, 350, 96, 3), pipeAt('z', 92, 34, 350, 96, 3), pipeAt('x', 0, 52, 304, 196, 3, 'wallRust'),
+          pipeAt('z', -210, 44, 176, 92, 3), pipeAt('z', -154, 24, 176, 92, 3), pipeAt('z', 156, 26, 320, 130, 2.5), pipeAt('z', 248, 26, 320, 130, 2.5),
         ],
         zones: [
           { name: 'MOORING PAD', area: [-24, -32, 24, 32], barrels: 3 },
@@ -1640,11 +1811,13 @@
       },
       {
         // The warrens were grown, not built: every chamber is a rounded cell under a dome, joined by tubes that wander as they
-        // run. Only the gates keep straight frames, and each chamber's curve cuts the end of its frames and tubes.
+        // run. Only the gates keep straight frames, and each chamber's curve cuts the end of its frames and tubes. The chambers
+        // are far taller than the tubes are wide, hung with egg cases on strands, and lit by what glows in their walls; the
+        // light keeps time with the queen's heart, and goes out with her.
         name: 'TAU-3', title: 'HIVE WARRENS', music: 'hivemind', music2: 'hive', top: 80, start: [0, -4, 0], yaw: 0, exit: [0, 40, 728, true], tint: [1.06, 1.0, 0.86],
         sky: { zenith: [0.05, 0.04, 0.02], fog: [0.2, 0.17, 0.1], sun: [0.8, 0.65, 0.4], sunDir: [0.3, 0.6, 0.7] },
         walls: { lower: [['wallHive', 1]], upper: [['wallChitin', 1]] },
-        lit: true, ceiling: 'wallChitin', crown: 'wallChitin', posts: false, props: 0, roundBlocks: true, rockMaterial: 'wallChitin',
+        ceiling: 'wallChitin', crown: 'wallChitin', posts: false, props: 0, roundBlocks: true, rockMaterial: 'wallChitin',
         rooms: [
           // Gate frames.
           [176, 156, 192, 180, PLATE, BASE, 1], [88, 300, 124, 316, PLATE, BASE, 1], [-124, 300, -88, 316, PLATE, 3, 15], [-8, 396, 8, 416, PLATE, BASE, 1],
@@ -1659,18 +1832,18 @@
           tube([[0, 556], [6, 580], [0, 602]], 16, HIVE, 9, 17, { dome: 5 }),
           tube([[-228, 236], [-228, 300], [-216, 308], [-156, 306]], 16, HIVE, 3, 11, { dome: 5 }),
           // The hatchery and the brood chamber.
-          oval(0, 0, 26, 34, HIVE, BASE, 7, { dome: 12 }),
-          oval(0, 120, 60, 42, HIVE, BASE, 15, { dome: 26, power: 2.4 }),
+          oval(0, 0, 26, 34, HIVE, BASE, 24, { dome: 20 }),
+          oval(0, 120, 60, 42, HIVE, BASE, 40, { dome: 32, power: 2.4 }), oval(16, 126, 13, 9, HIVE, BASE, undefined, { wobble: 3, grain: 12 }),
           // The west gallery.
-          oval(-152, 148, 34, 54, HIVE, 3, 17, { dome: 12 }),
+          oval(-152, 148, 34, 54, HIVE, 3, 42, { dome: 26 }),
           // The egg vault: a sludge pool with a raised causeway and two egg mounds.
-          oval(158, 124, 46, 42, SLUDGE, BASE, 7, { dome: 16 }),
+          oval(158, 124, 46, 42, SLUDGE, BASE, 38, { dome: 28 }),
           tube([[112, 124], [158, 120], [206, 124]], 8, PLATE, -7, undefined, { raise: true, side: 'wallHive' }),
           oval(138, 104, 14, 14, PAD, -7, undefined, { raise: true, side: 'wallHive' }), oval(178, 142, 14, 14, PAD, -7, undefined, { raise: true, side: 'wallHive' }),
           // The nest, under a great dome.
-          oval(0, 340, 110, 58, HIVE, BASE, 21, { dome: 38, power: 2.4 }),
+          oval(0, 340, 110, 58, HIVE, BASE, 38, { dome: 38, power: 2.4 }), oval(-34, 348, 15, 11, HIVE, BASE, undefined, { wobble: 4, grain: 14 }), oval(48, 326, 10, 9, HIVE, BASE, undefined, { wobble: 3, grain: 12 }),
           // The upper warren and its sludge pool, the royal cache off it through a secret door.
-          oval(0, 520, 70, 42, HIVE, 9, 23, { dome: 18, power: 2.4 }),
+          oval(0, 520, 70, 42, HIVE, 9, 44, { dome: 30, power: 2.4 }),
           oval(-40, 520, 16, 22, SLUDGE, 9, undefined, { raise: true }),
           oval(-104, 520, 22, 20, PAD, 9, 19, { dome: 6 }),
           // Up through the surface: a ragged breach, then the crown nest open to the sky.
@@ -1694,8 +1867,30 @@
           [-48, 692, -40, 700, BULKHEAD], [40, 700, 48, 708, BULKHEAD], [-216, 128, -208, 136, BULKHEAD],
         ],
         // Clusters of old egg cases cling to the domes.
-        rocks: [[-38, 36, 124, 5], [34, 33, 112, 4, 1], [0, 39, 136, 6, 2], [-70, 48, 330, 7], [66, 50, 352, 6, 1], [-30, 54, 318, 6, 2], [36, 55, 362, 5, 3], [0, 57, 326, 7, 1],
-          [-34, 37, 510, 4], [30, 38, 532, 5, 2], [158, 18, 124, 5, 3], [-152, 26, 150, 4]],
+        rocks: [[-38, 62, 124, 5], [30, 62, 108, 4, 1], [-8, 69, 136, 6, 2], [-70, 64, 330, 7], [66, 66, 352, 6, 1], [-30, 73, 318, 6, 2], [36, 72, 362, 5, 3], [0, 76, 326, 7, 1],
+          [-34, 64, 510, 4], [30, 66, 532, 5, 2], [158, 64, 124, 5, 3], [-152, 66, 150, 4],
+          // Others hang on strands down into the chambers.
+          [-26, 24, 112, 5, 1], [30, 34, 136, 6, 3], [-14, 44, 140, 4], [-66, 34, 356, 7, 2], [72, 26, 326, 6], [-14, 46, 318, 6, 3], [34, 40, 350, 5, 1], [-92, 24, 330, 5, 3], [18, 28, 384, 5, 2],
+          [20, 40, 506, 5, 1], [-22, 34, 538, 5, 3], [140, 26, 136, 5, 2], [176, 34, 112, 6], [-144, 34, 124, 5, 1], [-160, 40, 176, 5, 2]],
+        spinners: [
+          // The strands, and the ribs of the nest.
+          ...[[-26, 24, 112, 62], [30, 34, 136, 62], [-14, 44, 140, 68], [-66, 34, 356, 62], [72, 26, 326, 60], [-14, 46, 318, 74], [34, 40, 350, 72], [-92, 24, 330, 50], [18, 28, 384, 58], [20, 40, 506, 68], [-22, 34, 538, 66], [140, 26, 136, 60], [176, 34, 112, 60], [-144, 34, 124, 62], [-160, 40, 176, 62]]
+            .map(([x, y, z, top]) => pipeAt('y', x, (y + top) / 2 + 1, z, top - y + 2, 0.7, 'wallHive')),
+          ...[[-84, 316], [84, 316], [-84, 366], [84, 366]].map(([x, z]) => pipeAt('y', x, 20, z, 66, 3.5, 'wallChitin')), ...[[-48, 120], [48, 120]].map(([x, z]) => pipeAt('y', x, 20, z, 66, 3, 'wallChitin')),
+        ],
+        power: [[1.25, 0.3], [0.9, 0.75], [0.45, 0.9]], alarmLook: { color: [1.35, 0.55, 0.42], pace: 3, bare: true },
+        lamps: [
+          ...lampsAt(14, 50, [1.2, 0.92, 0.52], [[-10, -12], [10, 14]], true), ...lampsAt(-6, 26, [1.2, 0.92, 0.52], [[4, 46], [3, 70]], true),
+          ...lampsAt(0, 50, [1.2, 0.92, 0.52], [[-34, 120], [34, 122], [0, 142]], true), ...lampsAt(44, 60, [1.0, 0.85, 0.55], [[-30, 124], [0, 104]], true),
+          ...lampsAt(1, 26, [1.2, 0.92, 0.52], [[-76, 118, -2], [-104, 120, 4], [80, 124, -7], [106, 122, -7]], true), ...lampsAt(12, 54, [0.85, 1.2, 0.5], [[-156, 118], [-148, 180]], true), ...lampsAt(48, 54, [1.2, 0.92, 0.52], [[-152, 146]], true),
+          ...lampsAt(-4, 54, [0.85, 1.2, 0.5], [[138, 126], [178, 122]], true), ...lampsAt(44, 56, [0.85, 1.2, 0.5], [[158, 130]], true),
+          ...lampsAt(7, 28, [1.2, 0.92, 0.52], [[-154, 226], [-154, 264], [-142, 302], [-116, 308]], true), ...lampsAt(-7, 28, [1.2, 0.92, 0.52], [[182, 206], [180, 244], [184, 284], [150, 308], [124, 308]], true), ...lampsAt(7, 28, [0.85, 1.2, 0.5], [[-228, 262], [-226, 296], [-190, 307]], true),
+          ...lampsAt(2, 72, [1.2, 0.92, 0.52], [[-60, 340], [60, 340], [0, 316], [0, 376]], true), ...lampsAt(50, 70, [1.0, 0.85, 0.55], [[-60, 336], [60, 344], [16, 340]], true),
+          ...lampsAt(0, 28, [1.2, 0.92, 0.52], [[-5, 432, -2], [-9, 452, 4], [-5, 472, 11]], true), ...lampsAt(20, 58, [0.85, 1.2, 0.5], [[-38, 518], [34, 520]], true), ...lampsAt(52, 56, [1.2, 0.92, 0.52], [[0, 516]], true), ...lampsAt(14, 28, [1.2, 0.92, 0.52], [[-84, 520], [-104, 520], [4, 574], [3, 594]], true), ...lampsAt(4, 34, [1.2, 0.92, 0.52], [[-232, 58]], true), [0, 18, 668, 36, [1.2, 0.92, 0.52], true],
+        ],
+        alarms: [
+          ...alarmsAt(10, 90, [[-40, 350], [40, 350]]), ...alarmsAt(44, 80, [[16, 352]]), ...alarmsAt(10, 70, [[0, 122]]), ...alarmsAt(24, 60, [[0, 524]]), ...alarmsAt(14, 56, [[-152, 150]]), ...alarmsAt(10, 60, [[158, 124]]), ...alarmsAt(-6, 34, [[180, 262], [-6, 440, 0], [-3, 480, 14]]), ...alarmsAt(8, 34, [[-150, 288], [-228, 280]]), ...alarmsAt(13, 34, [[5, 582]]), ...alarmsAt(-5, 34, [[4, 58]]),
+        ],
         girders: [],
         gates: [
           [176, 168, 192, 172, 'south', 'chain'], [104, 300, 108, 316, 'east', 'chain'], [-108, 300, -104, 316, 'west', 'chain'],
@@ -1737,9 +1932,10 @@
       {
         // The brood ark: a living ship in open space, its rounded hive hull grown round a hold where the brood mother sits
         // among her egg sacs, with two smaller pods and egg spheres drifting round it. You enter through the maw. It's grown, not
-        // built, so nothing inside is straight: a ribbed gullet narrows to a throat, and the hold is a great domed stomach.
+        // built, so nothing inside is straight: a ribbed gullet narrows to a throat, and the hold is a great domed stomach, lit
+        // by the glow of its own walls to the beat of the mother's heart. Her death throes tear the tail open to space.
         name: 'TAU-3', title: 'BROOD ARK', music: 'brood', music2: 'hivemind', top: 200, width: 256, start: [0, 0, -30], yaw: 0, exit: [0, 20, 730, true], since: 'six',
-        space: true, lit: true, roof: 'wallChitin', hull: 'wallChitin', ceiling: 'wallChitin', crown: 'wallChitin', posts: false, tint: [0.72, 0.62, 0.5],
+        space: true, roof: 'wallChitin', hull: 'wallChitin', ceiling: 'wallChitin', crown: 'wallChitin', posts: false, tint: [0.72, 0.62, 0.5],
         // The ark sheds spores as it drifts.
         weather: { motes: [1.0, 0.68, 0.3] },
         // A sour yellow sun through green gas, thick as pond water.
@@ -1763,7 +1959,9 @@
           tube([[0, 530], [0, 600]], 28, HIVE, -16, 4, inHull(64, -30, { dome: 10 })),
           oval(-170, 338, 34, 42, HIVE, -18, 12, inHull(64, -30, { dome: 18 })), oval(170, 338, 34, 42, HIVE, -18, 12, inHull(64, -30, { dome: 18 })),
           oval(-170, 522, 34, 42, HIVE, -18, 12, inHull(64, -30, { dome: 18 })), oval(170, 522, 34, 42, HIVE, -18, 12, inHull(64, -30, { dome: 18 })),
-          oval(0, 622, 64, 30, HIVE, -18, 10, inHull(64, -30, { dome: 16 })),
+          oval(0, 622, 64, 30, HIVE, -18, 20, inHull(64, -30, { dome: 26 })),
+          // Where the tail tears open.
+          tube([[0, 646], [0, 676]], 32, HIVE, -14, 14, inHull(64, -30)),
           // The hold: a domed stomach, with the egg sacs and the brood mother on stalks.
           oval(0, 440, 122, 102, HIVE, -26, 30, inHull(64, -30, { dome: 40, dish: 16 })),
           oval(-60, 400, 8, 8, HIVE, -10, undefined, { raise: true, side: 'wallHive' }), oval(60, 400, 8, 8, HIVE, -10, undefined, { raise: true, side: 'wallHive' }),
@@ -1780,8 +1978,22 @@
         hulls: [{ at: [0, 432], radii: [260, 236], top: [84, 40], bottom: [-74, -32], roof: 64, under: -30, skin: 'wallChitin', grain: 0.45 }, { at: [380, 300], radii: [60, 70], top: [40, 30], bottom: [-10, -2], roof: 30, under: 0, skin: 'wallChitin', grain: 0.45 }, { at: [-380, 560], radii: [60, 70], top: [60, 50], bottom: [10, 18], roof: 50, under: 20, skin: 'wallChitin', grain: 0.45 }],
         stairs: [], blocks: [],
         girders: [],
-        gates: [[-24, 196, 24, 200, 'south', 'chain']],
+        gates: [[-24, 196, 24, 200, 'south', 'chain'], [-16, 656, 16, 660, 'south', 'blast']],
+        power: [[1.3, 0.3], [1.3, 0.3], [1.3, 0.4], [1, 0.7], [0.6, 0]], alarmLook: { color: [1.2, 0.5, 0.4], pace: 2.6, bare: true },
+        lamps: [
+          ...lampsAt(4, 54, [1.2, 0.92, 0.52], [[0, 224], [0, 256]], true), ...lampsAt(-2, 32, [0.85, 1.2, 0.5], [[0, 306], [0, 332]], true),
+          ...lampsAt(-14, 76, [0.85, 1.2, 0.5], [[-84, 440], [84, 440], [0, 380], [0, 500]], true), ...lampsAt(8, 74, [0.8, 0.62, 0.4], [[-60, 440], [60, 440], [0, 400], [0, 480]], true), ...lampsAt(50, 60, [0.55, 0.42, 0.3], [[-30, 440], [30, 440]], true),
+          ...lampsAt(-4, 64, [0.85, 1.2, 0.5], [[-170, 322], [-170, 352], [170, 322], [170, 352], [-170, 508], [-170, 538], [170, 508], [170, 538]], true),
+          ...lampsAt(-8, 28, [1.2, 0.92, 0.52], [[-128, 370], [128, 370], [-128, 510], [128, 510], [-170, 406], [170, 406], [-170, 454], [170, 454], [0, 552], [0, 580]], true),
+          ...lampsAt(4, 56, [1.2, 0.92, 0.52], [[-30, 622], [30, 622]], true), ...lampsAt(16, 48, [0.85, 1.2, 0.5], [[380, 292], [380, 318]], true), ...lampsAt(36, 48, [0.85, 1.2, 0.5], [[-380, 552], [-380, 578]], true),
+        ],
+        alarms: [
+          ...alarmsAt(16, 110, [[0, 424], [0, 456]]), ...alarmsAt(-6, 60, [[-170, 338], [170, 338], [-170, 522], [170, 522]]), ...alarmsAt(4, 60, [[0, 240], [0, 622]]), ...alarmsAt(-6, 40, [[-124, 372], [124, 372], [-124, 508], [124, 508], [0, 344], [0, 566]]),
+        ],
         spinners: [
+          // Sinews strung through the hold from its floor to its dome.
+          ...[[-86, 408], [86, 408], [-86, 472], [86, 472], [-30, 368], [30, 368], [-30, 512], [30, 512]].map(([x, z], k) => pipeAt('y', x, 14, z, 84, k % 3 ? 2 : 3.2, k % 2 ? 'wallHive' : 'wallChitin')),
+          ...[[-1, 418], [1, 462]].map(([s, z]) => ({ kind: 'core', at: [s * 34, 44, z], axis: [0.7 * s, 0.5, 0.2], radius: 2, inner: 0, length: 74, speed: 0, materials: ['wallHive', null, 'wallChitin'] })),
           // The gullet's ribs.
           ...[232, 248, 264, 280].map(z => ({ kind: 'ring', at: [0, 5, z], axis: [0, 0, 1], radius: 33, inner: 27, length: 4, speed: 0, materials: ['wallChitin', 'wallChitin', 'wallHive'] })),
           { kind: 'ring', at: [0, -1, 300], axis: [0, 0, 1], radius: 30, inner: 13, length: 8, speed: 0, materials: ['wallChitin', 'wallChitin', 'wallHive'] },
@@ -1796,7 +2008,7 @@
           { kind: 'destroy', text: 'DESTROY THE SPORE TURRETS', targets: [['sentry', -120, 66.4, 300], ['sentry', 140, 60.5, 580], ['sentry', 380, 43.6, 300], ['sentry', -380, 63.6, 560]] },
           { kind: 'gate', text: 'SHOOT THE LOCKS ON THE MAW', gate: 0 },
           { kind: 'destroy', text: 'BURST THE EGG SACS', targets: [['egg', -60, 6, 400], ['egg', 60, 6, 400], ['egg', -60, 6, 480], ['egg', 60, 6, 480]] },
-          { kind: 'destroy', text: 'KILL THE BROOD MOTHER', targets: [['queen', 0, 20, 440, 'BROOD MOTHER']] },
+          { kind: 'destroy', text: 'KILL THE BROOD MOTHER', blows: 1, done: 'THE BROOD MOTHER IS DEAD // THE ARK\'S TAIL HAS TORN OPEN // GET OUT THROUGH IT', targets: [['queen', 0, 20, 440, 'BROOD MOTHER']] },
           { kind: 'exit', text: 'REACH THE GATE BEYOND THE ARK' },
         ],
         zones: [
@@ -1812,13 +2024,16 @@
         ],
       },
       {
-        // The foot of a space elevator. The tether itself comes down through the middle of the anchor well, a round pit of sea
+        // The foot of a space elevator. The anchor ring is a rotunda a hundred units high round a flooded pit, open at its crown.
+        // The tether itself comes down through the middle of the anchor well, a round pit of sea
         // with the spoke deck curving round its south side and the summit deck round its north, and climbs out of sight.
         name: 'TAU-3', title: 'TETHER ANCHOR', music: 'anvil', music2: 'tether', top: 110, start: [0, -4, 0], yaw: 0, exit: [0, 54, 728, true], tint: [1.0, 1.0, 1.04],
         sky: { zenith: [0.12, 0.22, 0.42], fog: [0.62, 0.7, 0.8], sun: [1.0, 0.95, 0.85], sunDir: [0.3, 0.7, 0.6] },
         walls: { lower: [['wallTech', 0.4], ['wallDoor', 0.2], ['wallPipes', 0.2], ['wallComputer', 0.2]], upper: [['wallTech', 0.4], ['wallWindows', 0.4], ['wallSign', 0.2]] },
         roundBlocks: true,
         rooms: [
+          // The anchor's upper decks, round the well, the counterweight shaft and the lift.
+          oval(0, 408, 156, 140, PLATE, 52, SKY, { power: 5, side: 'wallWindows' }), [-88, 676, 88, 752, PLATE, 62, SKY, 'wallWindows'],
           // Door frames and straight bores, cut by the curves of the rooms they open into.
           [120, 152, 140, 168, PLATE, -3, 9], [208, 152, 226, 168, PLATE, -3, 9], [-124, 210, -104, 240, PAD, -3, 9],
           [88, 320, 164, 336, PLATE, 9, 21], [-12, 520, 12, 560, PLATE, 15, 27], [220, 232, 236, 264, PAD, 9, 21],
@@ -1829,24 +2044,24 @@
           tube([[208, 390], [208, 506], [190, 512], [56, 506]], 16, PLATE, 21, 33),
           oval(0, 0, 26, 34, PAD),
           // The anchor ring: a deck round a flooded pit, with causeways to the hub in the middle.
-          oval(0, 160, 128, 63, GRATE, -3),
+          oval(0, 160, 128, 63, GRATE, -3, 58, { dome: 32 }), oval(0, 160, 32, 24, GRATE, -3),
           oval(0, 160, 52, 34, WATER, -27, undefined, { raise: true }),
           tube([[-60, 160], [60, 160]], 8, PLATE, -3, undefined, { raise: true }), tube([[0, 118], [0, 202]], 8, PLATE, -3, undefined, { raise: true }),
           // The maintenance bay, its cache and the vaults.
-          oval(176, 160, 36, 40, PLATE, -3, 13, { dome: 8 }), oval(240, 160, 14, 20, PAD, -3, 9, { dome: 4 }),
+          oval(176, 160, 36, 40, PLATE, -3, 52, { dome: 20 }), oval(240, 160, 14, 20, PAD, -3, 9, { dome: 4 }),
           oval(-156, 440, 22, 20, PAD, 15, 27, { dome: 6 }), oval(228, 218, 20, 18, PAD, 9, 21, { dome: 5 }),
           // The anchor well.
-          oval(0, 404, 128, 116, PLATE, 9),
-          oval(0, 478, 130, 74, GRATE, 15, undefined, { raise: true, side: 'wallTech' }),
+          oval(0, 404, 128, 116, PLATE, 9, undefined, { tag: 'well' }),
+          oval(0, 478, 130, 74, GRATE, 15, undefined, { raise: true, within: 'well', side: 'wallTech' }),
           oval(-60, 322, 16, 16, PAD, 15, undefined, { raise: true, side: 'wallTech' }), oval(60, 322, 16, 16, PAD, 15, undefined, { raise: true, side: 'wallTech' }),
           oval(0, 400, 92, 42, WATER, -35, undefined, { raise: true }), oval(0, 400, 20, 20, VENT, -35, undefined, { raise: true }),
           oval(0, 328, 20, 9, PLATE, 19, undefined, { raise: true, side: 'wallTech' }),
           // The counterweight shaft, with ledges round it.
-          oval(204, 322, 44, 76, GRATE, -27),
-          oval(160, 322, 26, 80, GRATE, 9, undefined, { raise: true, side: 'wallTech' }), oval(250, 320, 22, 40, GRATE, 21, undefined, { raise: true, side: 'wallTech' }),
+          oval(204, 322, 44, 76, GRATE, -27, undefined, { tag: 'shaft' }),
+          oval(160, 322, 26, 80, GRATE, 9, undefined, { raise: true, within: 'shaft', side: 'wallTech' }), oval(250, 320, 22, 40, GRATE, 21, undefined, { raise: true, side: 'wallTech' }),
           oval(192, 394, 18, 14, GRATE, 33, undefined, { raise: true, side: 'wallTech' }), oval(200, 308, 8, 8, VENT, -27, undefined, { raise: true }),
           // The cradle and the lift, where the tether's cars dock.
-          oval(0, 620, 42, 38, PAD, 29), oval(0, 708, 58, 40, GRATE, 29),
+          oval(0, 620, 42, 38, PAD, 29, 80, { dome: 20 }), oval(0, 620, 14, 12, PAD, 29), oval(0, 708, 58, 40, GRATE, 29),
           oval(-40, 690, 8, 8, VENT, 29, undefined, { raise: true }), oval(0, 728, 22, 18, PAD, 47, undefined, { raise: true, side: 'wallTech' }),
         ],
         stairs: [
@@ -1865,7 +2080,7 @@
         ],
         // The first four girders brace the tether out to its clamps, so the clamps visibly hold it.
         girders: [[9, 24, 399, 19, 25.5, 401], [-19, 24, 399, -9, 25.5, 401], [-1, 24, 381, 1, 25.5, 391], [-1, 24, 409, 1, 25.5, 419],
-          [-128, 12, 110, 128, 15, 114], [-128, 16, 352, 128, 19, 356], [-128, 4, 386, 128, 7, 390], [-128, 16, 412, 128, 19, 416],
+          [-128, 12, 110, 128, 15, 114], [-96, 34, 128, 96, 37, 132], [-96, 34, 188, 96, 37, 192], [140, 16, 178, 212, 19, 182], [140, 34, 138, 212, 37, 142], [-42, 52, 604, 42, 55, 608], [-42, 66, 632, 42, 69, 636], [-128, 16, 352, 128, 19, 356], [-128, 4, 386, 128, 7, 390], [-128, 16, 412, 128, 19, 416],
           [160, 17, 320, 248, 20, 324], [-56, 41, 700, 56, 44, 704]],
         gates: [
           [-12, 224, 12, 228, 'south', 'chain'], [-124, 224, -104, 228, 'south', 'chain'], [128, 152, 132, 168, 'west', 'chain'],
@@ -1874,13 +2089,35 @@
         ],
         lasers: [[200, 460, 216, 460, 22, 32.3, 3.2, 0]],
         objectives: [
-          { kind: 'destroy', text: 'BREAK THE FOUR TETHER CLAMPS TOGETHER', chain: 12, targets: [[20, 400], [-20, 400], [0, 380], [0, 420]].map(([x, z]) => ['core', x, 26, z, 'TETHER CLAMP']) },
+          { kind: 'destroy', text: 'BREAK THE FOUR TETHER CLAMPS TOGETHER', chain: 12, targets: [[20, 400], [-20, 400], [0, 380], [0, 420]].map(([x, z]) => ['core', x, 26, z, 'TETHER CLAMP']), done: 'THE TETHER IS LOOSE // THE STATION IS ON ALERT' },
           { kind: 'destroy', text: 'DESTROY THE LIFT CAR GRIPS IN THE CRADLE', ward: 'ring', targets: [['core', -12, 30.7, 600, 'CAR GRIP'], ['core', 12, 30.7, 600, 'CAR GRIP']] },
           { kind: 'gate', text: 'CUT THROUGH THE LIFT ACCESS DOOR', gate: 8, how: 'charge' },
           { kind: 'exit', text: 'REACH THE GATE IN THE LIFT' },
         ],
+        // Each clamp's grip on the tether shows, and goes with it.
+        feeds: [{ title: 'TETHER CLAMP', axis: [0, 400], color: [1.0, 0.75, 0.3], width: 1.2 }, { title: 'CAR GRIP', up: 60, color: [1.0, 0.75, 0.3], width: 1 }],
+        // White deck lamps. With the clamps gone the tether is loose and the station goes to amber alert.
+        power: [[1, 0], [0.45, 1], [0.3, 1]], alarmLook: { color: [1.5, 0.72, 0.14], pace: 2.4 },
+        lamps: [
+          ...lampsAt(52, 78, GLOW.white, [[-88, 160], [88, 160], [-46, 196], [46, 196], [-46, 124], [46, 124]]), ...lampsAt(10, 46, GLOW.warm, [[-116, 160], [116, 146], [-56, 108], [56, 108], [-60, 212], [60, 212]]), ...lampsAt(-20, 56, [0.35, 0.8, 1.1], [[-30, 174], [30, 146]], true), [18, 74, 160, 64, [0.9, 1.0, 1.2], true],
+          ...lampsAt(56, 66, GLOW.white, [[160, 146], [192, 146], [176, 184]]), ...lampsAt(8, 42, GLOW.warm, [[146, 170], [206, 150]]), ...lampsAt(7, 28, GLOW.bulb, [[134, 160], [214, 160], [240, 160]]), ...lampsAt(19, 34, GLOW.bulb, [[228, 218], [228, 250], [-156, 440], [-122, 440]]),
+          ...lampsAt(7, 26, GLOW.bulb, [[0, 236], [-104, 200], [-114, 232]]), ...lampsAt(12, 26, GLOW.bulb, [[-116, 272, 7], [-116, 304, 11], [-107, 334, 15]]), ...lampsAt(19, 28, GLOW.bulb, [[100, 328], [146, 328]]),
+          ...lampsAt(31, 30, GLOW.bulb, [[208, 410], [208, 446], [208, 484], [176, 511], [136, 509], [96, 507]]), ...lampsAt(25, 28, GLOW.bulb, [[0, 532], [0, 552]]),
+          ...lampsAt(76, 66, GLOW.white, [[-26, 604], [26, 604], [-26, 640], [26, 640]]), ...lampsAt(40, 40, GLOW.warm, [[-36, 616], [36, 616], [0, 652]]), [0, 44, 668, 34, GLOW.white],
+        ],
+        alarms: [
+          ...alarmsAt(24, 74, [[-80, 130], [80, 130], [-80, 190], [80, 190]]), ...alarmsAt(30, 56, [[176, 124], [176, 196]]), ...alarmsAt(8, 36, [[134, 164], [-114, 218]]), ...alarmsAt(14, 36, [[-117, 290, 9], [-104, 342]]), ...alarmsAt(20, 40, [[124, 328]]), ...alarmsAt(30, 42, [[208, 430], [208, 470], [156, 510], [116, 508]]),
+          ...alarmsAt(24, 36, [[0, 542]]), ...alarmsAt(58, 60, [[-38, 620], [38, 620]]), ...alarmsAt(24, 80, [[-72, 344, 30], [72, 344, 30], [-60, 456, 40], [60, 456, 40]]),
+        ],
         // The tether, turning slowly, with the collars that guide it.
         spinners: [
+          // The rotunda's gallery, going round over the pit, and the crown ring above it.
+          { kind: 'ring', at: [0, 28, 160], axis: [0, 1, 0], radius: 46, inner: 40, length: 4, speed: 0.08, materials: ['wallTech', 'wallWindows', 'crown'] },
+          { kind: 'ring', at: [0, 64, 160], axis: [0, 1, 0], radius: 34, inner: 30, length: 5, speed: -0.12, materials: ['wallWindows', 'wallTech', 'crown'] },
+          pipeAt('x', -84, 46, 160, 76, 2.5), pipeAt('x', 84, 46, 160, 76, 2.5), pipeAt('y', 206, 26, 172, 60, 3), pipeAt('x', 176, 44, 160, 68, 2.5),
+          // The counterweight on its cable.
+          { kind: 'core', at: [206, 52, 322], axis: [0, 1, 0], radius: 13, inner: 0, length: 34, speed: 0.1, materials: ['wallContainer', null, 'crown'] },
+          { kind: 'ring', at: [206, 52, 322], axis: [0, 1, 0], radius: 16, inner: 13, length: 5, speed: 0.1, materials: ['crown', 'wallTech', 'crown'] }, pipeAt('y', 206, 129, 322, 120, 1.6),
           { kind: 'core', at: [0, 130, 400], axis: [0, 1, 0], radius: 8, inner: 0, length: 420, speed: 0.12, materials: ['wallPipes', null, 'crown'] },
           ...[20, 62, 104, 150, 200].map((y, k) => ({ kind: 'ring', at: [0, y, 400], axis: [0, 1, 0], radius: 15, inner: 8.5, length: 4, speed: k % 2 ? 0.5 : -0.5, materials: ['wallTech', 'crown', 'crown'] })),
         ],
@@ -2814,7 +3051,9 @@
         // units each way, marked by lights at its edges. You approach from outside and fly in through the docking port to a
         // whole deck inside the hub; a maintenance shaft in engineering drops out of its underside to the reactor. A spaceship's
         // hull sets its rooms' shapes: the bay and core hall are round, the wings lie along the curve of the hull, and the
-        // crossways bow with it. Crew quarters and engineering are cabins and plant rooms, and stay square.
+        // crossways bow with it. Crew quarters and engineering are cabins and plant rooms, and stay square. Each deck has its own
+        // light, growing lamps in hydroponics, a furnace glow in engineering, until life support and the control cores go. Taking
+        // the bridge blows its windows out, and the way down to the reactor is through them.
         name: 'OMEGA', title: 'HIGH STATION', music: 'horizon', music2: 'station', top: 200, start: [0, 0, -30], yaw: 0, exit: [0, 20, 720, true],
         space: true, roof: 'floorPlate', hull: 'floorPlate', ceiling: 'wallTech',
         // A low amber sun behind the station over a bank of violet gas, so it stands as a dark shape with burning edges.
@@ -2848,7 +3087,7 @@
           tube(arc(0, 724, 326, 156, 204, 10), 20, GRATE, -16, 6, inHull(64, -30, { dome: 5 })),
           tube(arc(0, 236, 326, -22, 22, 10), 20, GRATE, -16, 6, inHull(64, -30, { dome: 5 })),
           // The docking bay, under a shallow dome.
-          oval(0, 298, 64, 42, PAD, -20, 20, inHull(64, -30, { dome: 20 })),
+          oval(0, 298, 64, 42, PAD, -20, 30, inHull(64, -30, { dome: 24 })),
           // Hydroponics: a barrel-vaulted hall of planting beds lying along the hull.
           oval(-100, 350, 30, 54, GRASS, -20, 12, inHull(64, -30, { arch: 'x', dome: 26, turn: 0.35 })),
           oval(-88, 322, 8, 12, GRASS, -14, undefined, { raise: true, side: 'wallTech', turn: 0.35 }), oval(-84, 362, 8, 12, GRASS, -14, undefined, { raise: true, side: 'wallTech', turn: 0.35 }),
@@ -2862,7 +3101,9 @@
           oval(-36, 480, 5, 5, PAD, -18, undefined, { raise: true, side: 'wallTech' }), oval(36, 480, 5, 5, PAD, -18, undefined, { raise: true, side: 'wallTech' }),
           oval(0, 515, 5, 5, PAD, -18, undefined, { raise: true, side: 'wallTech' }),
           // The command bridge at the bow, its curved front following the hull, with a curved console.
-          oval(0, 600, 58, 42, PAD, -10, 14, inHull(64, -30, { dome: 14 })),
+          oval(0, 600, 58, 42, PAD, -10, 22, inHull(64, -30, { dome: 24 })),
+          // The bridge windows.
+          tube([[0, 632], [0, 664]], 32, PAD, -6, 18, inHull(64, -30)),
           tube(arc(0, 560, 58, -28, 28), 10, PLATE, -4, undefined, { raise: true, side: 'wallComputer' }),
           // The west lab, high on its truss, and the east hangar, low on its own.
           ...podRooms([-250, 380, -196, 460], { floor: 30, ceil: 54, under: 24, roof: 60, doors: [[-200, 412, -196, 428, 44]] }),
@@ -2886,8 +3127,32 @@
           [-176, 48, 424, -172, 50, 460], [172, -24, 404, 176, -22, 462],
           [52, -132, 442, 68, -128, 458], [-38, -132, 494, -22, -128, 510], [-38, -132, 390, -22, -128, 406],
           [-120, 80, 180, -84, 82, 184], [120, -60, 660, 156, -58, 664]],
-        gates: [[-16, 250, 16, 254, 'south', 'chain']],
+        gates: [[-16, 250, 16, 254, 'south', 'chain'], [-16, 644, 16, 648, 'south', 'blast']],
+        power: [[0.5, 0], [0.5, 0], [0.5, 0], [0.3, 0.6], [0.12, 0.95], [0.12, 0.95]],
+        lamps: [
+          ...lampsAt(26, 66, GLOW.white, [[-34, 288], [34, 288], [-30, 314], [30, 314]]), ...lampsAt(-8, 38, GLOW.warm, [[-54, 298], [54, 298]]), [0, 3, 260, 30, GLOW.warm],
+          ...lampsAt(4, 32, GLOW.white, [[0, 348], [0, 376], [0, 404], [0, 548], [0, 566]]),
+          // Hydroponics: growing lamps over the beds.
+          ...lampsAt(6, 42, [1.3, 0.75, 1.2], [[-88, 322], [-84, 362], [-116, 330], [-112, 376]]), ...lampsAt(24, 50, [1.0, 1.15, 0.9], [[-100, 340], [-100, 366]]),
+          ...lampsAt(26, 54, GLOW.amber, [[96, 320], [108, 350], [100, 382]]), ...lampsAt(-12, 34, GLOW.warm, [[104, 330], [102, 372]]),
+          ...lampsAt(3, 30, GLOW.white, [[-60, 400], [-28, 402], [28, 402], [60, 400], [-112, 404], [112, 404], [-60, 560], [60, 560], [-100, 550], [100, 550]]),
+          // The core hall: cold and tall, warm at the cores.
+          ...lampsAt(36, 72, GLOW.cold, [[-30, 458], [30, 458], [-30, 502], [30, 502]]), ...lampsAt(-10, 36, GLOW.warm, [[-48, 480], [48, 480], [0, 527]]), [0, -16, 480, 46, GLOW.ice, true],
+          ...lampsAt(12, 32, GLOW.warm, [[-127, 440], [-127, 486], [-108, 440], [-108, 478], [-108, 520], [-82, 456], [-82, 500], [-124, 516]]),
+          ...lampsAt(38, 60, GLOW.ember, [[80, 446], [122, 446], [80, 524], [122, 524]]), ...lampsAt(-14, 44, GLOW.ember, [[101, 442], [101, 476]], true),
+          ...lampsAt(24, 56, GLOW.cold, [[-26, 588], [26, 588]]), ...lampsAt(4, 36, GLOW.warm, [[-44, 600], [44, 600]]),
+          ...lampsAt(48, 48, GLOW.white, [[-223, 402], [-223, 440]]), ...lampsAt(-14, 48, GLOW.white, [[223, 364], [223, 416]]),
+        ],
+        alarms: [
+          ...alarmsAt(20, 70, [[-20, 298], [20, 298]]), ...alarmsAt(2, 40, [[0, 362], [0, 392], [0, 556], [-44, 402], [44, 402], [-80, 558], [80, 558]]), ...alarmsAt(10, 60, [[-100, 350], [100, 350]]), ...alarmsAt(20, 80, [[-20, 480], [20, 480]]),
+          ...alarmsAt(8, 40, [[-127, 474], [-108, 500], [-82, 486]]), ...alarmsAt(20, 66, [[101, 456], [88, 516]]), ...alarmsAt(16, 60, [[-20, 606], [20, 606]]), ...alarmsAt(44, 50, [[-223, 420]]), ...alarmsAt(-18, 50, [[223, 390]]),
+        ],
         spinners: [
+          // Inside the hub: the core hall's two rings and conduits, the bay's lamp ring and engineering's plant.
+          { kind: 'ring', at: [0, 18, 480], axis: [0, 1, 0], radius: 40, inner: 35, length: 4, speed: 0.2, materials: ['wallTech', 'wallComputer', 'crown'] },
+          { kind: 'ring', at: [0, 40, 480], axis: [0, 1, 0], radius: 26, inner: 22, length: 4, speed: -0.35, materials: ['wallTech', 'wallComputer', 'crown'] },
+          { kind: 'ring', at: [0, 38, 298], axis: [0, 1, 0], radius: 22, inner: 19, length: 3, speed: 0.1, materials: ['wallTech', 'wallWindows', 'crown'] },
+          pipeAt('x', 0, 24, 276, 90, 2), pipeAt('x', 0, 24, 322, 90, 2), pipeAt('z', 76, 28, 480, 116, 3), pipeAt('z', 126, 14, 480, 116, 3), pipeAt('y', 76, 12, 498, 60, 4), pipeAt('y', 126, 12, 456, 60, 4), pipeAt('x', 101, 38, 462, 58, 2.5),
           { kind: 'core', at: [0, -130, 450], axis: [0, 1, 0], radius: 18, inner: 0, length: 70, speed: 0.2, materials: ['reactor', null, 'reactor'] },
           { kind: 'ring', at: [0, -110, 450], axis: [0, 1, 0], radius: 36, inner: 32, length: 4, speed: 0.6, materials: ['wallTech', 'crown', 'crown'] },
           { kind: 'ring', at: [0, -150, 450], axis: [0, 1, 0], radius: 36, inner: 32, length: 4, speed: -0.5, materials: ['wallTech', 'crown', 'crown'] },
@@ -2903,9 +3168,9 @@
         objectives: [
           { kind: 'destroy', text: 'DESTROY THE HULL TURRETS', targets: [['sentry', -70, 58.7, 330], ['sentry', 70, 54.9, 590], ['sentry', 36, 73.2, 470], ['sentry', -223, 69.6, 420], ['sentry', 223, 7.2, 400]] },
           { kind: 'gate', text: 'CUT THROUGH THE DOCKING PORT', gate: 0, how: 'charge' },
-          { kind: 'destroy', text: 'SHUT DOWN LIFE SUPPORT', ward: 'vent', targets: [['core', -112, -18.3, 342, 'LIFE SUPPORT'], ['core', -126, -14.3, 500, 'LIFE SUPPORT'], ['core', 108, 0, 500, 'LIFE SUPPORT']] },
+          { kind: 'destroy', text: 'SHUT DOWN LIFE SUPPORT', done: 'LIFE SUPPORT IS DOWN // THE DECKS ARE GOING TO EMERGENCY POWER', ward: 'vent', targets: [['core', -112, -18.3, 342, 'LIFE SUPPORT'], ['core', -126, -14.3, 500, 'LIFE SUPPORT'], ['core', 108, 0, 500, 'LIFE SUPPORT']] },
           { kind: 'destroy', text: 'DESTROY THE HUB CONTROL CORES', ward: 'ring', targets: [['core', -36, -16.3, 480, 'CONTROL CORE'], ['core', 36, -16.3, 480, 'CONTROL CORE'], ['core', 0, -16.3, 515, 'CONTROL CORE']] },
-          { kind: 'reach', text: 'TAKE THE COMMAND BRIDGE', at: [0, 4, 630], radius: 18 },
+          { kind: 'reach', text: 'TAKE THE COMMAND BRIDGE', blows: 1, done: 'THE BRIDGE WINDOWS HAVE BLOWN OUT // DOWN TO THE REACTOR', at: [0, 4, 630], radius: 18 },
           { kind: 'destroy', text: 'DESTROY THE REACTOR STABILIZERS', ward: 'lance', targets: [['core', 60, -120, 450, 'STABILIZER'], ['core', -30, -120, 502, 'STABILIZER'], ['core', -30, -120, 398, 'STABILIZER']] },
           { kind: 'exit', text: 'REACH THE GATE BEFORE THE REACTOR GOES', escape: 80, start: 'THE REACTOR IS RUNNING AWAY // GET CLEAR OF THE STATION' },
         ],
@@ -3056,8 +3321,9 @@
         };
       })(),
       {
-        // The core arena is a round pit with a walkway round its rim and the core standing in the middle, the coolant core a long
-        // round tank, and the throne room ends in a curve. The sentinel's crown hall sits under a barrel roof.
+        // The core arena is a round pit under a dome, a walkway round its rim and the core standing in the middle, rising out
+        // through the open crown. The coolant core is a long roofed tank, the throne room's roof has been torn open, and the
+        // sentinel's crown hall is a nave under a barrel roof. Cutting the feeders blows a straight way through to it.
         name: 'OMEGA', title: 'CORE BREACH', music: 'furnace', music2: 'omega', top: 90, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 36, 728, true],
         brief: 'DESTROY THE CORE FEEDERS IN THE ARENA',
         // Each feeder pours power into the core; its beam goes out as it dies.
@@ -3065,6 +3331,9 @@
         sky: { zenith: [0.06, 0.02, 0.1], fog: [0.24, 0.16, 0.27], sun: [0.85, 0.5, 0.78], sunDir: [-0.5, 0.4, 0.6] },
         walls: { lower: [['wallVoid', 0.35], ['wallComputer', 0.35], ['wallLower', 0.3]], upper: [['wallVoid', 0.5], ['wallUpper', 0.5]] },
         rooms: [
+          [-52, 332, 52, 436, PLATE, 30, SKY, 'wallVoid'], [-64, 576, 64, 628, PLATE, 34, SKY, 'wallVoid'],
+          // The breach from the arena to the crown hall.
+          [-16, 308, 16, 332, PLATE, -3, 19], [-16, 332, 16, 444, PLATE, -3],
           // Door frames.
           [-142, 200, -90, 216, PLATE, 1, 13], [-16, 632, 16, 652, PAD, 9, 25], [-236, 192, -226, 208, PAD, BASE, 9], [-252, 180, -236, 220, PAD, BASE, 9],
           // Bores and passages.
@@ -3074,18 +3343,18 @@
           tube([[-192, 300], [-192, 448], [-176, 464], [-76, 464]], 16, PLATE, 9, 18, { dome: 3 }),
           oval(0, -4, 22, 28, PAD, BASE, 7, { dome: 8 }),
           // The core arena.
-          oval(0, 216, 96, 96, VOID, -27),
+          oval(0, 216, 96, 96, VOID, -27, 46, { dome: 36 }), oval(0, 216, 40, 40, VOID, -27),
           oval(0, 216, 98, 98, PLATE, 1, undefined, { raise: true, hole: 0.74, side: 'wallVoid' }),
           oval(0, 216, 24, 24, VOID, BASE, undefined, { solid: true, kind: REACTOR }),
           // The crown hall, and the deck beyond it.
-          oval(0, 480, 84, 40, PLATE, -3, 23, { power: 5, dome: 16, arch: 'z' }),
+          oval(0, 480, 84, 40, PLATE, -3, 48, { power: 5, dome: 34, arch: 'z' }), [-64, 476, -40, 484, PLATE, -3], [40, 476, 64, 484, PLATE, -3],
           oval(0, 610, 34, 30, PAD, 9),
           // The coolant core.
-          oval(-184, 216, 48, 96, VOID, -43),
+          oval(-184, 216, 48, 96, VOID, -43, 54, { dome: 28 }), oval(-184, 184, 14, 22, VOID, -43), oval(-184, 262, 12, 16, VOID, -43),
           oval(-232, 150, 30, 40, VOID, BASE, undefined, { raise: true, side: 'wallVoid' }), oval(-140, 232, 34, 38, VOID, 9, undefined, { raise: true, side: 'wallVoid' }),
           oval(-228, 282, 30, 38, VOID, 25, undefined, { raise: true, side: 'wallVoid' }), oval(-184, 148, 8, 8, VENT, -43, undefined, { raise: true }),
           // The throne room.
-          oval(0, 696, 90, 48, VOID, BASE, undefined, { power: 2.6 }),
+          oval(0, 696, 90, 48, VOID, BASE, 58, { power: 2.6, dome: 26 }), oval(24, 694, 34, 26, VOID, BASE, undefined, { wobble: 5, grain: 18 }),
           oval(-70, 672, 26, 28, VOID, 9, undefined, { raise: true, side: 'wallVoid' }), oval(72, 712, 24, 34, VOID, 17, undefined, { raise: true, side: 'wallVoid' }),
           oval(-16, 672, 8, 8, VENT, BASE, undefined, { raise: true }), oval(0, 730, 22, 18, PAD, 29, undefined, { raise: true, side: 'wallVoid' }),
         ],
@@ -3095,12 +3364,40 @@
           [-56, 680, -48, 688, REACTOR], [48, 700, 56, 708, REACTOR],
         ],
         shards: [[-172, 164, 3, 50], [-204, 220, 3, 56]],
-        girders: [[-8, -7, 70, 8, -4, 74], [-96, 14, 160, 96, 17, 164], [-96, 4, 270, 96, 7, 274], [-80, 18, 456, 80, 21, 460], [-232, 17, 228, -136, 20, 232], [-88, 33, 690, 88, 36, 694]],
-        gates: [[-12, 520, 12, 524, 'south', 'boss'], [-100, 200, -96, 216, 'east', 'chain'], [-236, 192, -232, 208, 'east', 'cracked'], [-16, 640, 16, 644, 'south', 'chain']],
+        girders: [[-8, -7, 70, 8, -4, 74], [-96, 14, 160, 96, 17, 164], [-96, 4, 270, 96, 7, 274], [-80, 18, 456, 80, 21, 460], [-80, 44, 500, 80, 47, 504], [-80, 32, 440, 80, 35, 444], [-232, 40, 190, -136, 43, 194], [-232, 17, 228, -136, 20, 232], [-88, 33, 690, 88, 36, 694]],
+        gates: [[-12, 520, 12, 524, 'south', 'boss'], [-100, 200, -96, 216, 'east', 'chain'], [-236, 192, -232, 208, 'east', 'cracked'], [-16, 640, 16, 644, 'south', 'chain'],
+          [-16, 316, 16, 320, 'south', 'blast']],
         lasers: [[-200, 380, -184, 380, 10, 20.3, 3.2, 0]],
         extras: {},
+        // The core's own violet light; when its feeders are cut it starts to beat.
+        power: [[1, 0], [0.55, 1], [0.3, 1], [0.12, 1]], alarmLook: { color: [1.5, 0.24, 0.62], pace: 4.4 },
+        lamps: [
+          ...lampsAt(5, 32, GLOW.violet, [[0, -14], [0, 6]]), ...lampsAt(1, 26, GLOW.violet, [[0, 48], [0, 80], [0, 108, 6]]),
+          // The arena: the core lights it from the middle, at every height.
+          ...lampsAt(-10, 74, [0.75, 0.45, 1.4], [[-32, 216], [32, 216], [0, 184], [0, 248]], true), ...lampsAt(38, 74, [0.7, 0.5, 1.3], [[-34, 216], [34, 216], [0, 182], [0, 250]], true), ...lampsAt(24, 60, GLOW.amber, [[-84, 196], [84, 196], [-68, 156], [68, 156], [-68, 276], [68, 276]]),
+          ...lampsAt(-3, 26, GLOW.violet, [[-55, 316], [-57, 350], [-55, 384], [-52, 420]]), ...lampsAt(5, 26, GLOW.violet, [[55, 316], [57, 350], [55, 384], [52, 420]]), ...lampsAt(11, 30, GLOW.violet, [[-104, 208], [-128, 208], [0, 324]]),
+          // The crown hall.
+          ...lampsAt(46, 74, GLOW.white, [[-66, 462], [66, 462], [-66, 498], [66, 498], [0, 462], [0, 498]]), ...lampsAt(12, 50, GLOW.amber, [[-78, 480], [78, 480], [-30, 446], [30, 446]]), ...lampsAt(9, 28, GLOW.violet, [[0, 534], [0, 562]]),
+          ...lampsAt(16, 26, GLOW.cold, [[-192, 320], [-192, 356], [-192, 394], [-192, 430], [-160, 464], [-120, 464], [-88, 464]]), ...lampsAt(7, 32, GLOW.cold, [[-244, 200]]),
+          // The coolant core: blue, brightest at the bottom.
+          ...lampsAt(-34, 70, [0.35, 0.75, 1.5], [[-196, 180], [-188, 236], [-190, 268]], true), ...lampsAt(50, 74, GLOW.cold, [[-206, 160], [-160, 160], [-206, 232], [-160, 232], [-184, 290]]),
+          ...lampsAt(52, 72, GLOW.violet, [[-62, 676], [-62, 716], [74, 676], [-20, 730]]), ...lampsAt(20, 54, GLOW.amber, [[-40, 700], [48, 730], [0, 660]]), [0, 22, 648, 32, GLOW.violet],
+        ],
+        alarms: [
+          ...alarmsAt(4, 84, [[-30, 194], [30, 194], [-30, 238], [30, 238]]), ...alarmsAt(-4, 34, [[-57, 330], [-57, 400]]), ...alarmsAt(4, 34, [[57, 330], [57, 400]]), ...alarmsAt(28, 70, [[-50, 472], [50, 472], [0, 490]]), ...alarmsAt(8, 36, [[0, 548]]),
+          ...alarmsAt(10, 70, [[-184, 160], [-184, 260]]), ...alarmsAt(14, 36, [[-192, 340], [-192, 414], [-140, 464]]), ...alarmsAt(27, 74, [[-40, 690], [60, 690], [0, 708]]), ...alarmsAt(6, 30, [[0, 60, 0], [0, 94, 4]]),
+        ],
+        spinners: [
+          // The core's cage, turning, and the crown hall's great lamp ring.
+          { kind: 'ring', at: [0, 26, 216], axis: [0, 1, 0], radius: 34, inner: 28, length: 5, speed: 0.35, materials: ['wallVoid', 'reactor', 'crown'] },
+          { kind: 'ring', at: [0, 44, 216], axis: [0, 1, 0], radius: 38, inner: 31, length: 5, speed: -0.25, materials: ['wallVoid', 'wallComputer', 'crown'] },
+          { kind: 'ring', at: [0, 64, 216], axis: [0, 1, 0], radius: 34, inner: 28, length: 5, speed: 0.45, materials: ['wallVoid', 'reactor', 'crown'] },
+          { kind: 'ring', at: [0, 56, 480], axis: [0, 1, 0], radius: 26, inner: 22, length: 4, speed: 0.12, materials: ['wallVoid', 'wallComputer', 'crown'] },
+          pipeAt('x', -66, 34, 216, 60, 3), pipeAt('x', 66, 34, 216, 60, 3), pipeAt('z', 0, 34, 150, 60, 3), pipeAt('z', 0, 34, 282, 60, 3),
+          pipeAt('z', -70, 58, 480, 78, 3), pipeAt('z', 70, 58, 480, 78, 3), pipeAt('z', -220, 44, 216, 100, 3), pipeAt('z', -148, 34, 206, 110, 3), pipeAt('x', -30, 44, 676, 100, 2.5),
+        ],
         objectives: [
-          { kind: 'destroy', text: 'CUT ALL FOUR CORE FEEDERS TOGETHER', chain: 14, targets: [[36, 216], [-36, 216], [0, 180], [0, 252]].map(([x, z]) => ['core', x, 4, z, 'CORE FEEDER']) },
+          { kind: 'destroy', text: 'CUT ALL FOUR CORE FEEDERS TOGETHER', chain: 14, blows: 4, done: 'THE CORE IS LOSING ITS RHYTHM // THE WALL TO THE CROWN HALL HAS GONE', targets: [[36, 216], [-36, 216], [0, 180], [0, 252]].map(([x, z]) => ['core', x, 4, z, 'CORE FEEDER']) },
           { kind: 'destroy', text: 'DESTROY THE SHIELD PYLONS', targets: [['pylon', -52, 1, 468], ['pylon', 52, 1, 468], ['pylon', -52, 1, 500], ['pylon', 52, 1, 500]] },
           { kind: 'destroy', text: 'DESTROY THE OMEGA SENTINEL', targets: [['sentinel', 0, 12, 484, 'OMEGA SENTINEL']], done: 'SENTINEL DOWN // THE SONG CONTINUES // IT COMES FROM INSIDE THE VOID // GET OUT' },
           { kind: 'exit', text: 'REACH THE ESCAPE GATE PAST THE THRONE' },
@@ -3178,7 +3475,8 @@
       })(),
       {
         // The first thing inside the Void: a world bored out to its core. The shafts are round, rough-edged and very deep, with
-        // ledges left in their walls, and the tall crystals grow from their floors.
+        // ledges left in their walls, and the tall crystals grow from their floors and light them. The cistern lies under a
+        // vault with two holes in it. When the relays die the signal's light goes out all the way down.
         name: 'VOID-1', title: 'ABYSS SHAFT', music: 'furnace', music2: 'abyss', top: 140, start: [0, 52, 0], yaw: 0, exit: [0, 68, 728, true], tint: [0.95, 0.92, 1.08],
         // Each relay is tied into the signal line down the shaft's middle; its link dies with it.
         feeds: [{ title: 'SIGNAL RELAY', axis: [-4, 182], color: [0.4, 0.95, 1.2], width: 1.2 }],
@@ -3202,14 +3500,14 @@
           oval(112, 206, 42, 68, PLATE, 5, undefined, { raise: true, side: 'wallVoid' }), oval(-72, 262, 48, 34, PLATE, -27, undefined, { raise: true, side: 'wallVoid' }),
           oval(-4, 182, 16, 14, VOID, -15, undefined, { raise: true, side: 'wallVoid' }),
           // The side rooms.
-          oval(-178, 148, 26, 24, PAD, 25, 35, { dome: 6 }), oval(172, 212, 34, 34, GRATE, 5, 19, { dome: 10 }),
+          oval(-178, 148, 26, 24, PAD, 25, 35, { dome: 6 }), oval(172, 212, 34, 34, GRATE, 5, 58, { dome: 24 }),
           // The chimney, one long bore with a landing at its north end.
           oval(0, 392, 34, 60, VENT, -43, undefined, { wobble: 2, grain: 30 }),
           oval(0, 442, 42, 48, PAD, 37, undefined, { raise: true, side: 'wallVoid' }), oval(-40, 364, 24, 24, PLATE, 5, undefined, { raise: true, side: 'wallVoid' }),
-          oval(0, 558, 42, 40, PAD, 37),
+          oval(0, 558, 42, 40, PAD, 37, 92, { dome: 26 }), oval(0, 566, 14, 14, PAD, 37),
           oval(-160, 508, 42, 54, GRATE, 25),
           // The sunken cistern.
-          oval(-188, 280, 48, 80, WATER, -43),
+          oval(-188, 280, 48, 80, WATER, -43, 44, { dome: 34 }), oval(-196, 304, 14, 18, WATER, -43, undefined, { wobble: 3, grain: 14 }), oval(-176, 244, 10, 12, WATER, -43, undefined, { wobble: 3, grain: 14 }),
           oval(-240, 292, 22, 40, VOID, BASE, undefined, { raise: true, side: 'wallVoid' }), oval(-140, 216, 36, 30, VOID, 5, undefined, { raise: true, side: 'wallVoid' }),
           oval(-188, 228, 8, 8, VENT, -43, undefined, { raise: true }),
           // The skywell, with stone columns standing in it.
@@ -3224,7 +3522,7 @@
           [-208, 252, -200, 260, BULKHEAD], [-176, 252, -168, 260, BULKHEAD], [-208, 312, -200, 320, BULKHEAD], [-176, 312, -168, 320, BULKHEAD],
         ],
         shards: [[-44, 216, 4, 90], [40, 120, 4, 110], [-32, 132, 3, 70], [32, 228, 4, 80], [-196, 304, 3, 60], [-164, 330, 3, 50], [52, 716, 4, 90]],
-        girders: [[-60, 17, 150, 60, 20, 154], [-4, -21, 104, 0, -18, 236], [-88, 41, 244, 88, 44, 248], [-40, 49, 560, 40, 52, 564],
+        girders: [[-60, 17, 150, 60, 20, 154], [-4, -21, 104, 0, -18, 236], [-88, 41, 244, 88, 44, 248], [-40, 56, 540, 40, 59, 544], [-40, 76, 574, 40, 79, 578], [140, 26, 210, 206, 29, 214],
           [-236, -19, 290, -140, -16, 294], [-72, 33, 700, 72, 36, 704]],
         gates: [
           [-92, 140, -88, 156, 'east', 'secret'], [88, 200, 92, 216, 'west', 'chain'],
@@ -3232,6 +3530,26 @@
           [-92, 240, -88, 256, 'east', 'chain'], [-240, 288, -236, 304, 'east', 'cracked'], [-20, 600, 20, 604, 'south', 'chain'],
         ],
         lasers: [[-12, 284, 12, 284, -42, -31.5, 3.2, 0], [-12, 300, 12, 300, -42, -31.5, 3.2, 1.6], [-12, 316, 12, 316, -42, -31.5, 2.6, 0.8], [-120, 240, -120, 256, -26.4, -16.1, 3, 0]],
+        // Crystal light: blue-green off the signal and the shards, violet from the rock itself, which is most of what is left later, and
+        // the amber work lamps the miners never came back for.
+        power: [[1, 0.35], [0.45, 1], [0.45, 1], [0.6, 1]], alarmLook: { color: [0.78, 0.6, 1.15], steady: true, bare: true },
+        lamps: [
+          ...lampsAt(52, 34, [0.5, 0.9, 1.2], [[0, 8], [2, 48], [0, 80]]),
+          ...lampsAt(-24, 74, [0.3, 0.9, 1.1], [[-28, 182], [6, 206]], true), ...lampsAt(30, 74, [0.3, 0.85, 1.1], [[-10, 172], [4, 194]], true), ...lampsAt(80, 70, [0.35, 0.8, 1.1], [[-4, 174]], true),
+          ...lampsAt(-30, 46, [0.55, 0.5, 1.4], [[-36, 208], [32, 128], [-26, 140], [24, 220]], true),
+          ...lampsAt(33, 32, GLOW.amber, [[-140, 148], [-170, 160], [-112, 148]]), ...lampsAt(12, 32, GLOW.amber, [[132, 208], [156, 262]]), ...lampsAt(56, 70, GLOW.amber, [[156, 200], [188, 226]]), ...lampsAt(18, 44, [0.35, 0.9, 1.0], [[192, 200], [152, 226]]),
+          ...lampsAt(-35, 26, GLOW.red, [[0, 276], [0, 308], [0, 330]]), ...lampsAt(12, 30, GLOW.amber, [[159, 286], [159, 318], [130, 345], [90, 345], [40, 344]]), ...lampsAt(-19, 32, GLOW.amber, [[-64, 248], [-106, 248], [-136, 248]]),
+          // Up the chimney.
+          ...lampsAt(-30, 64, [0.35, 0.85, 1.1], [[0, 372], [10, 386]], true), ...lampsAt(20, 60, [0.35, 0.8, 1.1], [[-16, 384]], true), ...lampsAt(46, 32, GLOW.cold, [[0, 474], [0, 506]]),
+          ...lampsAt(88, 78, GLOW.amber, [[-26, 540], [26, 540], [-26, 584], [26, 584]]), ...lampsAt(46, 44, [0.35, 0.9, 1.0], [[-34, 560], [34, 560]]), ...lampsAt(45, 30, GLOW.amber, [[-60, 546], [-100, 546]]),
+          // The cistern: lit from under the water.
+          ...lampsAt(-34, 66, [0.25, 0.9, 1.0], [[-196, 296], [-168, 316], [-188, 246]], true), ...lampsAt(38, 66, GLOW.white, [[-214, 250], [-160, 268], [-214, 330], [-166, 330]]), ...lampsAt(-6, 30, GLOW.amber, [[-190, 376], [-192, 420, 16], [-187, 450, 28]]), [-246, -2, 296, 26, GLOW.cold],
+          ...lampsAt(-30, 70, [0.55, 0.5, 1.4], [[44, 708], [-10, 660], [-30, 690]], true), [0, 49, 598, 30, GLOW.cold],
+        ],
+        alarms: [
+          ...alarmsAt(-20, 84, [[-40, 190], [40, 160], [16, 230]]), ...alarmsAt(52, 80, [[-50, 130], [50, 220]]), ...alarmsAt(-36, 34, [[0, 290], [0, 322]]), ...alarmsAt(-10, 70, [[-10, 372], [10, 384]]), ...alarmsAt(60, 60, [[0, 548]]), ...alarmsAt(46, 34, [[0, 490], [-80, 547]]),
+          ...alarmsAt(-10, 80, [[-184, 262], [-190, 324]]), ...alarmsAt(42, 60, [[172, 218]]), ...alarmsAt(11, 34, [[160, 300], [110, 346], [66, 345], [116, 208]]), ...alarmsAt(-10, 86, [[0, 690], [30, 660]]), ...alarmsAt(31, 34, [[-124, 148]]), ...alarmsAt(-20, 34, [[-120, 248], [-190, 390, -4]]),
+        ],
         // The signal line, glowing down the middle of the shaft, and the drill heads left in its walls by the miners who
         // ground Void-1 into the shroud's dust.
         spinners: [
@@ -3241,7 +3559,7 @@
           { kind: 'core', at: [30, -30, 250], axis: [0.4, 0, 1], radius: 3.5, inner: 0, length: 20, speed: 2, materials: ['wallPipes', null, 'crown'] },
         ],
         objectives: [
-          { kind: 'destroy', text: 'FOLLOW THE SIGNAL DOWN // DESTROY ITS RELAYS', ward: 'ring', targets: [['core', -80, 26.7, 150, 'SIGNAL RELAY'], ['core', 76, 6.7, 200, 'SIGNAL RELAY'], ['core', 8, -13.3, 182, 'SIGNAL RELAY'], ['core', -48, -25.3, 240, 'SIGNAL RELAY']] },
+          { kind: 'destroy', text: 'FOLLOW THE SIGNAL DOWN // DESTROY ITS RELAYS', done: 'THE SIGNAL HAS GONE OUT // ONLY THE ROCK IS SHINING NOW', ward: 'ring', targets: [['core', -80, 26.7, 150, 'SIGNAL RELAY'], ['core', 76, 6.7, 200, 'SIGNAL RELAY'], ['core', 8, -13.3, 182, 'SIGNAL RELAY'], ['core', -48, -25.3, 240, 'SIGNAL RELAY']] },
           { kind: 'gate', text: 'SHOOT THE LOCKS ON THE DEEP TUNNEL', gate: 2 },
           { kind: 'reach', text: 'RIDE THE UPDRAFT TO THE LANDING', at: [0, 43, 442], radius: 22 },
           { kind: 'exit', text: 'REACH THE GATE ABOVE THE SKYWELL' },
@@ -3555,7 +3873,8 @@
       })(),
       {
         // The Crucible is a round pit with a true crucible at its heart, and the Mega Forge a great round pool of lava with a
-        // walkway round its rim and the anvil standing in the middle. The yards and stores are built square.
+        // walkway round its rim and the anvil standing in the middle under open launch doors. The atrium and the assembly yard are
+        // square halls ninety units high. The reserve power fails as the smelters go, and leaves the melt to light the place.
         name: 'VOID-3', title: 'DRIFT FOUNDRY', music: 'rivet', music2: 'drift', top: 105, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 68, 724, true], tint: [1.08, 0.96, 0.9],
         // With the suncatcher dark the foundry runs on reserve power: whole banks of lights are out.
         dimLights: 0.8,
@@ -3565,29 +3884,30 @@
         rooms: [
           [-24, -32, 24, 24, SLAG],
           [-16, 24, 16, 104, LAVA, -19], [-16, 24, -8, 104, PLATE, -7, SKY, 'wallBasalt'], [8, 24, 16, 104, PLATE, -7, SKY, 'wallBasalt'],
-          [-72, 104, 72, 232, LAVA, -27],
-          [-72, 104, 72, 120, PLATE, -7, SKY, 'wallBasalt'],
-          [-72, 120, -48, 232, PLATE, 9, SKY, 'wallTech'],
-          [48, 120, 72, 200, PLATE, 25, SKY, 'wallTech'],
-          [-48, 216, 72, 232, PLATE, 41, SKY, 'wallTech'],
-          [-16, 152, 16, 184, VENT, -27], [48, 200, 72, 216, VENT, -27],
+          [-72, 104, 72, 232, LAVA, -27, 90],
+          [-72, 104, 72, 120, PLATE, -7, 90, 'wallBasalt'],
+          [-72, 120, -48, 232, PLATE, 9, 90, 'wallTech'],
+          [48, 120, 72, 200, PLATE, 25, 90, 'wallTech'],
+          [-48, 216, 72, 232, PLATE, 41, 90, 'wallTech'],
+          // Vents under open louvres in the roof.
+          [-16, 152, 16, 184, VENT, -27], [48, 200, 72, 216, VENT, -27, 90],
           [-12, 232, 12, 304, PLATE, 41, 55],
-          [56, 312, 104, 376, GRATE, 9, 33],
+          [56, 312, 104, 376, GRATE, 9, 52],
           [-104, 312, -56, 376, PAD, 41, 61],
           [104, 336, 140, 352, PLATE, 9, 21],
-          [140, 240, 248, 440, GRATE, 9], [148, 256, 180, 288, PLATE, 21, SKY, 'wallTech'], [216, 300, 248, 340, PLATE, 33, SKY, 'wallContainer'], [160, 380, 196, 420, PLATE, 45, SKY, 'wallTech'],
-          [228, 400, 244, 416, VENT, 9], [216, 200, 248, 240, PAD, 9, 21],
+          [140, 240, 248, 440, GRATE, 9, 92], [148, 256, 180, 288, PLATE, 21, 92, 'wallTech'], [216, 300, 248, 340, PLATE, 33, 92, 'wallContainer'], [160, 380, 196, 420, PLATE, 45, 92, 'wallTech'],
+          [228, 400, 244, 416, VENT, 9, 92], [184, 264, 204, 316, GRATE, 9], [168, 316, 192, 368, GRATE, 9], [216, 200, 248, 240, PAD, 9, 21],
           [96, 520, 216, 536, PLATE, 49, 61],
           tube([[100, 528], [60, 556]], 16, PLATE, 49, 61),
           [-16, 520, 16, 530, PLATE, 49, 67],
           [-16, 692, 16, 708, PAD, 61, SKY, 'wallTech'],
-          oval(0, 482, 42, 38, PAD, 49),
+          oval(0, 482, 42, 38, PAD, 49, 86, { dome: 16 }), [-8, 468, 8, 496, PAD, 49],
           // The Crucible: the pit, and the crucible itself standing in it with its lip above the melt.
-          oval(0, 344, 56, 48, SLAG, 25),
+          oval(0, 344, 56, 48, SLAG, 25, 70, { dome: 30 }), oval(0, 344, 20, 20, SLAG, 25),
           oval(0, 344, 26, 26, SLAG, 37, undefined, { raise: true, side: 'wallBasalt' }),
           oval(0, 344, 16, 16, LAVA, 33, undefined, { raise: true }),
           // The Mega Forge: the pool, the rim walkway, the anvil and two updrafts.
-          oval(0, 612, 100, 88, LAVA, -27),
+          oval(0, 612, 100, 88, LAVA, -27, 78, { dome: 24 }), [-32, 556, 32, 684, LAVA, -27],
           oval(0, 612, 100, 88, PLATE, 49, undefined, { raise: true, hole: 0.8, side: 'wallTech' }),
           oval(0, 612, 44, 40, VOID, 29, undefined, { raise: true, side: 'wallTech' }),
           oval(-56, 608, 9, 9, VENT, -27, undefined, { raise: true }), oval(50, 576, 9, 9, VENT, -27, undefined, { raise: true }),
@@ -3600,14 +3920,39 @@
           [-28, 480, -20, 488, COLUMN], [20, 480, 28, 488, COLUMN],
           [196, 360, 204, 368, REACTOR], [-56, 680, -48, 688, REACTOR], [48, 640, 56, 648, REACTOR],
         ],
-        girders: [[-72, 17, 136, 72, 20, 140], [-48, 33, 176, 48, 36, 180], [-4, 1, 120, 0, 4, 216], [-72, 57, 200, 72, 60, 204], [-56, 45, 344, 56, 48, 348],
+        girders: [[-72, 17, 136, 72, 20, 140], [-48, 33, 176, 48, 36, 180], [-4, 1, 120, 0, 4, 216], [-72, 57, 200, 72, 60, 204], [-72, 72, 132, 72, 75, 136], [-72, 72, 204, 72, 75, 208], [140, 58, 292, 248, 61, 296], [140, 70, 372, 248, 73, 376], [-52, 56, 326, 52, 59, 330], [-52, 56, 358, 52, 59, 362], [-86, 66, 588, 86, 69, 592], [-86, 66, 640, 86, 69, 644],
           // The empty berth: launch rails over the anvil, with nothing on them.
           [-36, 54, 558, -32, 56, 680], [32, 54, 558, 36, 56, 680]],
         gates: [[-12, 232, 12, 236, 'south', 'chain'], [-12, 392, 12, 396, 'south', 'chain'], [-60, 336, -56, 352, 'east', 'secret'],
           [-16, 520, 16, 524, 'south', 'chain'], [104, 336, 108, 352, 'west', 'chain'], [224, 236, 240, 240, 'north', 'cracked']],
         lasers: [[-12, 256, 12, 256, 42.8, 53.2, 3, 0], [-12, 276, 12, 276, 42.8, 53.2, 3, 1.5], [122, 336, 122, 352, 10, 20.3, 3.2, 0]],
+        // Reserve lamps, cold and few, and the melt. Every smelter that goes takes more of the power with it.
+        power: [[0.75, 0.6], [0.4, 0.85], [0.16, 1]], alarmLook: { color: [1.5, 0.66, 0.24], steady: true, bare: true },
+        lamps: [
+          ...lampsAt(84, 88, [0.7, 0.9, 1.3], [[-58, 124], [58, 124], [-58, 212], [58, 208]]), ...lampsAt(22, 40, [0.7, 0.9, 1.3], [[-66, 200], [-66, 140]]), ...lampsAt(38, 40, [0.7, 0.9, 1.3], [[66, 180], [66, 136]]), ...lampsAt(52, 40, [0.7, 0.9, 1.3], [[-30, 226], [40, 226], [0, 246, 51]]), [0, 51, 288, 30, [0.7, 0.9, 1.3]],
+          ...lampsAt(66, 74, [0.7, 0.9, 1.3], [[-34, 320], [34, 320], [-20, 374], [20, 374]]), ...lampsAt(48, 56, GLOW.warm, [[70, 322], [90, 366], [70, 366]]), ...lampsAt(56, 44, GLOW.warm, [[-70, 326], [-90, 362]]), ...lampsAt(18, 30, GLOW.warm, [[118, 344], [232, 212]]),
+          ...lampsAt(86, 90, [0.7, 0.9, 1.3], [[158, 256], [230, 256], [150, 344], [230, 350], [158, 424], [230, 424]]), ...lampsAt(24, 54, GLOW.warm, [[146, 310], [242, 270], [146, 430], [206, 398]]), ...lampsAt(57, 30, GLOW.warm, [[208, 528], [170, 528], [130, 528], [90, 534]]),
+          ...lampsAt(78, 66, [0.7, 0.9, 1.3], [[-26, 466], [26, 466], [-26, 498], [26, 498]]), ...lampsAt(60, 36, GLOW.warm, [[-36, 482], [36, 482], [0, 527, 63]]), ...lampsAt(42, 28, GLOW.warm, [[0, 412, 38], [0, 436, 52]]),
+          ...lampsAt(82, 92, [0.7, 0.9, 1.3], [[-60, 566], [60, 566], [-76, 620], [76, 620], [-50, 672], [50, 672]]),
+        ],
+        alarms: [
+          ...alarmsAt(-16, 80, [[-30, 136], [38, 156], [-30, 200], [30, 192]]), ...alarmsAt(36, 60, [[0, 130], [0, 196]]), ...alarmsAt(-8, 34, [[0, 44], [0, 84]]), ...alarmsAt(42, 60, [[-6, 340], [6, 350]]), ...alarmsAt(64, 60, [[0, 334]]),
+          ...alarmsAt(-12, 100, [[-54, 576], [56, 584], [-56, 650], [54, 650], [0, 550], [0, 674]]), ...alarmsAt(50, 80, [[-60, 612], [60, 612]]), ...alarmsAt(50, 34, [[0, 262]]), ...alarmsAt(16, 60, [[200, 300], [200, 404]]),
+        ],
+        spinners: [
+          // The atrium's ladles on their rail, and the stacks that rise out of the melt.
+          pipeAt('y', -28, 44, 146, 14, 8, 'wallRust', 0.2), pipeAt('y', -28, 70, 146, 40, 1.6, 'wallRust'), pipeAt('y', 32, 60, 176, 14, 8, 'wallRust', -0.2), pipeAt('y', 32, 78, 176, 24, 1.6, 'wallRust'),
+          pipeAt('x', 0, 82, 160, 142, 3), pipeAt('z', -66, 60, 168, 126, 3), pipeAt('x', 0, 54, 112, 142, 3, 'wallRust'),
+          // The crucible's collar.
+          { kind: 'ring', at: [0, 62, 344], axis: [0, 1, 0], radius: 28, inner: 23, length: 6, speed: 0.2, materials: ['wallRust', 'reactor', 'crown'] },
+          // The assembly yard's cranes and mains.
+          pipeAt('z', 150, 74, 340, 196, 3.5), pipeAt('z', 240, 60, 340, 196, 3.5), pipeAt('x', 194, 66, 340, 106, 3, 'wallRust'), pipeAt('y', 206, 74, 334, 34, 9, 'wallContainer', 0.1),
+          // The forge's press rings, over the anvil, and its flues.
+          { kind: 'ring', at: [0, 76, 612], axis: [0, 1, 0], radius: 48, inner: 42, length: 6, speed: 0.1, materials: ['wallTech', 'reactor', 'crown'] },
+          pipeAt('y', -74, 30, 576, 114, 6, 'wallRust'), pipeAt('y', 74, 30, 576, 114, 6, 'wallRust'), pipeAt('y', -74, 30, 650, 114, 6, 'wallRust'), pipeAt('y', 74, 30, 650, 114, 6, 'wallRust'),
+        ],
         objectives: [
-          { kind: 'destroy', text: 'WRECK THE SMELTING CORES IN THE ATRIUM', ward: 'vent lob', targets: [['core', -60, 10.7, 176, 'SMELTING CORE'], ['core', 60, 26.7, 160, 'SMELTING CORE'], ['core', 0, 42.7, 224, 'SMELTING CORE']] },
+          { kind: 'destroy', text: 'WRECK THE SMELTING CORES IN THE ATRIUM', ward: 'vent lob', done: 'RESERVE POWER IS FAILING // STEER BY THE MELT', targets: [['core', -60, 10.7, 176, 'SMELTING CORE'], ['core', 60, 26.7, 160, 'SMELTING CORE'], ['core', 0, 42.7, 224, 'SMELTING CORE']] },
           { kind: 'destroy', text: 'DESTROY THE CRUCIBLE CORES', ward: 'ring', targets: [['core', -20, 38.7, 330, 'CRUCIBLE CORE'], ['core', 20, 38.7, 358, 'CRUCIBLE CORE']] },
           { kind: 'reach', text: 'FIND THE BERTH IN THE MEGA FORGE', at: [0, 54, 626], radius: 14, done: 'THE BERTH IS EMPTY // WHATEVER WAS BUILT HERE HAS ALREADY LEFT' },
           { kind: 'exit', text: 'PICK UP THE TRAIL AT THE LAUNCH CRADLE' },
@@ -3634,18 +3979,19 @@
       {
         // Inside the ark: a sealed hull of corridors opening into chambers far taller than any room so far. Floating blocks
         // hang in the cargo void, a habitat drum turns for gravity in the spin section, and the reactor hall is built
-        // around a crackling column caged by turning rings. The spin section is a true horizontal bore round the drum, and the
+        // around a crackling column caged by turning rings, which lights it. No light comes in from outside: every room is lit
+        // by its own lamps, and they fail as the governors and the regulators go. The spin section is a true horizontal bore round the drum, and the
         // reactor hall a round well.
         name: 'THE ARK', title: 'REACTOR SPINE', music: 'anvil', music2: 'ark', top: 100, start: [0, -2, -24], yaw: 0, exit: [0, 12, 736, true],
         // Each regulator holds the core column steady through a link that dies with it.
         feeds: [{ title: 'REGULATOR', axis: [0, 590], color: [0.5, 0.85, 1.3], width: 1.4 }],
-        interior: true, lit: true, roof: 'floorPlate', tint: [0.86, 0.9, 1.0],
+        interior: true, gloom: true, roof: 'floorPlate', tint: [0.86, 0.9, 1.0],
         sky: { zenith: [0.01, 0.015, 0.03], fog: [0.03, 0.045, 0.07], sun: [0.3, 0.34, 0.42], sunDir: [0.2, 1, 0.15] },
         walls: { lower: [['wallTech', 0.35], ['wallComputer', 0.25], ['wallPipes', 0.25], ['wallVent', 0.15]], upper: [['wallUpper', 0.5], ['wallTech', 0.3], ['wallWindows', 0.2]] },
         rooms: [
           // Docking bay, with cargo stacked along its sides.
-          [-48, -40, 48, 48, PAD, BASE, BASE + 34],
-          [-44, -32, -28, -8, PLATE, BASE + 6, BASE + 34, 'wallContainer'], [28, 8, 44, 32, PLATE, BASE + 8, BASE + 34, 'wallContainerB'], [-44, 20, -32, 36, PLATE, BASE + 4, BASE + 34, 'wallContainerB'],
+          [-48, -40, 48, 48, PAD, BASE, BASE + 66],
+          [-44, -32, -28, -8, PLATE, BASE + 6, BASE + 66, 'wallContainer'], [28, 8, 44, 32, PLATE, BASE + 8, BASE + 66, 'wallContainerB'], [-44, 20, -32, 36, PLATE, BASE + 4, BASE + 66, 'wallContainerB'],
           // The spine corridor north, behind the docking clamps.
           [-8, 44, 8, 60, GRATE, BASE, BASE + 12],
           tube([[0, 64], [0, 142]], 16, GRATE, BASE, BASE + 8, { dome: 4 }),
@@ -3661,11 +4007,11 @@
           [-8, 300, 8, 330, GRATE, BASE + 10, BASE + 24],
           [-8, 480, 8, 506, GRATE, BASE + 10, BASE + 22],
           // The bridge.
-          [-8, 674, 8, 716, GRATE, BASE + 14, BASE + 26],
-          oval(0, 732, 42, 20, PAD, BASE + 14, BASE + 36, { dome: 8, power: 3 }),
+          [-8, 674, 8, 716, GRATE, BASE + 14, BASE + 26], [-16, 672, 16, 684, GRATE, BASE + 14, BASE + 30],
+          oval(0, 732, 42, 20, PAD, BASE + 14, BASE + 52, { dome: 18, power: 3 }),
           // West service ducts: a long crawlway from the docking bay to the spin section, with two side rooms.
           [-136, 0, -48, 12, PLATE, BASE, BASE + 10], [-136, 12, -124, 372, PLATE, BASE, BASE + 10],
-          [-200, 100, -136, 160, PLATE, BASE, BASE + 18], [-200, 220, -140, 280, PLATE, BASE, BASE + 18], [-140, 240, -136, 256, PLATE, BASE, BASE + 10],
+          [-200, 100, -136, 160, PLATE, BASE, BASE + 60], [-200, 220, -140, 280, PLATE, BASE, BASE + 44], [-140, 240, -136, 256, PLATE, BASE, BASE + 10],
           // East conduit trench: low under the cargo void, along the hull and into the bottom of the reactor hall.
           [120, 150, 200, 166, PLATE, BASE - 70, BASE - 56], [184, 166, 200, 600, PLATE, BASE - 70, BASE - 52], [112, 584, 184, 600, PLATE, BASE - 70, BASE - 56],
           // The spin section: a bore round the habitat drum, with the gravity governors on pedestals.
@@ -3682,10 +4028,31 @@
         ],
         stairs: [],
         blocks: [],
-        girders: [[-120, 36, 176, 120, 39, 180], [100, -40, 140, 104, -36, 300], [-120, -10, 520, 120, -7, 524], [-120, 40, 650, 120, 43, 654]],
+        girders: [[-48, 24, -12, 48, 27, -8], [-48, 38, 16, 48, 41, 20], [-200, 18, 128, -136, 21, 132], [-120, 36, 176, 120, 39, 180], [100, -40, 140, 104, -36, 300], [-120, -10, 520, 120, -7, 524], [-120, 40, 650, 120, 43, 654]],
         gates: [[-8, 48, 8, 52, 'south', 'chain'], [-140, 240, -136, 256, 'east', 'secret']],
         lasers: [[-8, 92, 8, 92, -10, 0, 3, 0], [-8, 120, 8, 120, -10, 0, 3, 1.5], [184, 300, 200, 300, -80, -64, 3, 0], [184, 420, 200, 420, -80, -64, 3, 1.5]],
+        power: [[1, 0], [1, 0], [0.5, 0.6], [0.12, 1]], alarmLook: { color: [1.5, 0.42, 0.3], pace: 5 },
+        lamps: [
+          ...lampsAt(50, 80, GLOW.warm, [[-34, -26], [34, -26], [-34, 34], [34, 34]]), ...lampsAt(4, 40, GLOW.cold, [[-42, 4], [42, -12]]), [0, -3, 54, 26, GLOW.bulb],
+          ...lampsAt(-3, 28, GLOW.bulb, [[0, 74], [0, 104], [0, 132]]),
+          // The cargo void: cold lamps under the roof, sodium ones on the floor eighty units down.
+          ...lampsAt(94, 130, GLOW.cold, [[-90, 170], [0, 160], [94, 210], [-92, 240], [36, 290], [0, 200]]), ...lampsAt(-72, 96, GLOW.amber, [[-108, 158], [108, 160], [-24, 170], [112, 290], [-70, 236], [20, 236]]), ...lampsAt(14, 70, GLOW.cold, [[-114, 190], [114, 250], [0, 146], [0, 294]]), [0, -20, 232, 60, GLOW.ice, true],
+          ...lampsAt(11, 26, GLOW.bulb, [[0, 316], [0, 492]]),
+          // The spin section: the drum's own warm light inside it, cold lamps on the bore.
+          ...lampsAt(19, 84, [1.25, 1.0, 0.66], [[0, 384], [0, 428]], true), ...lampsAt(19, 90, GLOW.cold, [[-104, 350], [104, 350], [-104, 460], [104, 460]]), ...lampsAt(84, 90, GLOW.cold, [[-40, 340], [40, 340], [-40, 470], [40, 470]]), ...lampsAt(-46, 84, GLOW.cold, [[-40, 340], [40, 340], [-40, 460], [40, 460]]),
+          // The reactor hall, lit by the column at every height.
+          ...[-66, -14, 38, 84].flatMap(y => lampsAt(y, 120, [0.5, 0.9, 1.35], [[-22, 590], [22, 590]], true)), ...lampsAt(20, 60, GLOW.warm, [[-104, 592], [104, 592], [0, 672], [-70, 548], [70, 548]]), ...lampsAt(-80, 80, GLOW.amber, [[-60, 640], [60, 640], [0, 520]]),
+          ...lampsAt(13.5, 26, GLOW.bulb, [[0, 692], [0, 710]]), ...lampsAt(38, 60, [0.8, 1.0, 1.3], [[-26, 732], [26, 732]]), ...lampsAt(14, 34, GLOW.cold, [[-34, 732], [34, 732]]),
+          // The ducts, the stores and the conduit trench.
+          ...lampsAt(-3, 28, GLOW.bulb, [[-80, 6], [-112, 6], [-130, 40], [-130, 80], [-130, 130], [-130, 180], [-130, 230], [-130, 280], [-130, 330], [-112, 366]]), ...lampsAt(46, 70, GLOW.green, [[-186, 112], [-150, 148]]), ...lampsAt(30, 56, GLOW.warm, [[-186, 232], [-154, 268]]),
+          ...lampsAt(-68, 34, GLOW.amber, [[140, 158], [170, 158], [192, 200, -65], [192, 250, -65], [192, 340, -65], [192, 380, -65], [192, 460, -65], [192, 510, -65], [192, 560, -65], [166, 592], [148, 592]]),
+        ],
+        alarms: [
+          ...alarmsAt(-2, 36, [[0, 88], [0, 118], [-130, 60], [-130, 160], [-130, 260], [-130, 350]]), ...alarmsAt(20, 110, [[-70, 154], [70, 154], [-70, 290], [70, 290]]), ...alarmsAt(-50, 100, [[-90, 200], [90, 210]]), ...alarmsAt(12, 34, [[0, 304], [0, 496, 9], [0, 678], [0, 696]]),
+          ...alarmsAt(40, 100, [[-86, 380], [86, 380], [-86, 440], [86, 440]]), ...alarmsAt(-10, 120, [[-30, 560], [30, 560], [-30, 624], [30, 624]]), ...alarmsAt(60, 120, [[-30, 590], [30, 590]]), ...alarmsAt(26, 50, [[0, 744]]), ...alarmsAt(-66, 44, [[192, 230], [192, 360], [192, 480], [156, 592, -70]]), ...alarmsAt(34, 60, [[0, -36], [0, 38]]),
+        ],
         spinners: [
+          pipeAt('z', -42, 46, 4, 86, 3), pipeAt('z', 42, 34, 4, 86, 3), pipeAt('y', -192, 18, 152, 58, 4, 'wallVent', 0.3), pipeAt('y', -192, 18, 108, 58, 4, 'wallVent', -0.3),
           { kind: 'ring', at: [0, BASE + 30, 405], axis: [0, 0, 1], radius: 46, inner: 38, length: 70, speed: 0.22, materials: ['wallTech', 'wallWindows', 'crown'] },
           { kind: 'ring', at: [0, BASE + 30, 362], axis: [0, 0, 1], radius: 54, inner: 49, length: 5, speed: -0.6, materials: ['wallPipes', 'wallTech', 'crown'] },
           { kind: 'ring', at: [0, BASE + 30, 448], axis: [0, 0, 1], radius: 54, inner: 49, length: 5, speed: 0.55, materials: ['wallPipes', 'wallTech', 'crown'] },
@@ -3702,7 +4069,7 @@
         dressing: [[-30, 724], [-30, 740], [30, 724], [30, 740], [-18, 748], [18, 748]].map(([x, z]) => ['console', x, BASE + 15.7, z, x < 0 ? Math.PI / 2 : -Math.PI / 2]),
         objectives: [
           { kind: 'gate', text: 'SHOOT THE DOCKING CLAMP LOCKS', gate: 0 },
-          { kind: 'destroy', text: 'DESTROY THE GRAVITY GOVERNORS', ward: 'ring lance', targets: [['core', -80, BASE - 0.3, 400, 'GOVERNOR'], ['core', 80, BASE - 0.3, 400, 'GOVERNOR'], ['core', 0, BASE - 30.3, 467, 'GOVERNOR']] },
+          { kind: 'destroy', text: 'DESTROY THE GRAVITY GOVERNORS', ward: 'ring lance', done: 'GRAVITY CONTROL IS GONE // LIGHTS ARE FAILING ALL DOWN THE SPINE', targets: [['core', -80, BASE - 0.3, 400, 'GOVERNOR'], ['core', 80, BASE - 0.3, 400, 'GOVERNOR'], ['core', 0, BASE - 30.3, 467, 'GOVERNOR']] },
           { kind: 'destroy', text: 'DESTROY THE REACTOR REGULATORS', ward: 'vent lance', targets: [['core', 0, BASE + 7.7, 660, 'REGULATOR'], ['core', -60, BASE + 7.7, 556, 'REGULATOR'], ['core', 60, BASE + 7.7, 556, 'REGULATOR']] },
           { kind: 'exit', text: 'REACH THE BRIDGE GATE BEFORE THE ARK BLOWS', escape: 40, start: 'NOTHING IS HOLDING THE REACTOR BACK NOW // GET TO THE BRIDGE' },
         ],
@@ -3777,25 +4144,26 @@
       })(),
       {
         // The stacks are shelving and stay square. The Well is a round shaft with a landing at each door, climbing the wall as
-        // it goes, the atrium is domed, and the Oracle sits under a true dome sixty units high.
+        // it goes, the atrium is domed, and the Oracle sits under a true dome sixty units high. The vault hall is a library: four
+        // stacks forty units high in a hall of seventy. The archive sleeps in the glow of its own screens until its seals go.
         name: 'VOID-4', title: 'MIRROR ARCHIVE', music: 'nadir', music2: 'archive', top: 96, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 40, 684, true], tint: [0.95, 1.0, 1.06],
         sky: { zenith: [0.03, 0.05, 0.1], fog: [0.14, 0.18, 0.24], sun: [0.7, 0.85, 1.0], sunDir: [0.3, 0.7, 0.5] },
         walls: { lower: [['wallComputer', 0.4], ['wallTech', 0.4], ['wallVoid', 0.2]], upper: [['wallTech', 0.5], ['wallWindows', 0.3], ['wallVoid', 0.2]] },
         brief: 'DESTROY THE THREE DATA CORES TO OPEN THE ARCHIVE',
         rooms: [
-          [-24, -32, 24, 24, PAD, BASE, 13],
+          [-24, -32, 24, 24, PAD, BASE, 36], [-12, -20, 12, 12, PAD, BASE],
           [-8, 24, 8, 172, PLATE, BASE, 3],
           [-152, 88, 200, 104, PLATE, BASE, 3],
           [-120, 104, -104, 216, PLATE, BASE, 3],
           [184, 104, 200, 200, PLATE, BASE, 3],
-          [168, 200, 224, 248, GRATE, BASE, 9],
+          [168, 200, 224, 248, GRATE, BASE, 56],
           [-80, 196, -48, 220, PAD, 9, 21],
           [-104, 232, -36, 248, PLATE, 9, 21],
           [-120, 248, -104, 312, PLATE, 9, 21],
-          [-176, 264, -120, 312, PAD, 9, 25],
+          [-176, 264, -120, 312, PAD, 9, 74],
           [36, 216, 104, 232, PLATE, 25, 37],
           [104, 152, 120, 296, PLATE, 25, 37],
-          [120, 136, 168, 184, PAD, 25, 41],
+          [120, 136, 168, 184, PAD, 25, 86],
           [120, 280, 168, 296, PLATE, 25, 37],
           [-12, 264, 12, 348, PLATE, 41, 53],
           // The Well: a round shaft, with a curved landing outside each door.
@@ -3805,7 +4173,9 @@
           tube(arc(0, 216, 41, 52, 118), 16, PLATE, 25, undefined, { raise: true, side: 'wallTech' }),
           tube(arc(0, 216, 41, -34, 34), 16, PLATE, 41, undefined, { raise: true, side: 'wallTech' }),
           oval(0, 384, 44, 40, PAD, 41, 66, { dome: 24 }),
-          [-104, 416, 104, 560, GRATE, 21], [-104, 416, -72, 468, GRATE, 33, SKY, 'wallComputer'], [72, 500, 104, 560, GRATE, 45, SKY, 'wallComputer'],
+          [-104, 416, 104, 560, GRATE, 21, 88], [-104, 416, -72, 468, GRATE, 33, 88, 'wallComputer'], [72, 500, 104, 560, GRATE, 45, 88, 'wallComputer'],
+          // The stacks, and the skylights over the aisle.
+          ...[[-44, 432], [32, 432], [-44, 512], [32, 512]].map(([x, z]) => [x, z, x + 12, z + 36, GRATE, 61, 88, 'wallComputer']), [-12, 436, 12, 464, GRATE, 21], [-12, 540, 12, 552, GRATE, 21],
           [-12, 560, 12, 604, PLATE, 21, 33],
           // The Oracle: a round chamber under a true dome, the gate on a round dais.
           oval(0, 650, 50, 50, VOID, 21, 40, { dome: 41, bore: true }),
@@ -3818,7 +4188,7 @@
         stairs: [[-120, 216, -104, 248, PLATE, BASE, 9, 'z', 12], [168, 248, 184, 296, PLATE, BASE, 25, 'z', 12]],
         blocks: [[-20, 380, -12, 388, COLUMN], [12, 380, 20, 388, COLUMN], [208, 208, 216, 216, COLUMN], [-156, 284, -148, 292, COLUMN],
           [-72, 488, -64, 496, CRYSTAL], [64, 456, 72, 464, CRYSTAL], [-8, 520, 8, 536, REACTOR], [-40, 640, -32, 648, COLUMN], [32, 640, 40, 648, COLUMN]],
-        girders: [[-48, 17, 212, 48, 20, 216], [-48, 33, 236, 48, 36, 240]],
+        girders: [[-48, 17, 212, 48, 20, 216], [-48, 33, 236, 48, 36, 240], [-104, 48, 446, 104, 51, 450], [-104, 66, 526, 104, 69, 530], [-104, 40, 488, 104, 43, 492], [-176, 40, 276, -120, 43, 280], [120, 56, 172, 168, 59, 176], [168, 24, 222, 224, 27, 226]],
         gates: [
           [-12, 264, 12, 268, 'south', 'core'], [-52, 200, -48, 216, 'east', 'secret'],
           [-120, 216, -104, 220, 'south', 'chain'], [176, 88, 180, 104, 'west', 'chain'],
@@ -3836,8 +4206,28 @@
             done: 'THE ARCHIVE // 312 SILENCED WORLDS // EACH FOUND WHEN THE HERALD HEARD ITS FIRST RADIO VOICES // THE LATEST: EARTH' },
           { kind: 'exit', text: 'TAKE THE GATE ON THE ORACLE\'S DAIS' },
         ],
+        // Asleep, the archive is lit by its screens; its lamps come up as the last seal breaks, and go out once you have read it.
+        power: [[0.4, 1], [1, 0.6], [0.16, 1]], alarmLook: { color: [0.36, 0.9, 1.15], steady: true, bare: true },
+        lamps: [
+          ...lampsAt(33, 56, GLOW.white, [[-18, -26], [18, -26], [-18, 18], [18, 18]]), ...lampsAt(1, 28, GLOW.white, [[0, 40], [0, 74], [0, 110], [0, 142], [-40, 96], [-80, 96], [-112, 96], [40, 96], [76, 96], [116, 96], [150, 96], [192, 96], [-112, 130], [-112, 168], [-112, 200], [192, 130], [192, 164]]),
+          ...lampsAt(53, 66, GLOW.white, [[176, 208], [216, 236], [176, 238]]), ...lampsAt(0, 38, GLOW.amber, [[182, 224]]), ...lampsAt(18, 30, GLOW.white, [[-64, 208], [-90, 240], [-54, 240], [-112, 270], [-112, 296], [-196, 288]]),
+          ...lampsAt(71, 72, GLOW.white, [[-168, 272], [-128, 272], [-168, 304], [-128, 304]]), ...lampsAt(20, 38, GLOW.amber, [[-138, 300]]), ...lampsAt(34, 30, GLOW.white, [[58, 224], [90, 224], [112, 186], [112, 250], [112, 280], [146, 288]]),
+          ...lampsAt(83, 72, GLOW.white, [[128, 144], [160, 144], [128, 176]]), ...lampsAt(36, 38, GLOW.amber, [[158, 160]]), ...lampsAt(50, 30, GLOW.white, [[0, 278], [0, 308], [0, 334], [-238, 460], [-196, 424], [-140, 424], [-116, 424]]),
+          ...lampsAt(64, 54, GLOW.warm, [[-30, 384], [30, 384], [0, 408], [0, 360]]),
+          // The vault hall, over the stacks.
+          ...lampsAt(84, 88, GLOW.white, [[-80, 436], [-58, 500], [58, 480], [80, 436], [-80, 544], [58, 550], [0, 490]]), ...lampsAt(34, 48, GLOW.amber, [[-38, 498], [38, 498], [-60, 450], [60, 430], [-60, 540], [60, 520]]),
+          ...lampsAt(30, 30, GLOW.white, [[0, 574], [0, 592]]), ...lampsAt(56, 70, [1.0, 0.85, 1.3], [[-26, 640], [26, 640], [0, 672]], true),
+        ],
+        alarms: [
+          ...alarmsAt(-4, 34, [[0, 60], [0, 126], [-60, 96], [60, 96], [130, 96], [-112, 150], [192, 150]]), ...alarmsAt(20, 60, [[196, 206], [196, 244]]), ...alarmsAt(-10, 70, [[-30, 216], [30, 216]]), ...alarmsAt(40, 70, [[-24, 200], [24, 236]]), ...alarmsAt(70, 60, [[0, 216]]), ...alarmsAt(40, 60, [[-150, 268]]), ...alarmsAt(58, 60, [[146, 140]]),
+          ...alarmsAt(34, 70, [[-50, 480], [22, 450], [22, 540], [-22, 440], [-22, 540], [50, 480]]), ...alarmsAt(62, 60, [[-60, 470], [60, 500]]), ...alarmsAt(50, 56, [[0, 384]]), ...alarmsAt(34, 60, [[0, 640]]), ...alarmsAt(47, 34, [[0, 292], [-170, 424]]), ...alarmsAt(15, 34, [[-70, 240], [-112, 284]]), ...alarmsAt(30, 34, [[74, 224], [112, 220]]),
+        ],
         // The catalog under the Oracle's dome: bands of lit worlds turning slowly, and one light apart from them, the latest.
         spinners: [
+          // The Well's index rings, and the readers that travel over the stacks.
+          ...[[2, 0.2], [34, -0.15], [62, 0.1]].map(([y, speed]) => ({ kind: 'ring', at: [0, y, 216], axis: [0, 1, 0], radius: 24, inner: 20.5, length: 4, speed, materials: ['wallComputer', 'wallWindows', 'crown'] })),
+          pipeAt('x', 0, 76, 470, 206, 2.5), pipeAt('x', 0, 76, 516, 206, 2.5), pipeAt('z', -62, 58, 488, 142, 2), pipeAt('z', 62, 58, 488, 142, 2),
+          { kind: 'cube', at: [-62, 50, 474], axis: [0.2, 1, 0.1], radius: 5, length: 0, speed: 0.3, materials: ['wallComputer', null, 'wallTech'] }, { kind: 'cube', at: [62, 50, 530], axis: [0.1, 1, 0.3], radius: 5, length: 0, speed: -0.3, materials: ['wallComputer', null, 'wallTech'] },
           { kind: 'ring', at: [0, 60, 650], axis: [0, 1, 0], radius: 36, inner: 34.5, length: 2, speed: 0.04, materials: ['wallWindows', 'wallWindows', 'crown'] },
           { kind: 'ring', at: [0, 70, 650], axis: [0, 1, 0], radius: 26, inner: 24.5, length: 2, speed: -0.05, materials: ['wallWindows', 'wallWindows', 'crown'] },
           { kind: 'sphere', at: [0, 64, 618], axis: [0, 1, 0], radius: 2, speed: 0, materials: ['reactor', null, null] },
@@ -3999,12 +4389,13 @@
       })(),
       {
         // The middle of the shroud, where nothing runs straight: a broken ring over a drop, passages that wander, and the
-        // Herald's chamber, a vast dome with living crystal growing up its walls.
+        // Herald's chamber, a vast dome a hundred and forty units high with living crystal growing up its walls and loose stone
+        // turning in its air. The light in here is the Herald's song, and beats with it. When the song stops, so does the light.
         name: 'VOID-6', title: 'HEART OF THE VOID', music: 'void', music2: 'hivemind', top: 140, start: [0, 12, 0], yaw: 0, exit: [0, 44, 728, true], tint: [1.0, 0.9, 1.1],
         brief: 'THE VOID HERALD WAITS BEYOND THE NULL CORRIDOR',
         sky: { zenith: [0.05, 0.0, 0.08], fog: [0.2, 0.08, 0.24], sun: [0.9, 0.4, 0.9], sunDir: [-0.3, 0.5, 0.7] },
         walls: { lower: [['wallVoid', 1]], upper: [['wallVoid', 1]] },
-        lit: true, ceiling: 'wallVoid', crown: 'wallVoid', posts: false, props: 0, roundBlocks: true,
+        ceiling: 'wallVoid', crown: 'wallVoid', posts: false, props: 0, roundBlocks: true,
         rooms: [
           // Door frames.
           [-118, 184, -96, 200, VOID, 5, 23], [96, 184, 118, 200, VOID, 5, 23], [-12, 244, 12, 258, VOID, 5, 19], [-12, 476, 12, 492, VOID, BASE, 3],
@@ -4021,9 +4412,9 @@
           oval(74, 160, 26, 20, VOID, -27, undefined, { raise: true }), oval(-52, 232, 22, 18, VOID, -27, undefined, { raise: true }),
           oval(-48, 190, 14, 12, VOID, 1, undefined, { raise: true, side: 'wallVoid' }), oval(48, 196, 14, 12, VOID, 13, undefined, { raise: true, side: 'wallVoid' }),
           oval(0, 216, 14, 10, VOID, 25, undefined, { raise: true, side: 'wallVoid' }), oval(0, 176, 20, 9, VENT, -27, undefined, { raise: true }),
-          oval(-144, 192, 34, 26, VOID, 5, 21, { dome: 12 }), oval(144, 192, 34, 26, VOID, 5, 21, { dome: 12 }),
+          oval(-144, 192, 34, 26, VOID, 5, 48, { dome: 24 }), oval(144, 192, 34, 26, VOID, 5, 48, { dome: 24 }),
           // The Herald's chamber.
-          oval(0, 396, 104, 82, VOID, BASE, 19, { dome: 64, power: 2.2 }),
+          oval(0, 396, 104, 82, VOID, BASE, 50, { dome: 80, power: 2.2 }),
           oval(-82, 338, 20, 18, VOID, 13, undefined, { raise: true, side: 'wallVoid' }), oval(82, 338, 20, 18, VOID, 13, undefined, { raise: true, side: 'wallVoid' }),
           oval(-82, 454, 20, 18, VOID, 21, undefined, { raise: true, side: 'wallVoid' }), oval(82, 454, 20, 18, VOID, 21, undefined, { raise: true, side: 'wallVoid' }),
           oval(0, 396, 30, 18, VENT, BASE, undefined, { raise: true }),
@@ -4036,13 +4427,31 @@
           oval(214, 240, 38, 114, VOID, -43, undefined, { wobble: 2, grain: 40 }),
           oval(178, 160, 26, 46, VOID, 5, undefined, { raise: true, side: 'wallVoid' }), oval(250, 280, 22, 44, VOID, 21, undefined, { raise: true, side: 'wallVoid' }),
           oval(204, 320, 14, 20, VOID, BASE, undefined, { raise: true, side: 'wallVoid' }), oval(236, 148, 8, 8, VENT, -43, undefined, { raise: true }),
-          oval(228, 94, 22, 20, PAD, 5, 17, { dome: 5 }),
+          oval(228, 94, 22, 20, PAD, 5, 40, { dome: 14 }),
         ],
         blocks: [[-144, 188, -136, 196, BULKHEAD], [136, 188, 144, 196, BULKHEAD], [-28, 596, -20, 604, BULKHEAD], [20, 596, 28, 604, BULKHEAD]],
         shards: [[-60, 364, 5, 58], [60, 364, 5, 58], [-60, 436, 5, 58], [60, 436, 5, 58], [240, 184, 4, 90], [188, 264, 4, 90], [-44, 696, 4, 70], [28, 684, 4, 80]],
         girders: [],
         gates: [[-108, 184, -104, 200, 'east', 'secret'], [104, 184, 108, 200, 'west', 'chain'], [-12, 248, 12, 252, 'south', 'chain'], [-12, 480, 12, 484, 'south', 'boss'],
           [220, 116, 236, 120, 'north', 'cracked'], [-16, 620, 16, 624, 'south', 'chain']],
+        power: [[2.1, 0.8], [1.5, 1.2], [1.3, 0]], alarmLook: { color: [1.5, 0.4, 1.05], pace: 2.2, bare: true },
+        lamps: [
+          ...lampsAt(11, 32, GLOW.violet, [[4, 44], [0, 78], [-2, 112]], true), ...lampsAt(12, 32, GLOW.violet, [[2, 276], [1, 302]], true), ...lampsAt(14, 32, GLOW.violet, [[-101, 192], [110, 192, 14]], true),
+          ...lampsAt(-16, 66, [0.6, 0.6, 1.5], [[-26, 214], [26, 176], [-22, 168]], true), ...lampsAt(24, 56, GLOW.violet, [[-150, 178], [-150, 208], [144, 180], [144, 206]], true),
+          // The Herald's chamber: the crystals, blue at their roots, and a pale light under the dome.
+          ...lampsAt(4, 66, [0.5, 0.75, 1.5], [[-52, 372], [52, 372], [-52, 428], [52, 428]], true), ...lampsAt(44, 80, [0.7, 0.65, 1.4], [[-70, 396], [70, 396], [0, 344], [0, 450]], true), ...lampsAt(96, 130, GLOW.white, [[-20, 396], [20, 396]], true),
+          ...lampsAt(-5, 32, GLOW.violet, [[-2, 510], [-3, 534]], true), ...lampsAt(-3, 28, GLOW.violet, [[0, 484], [0, 638, 4]], true), ...lampsAt(12, 28, GLOW.violet, [[180, 340], [144, 348], [112, 350]], true),
+          ...lampsAt(-20, 76, [0.5, 0.7, 1.5], [[-30, 694], [30, 690]], true), ...lampsAt(-24, 80, [0.6, 0.6, 1.5], [[220, 200], [210, 260]], true), ...lampsAt(24, 44, GLOW.white, [[228, 94]], true),
+        ],
+        alarms: [
+          ...alarmsAt(33, 130, [[-20, 396], [20, 396]]), ...alarmsAt(70, 100, [[0, 400]]), ...alarmsAt(10, 90, [[0, 200]]), ...alarmsAt(24, 60, [[-152, 186], [152, 186]]), ...alarmsAt(12, 40, [[0, 60], [0, 96], [2, 290], [160, 346]]), ...alarmsAt(-5, 40, [[-4, 522]]),
+        ],
+        rockMaterial: 'wallVoid',
+        // Stone hanging in the chamber's air and over the broken ring, tumbling.
+        spinners: [
+          ...[[-56, 58, 392, 7], [54, 66, 412, 8], [-34, 84, 430, 6], [30, 88, 368, 7], [0, 104, 422, 9], [-72, 40, 412, 5], [74, 36, 384, 5], [-20, 72, 356, 5], [40, 104, 396, 5], [-46, 104, 380, 6], [-30, 40, 192, 6], [32, 50, 206, 7], [0, 66, 176, 6], [-60, 60, 210, 5], [64, 34, 178, 5]]
+            .map(([x, y, z, radius], k) => ({ kind: 'rock', at: [x, y, z], axis: [0.3 + (k % 3) * 0.3, 1, 0.2 * (k % 4)], radius, speed: k % 2 ? 0.18 : -0.14, materials: ['wallVoid', null, null] })),
+        ],
         lasers: [
           [-6.7, 56, 17.3, 56, 5.5, 18.5, 3, 0], [-11, 80, 13, 80, 5.5, 18.5, 3, 1], [-15.6, 104, 8.4, 104, 5.5, 18.5, 3, 2], [-14, 120, 10, 120, 5.5, 18.5, 2.4, 0.6],
           [-11, 272, 13, 272, 5.5, 18.5, 3.6, 0], [-9.6, 292, 14.4, 292, 5.5, 18.5, 3.6, 1.8], [-64, 690, 64, 690, -10, 10, 3.4, 0],
@@ -7187,6 +7596,7 @@
       uniform highp sampler3D uRoom;
       uniform vec4 uRoomFrom; // its corner, and whether there is one
       uniform vec3 uRoomSpan;
+      uniform vec3 uAlarmColor;
       uniform vec2 uRoomPower; // how bright the lamps and the alarms are
       uniform highp int uQuality;
       uniform vec4 uLights[16];
@@ -7270,7 +7680,7 @@
           vec4 room = texture(uRoom, (vPos + n * 3.4 - uRoomFrom.xyz) * uRoomSpan);
           room *= room * 4.0;
           float relief = max(dot(N, n), 0.0);
-          diffuse += (room.rgb * uRoomPower.x + vec3(1.0, 0.13, 0.06) * room.a * uRoomPower.y) * (0.7 + 0.7 * vShade) * relief * relief * relief;
+          diffuse += (room.rgb * uRoomPower.x + uAlarmColor * room.a * uRoomPower.y) * (0.7 + 0.7 * vShade) * relief * relief * relief;
         }
         float sun = max(dot(N, uSunDir), 0.0) * uExposure;
         // Under a roof the sun stands in for lamps, so only open air has shadows.
@@ -8770,13 +9180,13 @@
       groups = levelGroups;
       return Object.entries(groups).map(([key, data]) => {
         const [name, covered] = key.split('|');
-        return { name, exposure: covered ? 0.3 : 1, mesh: tiledMesh(data) };
+        return { name, exposure: covered || def.gloom ? 0.3 : 1, mesh: tiledMesh(data) };
       });
     }
     // The light of a sector's lamps, kept as a grid of points through its rooms (one to a cell, and as far apart in height). A lamp
     // reaches every point it can see, a little of that light then spreads on round corners, and walls take the light of the air
     // beside them so that nothing darkens towards them.
-    const roomLight = { texture: null, on: false, from: [0, 0, 0], span: [1, 1, 1], lamps: 1, alarm: 0, shift: 0, goal: -1 };
+    const roomLight = { texture: null, on: false, from: [0, 0, 0], span: [1, 1, 1], lamps: 1, alarm: 0, alarmWas: 0, shift: 0, goal: -1 };
     function bakeRoomLight(def) {
       roomLight.on = def.lamps.length > 0; roomLight.goal = -1;
       if (!roomLight.on) return;
@@ -8838,11 +9248,12 @@
       const plan = level.power || [[1, 0]], [lamps, alarms] = plan[Math.min(objectiveIndex, plan.length - 1)];
       if (roomLight.goal !== objectiveIndex) {
         const same = roomLight.goal < 0 || (lamps === roomLight.lamps && alarms === roomLight.alarm);
-        roomLight.was = same ? lamps : roomLight.lamps;
+        roomLight.was = same ? lamps : roomLight.lamps; roomLight.alarmWas = same ? alarms : roomLight.alarm;
         Object.assign(roomLight, { goal: objectiveIndex, lamps, alarm: alarms, shift: same ? -10 : time });
       }
       const t = (time - roomLight.shift) / 1.5, stutter = t < 1 && Math.sin(time * 47) + Math.sin(time * 29.3) > t * 3 - 1.2;
-      return [t < 1 ? stutter ? roomLight.was : lamps * 0.5 : lamps, alarms * clamp(t - 0.5, 0, 1) * (0.3 + 0.7 * (0.5 + 0.5 * Math.sin(time * 3.4)) ** 2)];
+      const { steady, pace = 3.4 } = level.alarmLook || {}, second = steady ? roomLight.alarmWas + (alarms - roomLight.alarmWas) * clamp(t, 0, 1) : alarms * clamp(t - 0.5, 0, 1) * (0.3 + 0.7 * (0.5 + 0.5 * Math.sin(time * pace)) ** 2);
+      return [t < 1 ? stutter ? roomLight.was : lamps * 0.5 : lamps, second];
     }
     // A level mesh is cut into square tiles of ground. Each tile is one run of triangles in the mesh's buffer with a ball
     // round it, so a frame draws only the tiles that can show on screen, and draws the nearest first.
@@ -12088,7 +12499,7 @@
     }
     const IDENTITY = modelMatrix([0, 0, 0]), WHITE = [1, 1, 1];
     const PICKUP_COLORS = { health: [0.35, 1.0, 0.55], weapon: [1.0, 0.62, 0.18], missile: [1.0, 0.3, 0.5], launcher: [0.7, 0.45, 1.0] };
-    const exposureAt = (p) => !level.lit && coveredAt(p[0], p[2], p[1]) ? 0.3 : 1;
+    const exposureAt = (p) => level.gloom || (!level.lit && coveredAt(p[0], p[2], p[1])) ? 0.3 : 1;
     const exitCenter = () => level.exit.slice(0, 3);
     let boundMaterial = null, boundPulse = 0;
     function useMaterial(material, pulse = 1) {
@@ -12258,7 +12669,8 @@
       if (roomLight.on) {
         const [lamps, alarm] = roomPower(), reach = GRAPHICS[graphics].detail ? 420 : 200;
         for (const [x, y, z, , color, bare] of level.lamps) if (!bare && lamps > 0.05 && nearby([x, y, z], reach)) { billboard([x, y, z], 5.5, color, 0.34 * lamps); billboard([x, y, z], 13, color, 0.07 * lamps); }
-        for (const [x, y, z] of level.alarms) if (alarm > 0.02 && nearby([x, y, z], reach)) { billboard([x, y, z], 3.2, [1.0, 0.16, 0.08], 0.9 * alarm); billboard([x, y, z], 14, [1.0, 0.1, 0.05], 0.16 * alarm); }
+        const hue = level.alarmLook?.color || [1.0, 0.16, 0.08];
+        if (!level.alarmLook?.bare) for (const [x, y, z] of level.alarms) if (alarm > 0.02 && nearby([x, y, z], reach)) { billboard([x, y, z], 3.2, hue, 0.9 * alarm); billboard([x, y, z], 14, hue, 0.16 * alarm); }
       }
       for (const laser of lasers) {
         const state = laserState(laser), [a0] = laser.beams[0];
@@ -13013,7 +13425,7 @@
       gl.uniform1f(u.uCurve, curve); gl.uniform1f(u.uDatum, FLOOR); gl.uniform1f(u.uTime, time);
       gl.uniform3fv(u.uFog, fog); gl.uniform1f(u.uHaze, haze);
       const [lampsUp, alarmUp] = roomPower();
-      gl.uniform4f(u.uRoomFrom, ...roomLight.from, roomLight.on ? 1 : 0); gl.uniform3fv(u.uRoomSpan, roomLight.span); gl.uniform2f(u.uRoomPower, lampsUp, alarmUp);
+      gl.uniform4f(u.uRoomFrom, ...roomLight.from, roomLight.on ? 1 : 0); gl.uniform3fv(u.uRoomSpan, roomLight.span); gl.uniform2f(u.uRoomPower, lampsUp, alarmUp); gl.uniform3fv(u.uAlarmColor, level.alarmLook?.color || [1.0, 0.13, 0.06]);
       if (roomLight.on) { gl.activeTexture(gl.TEXTURE5); gl.bindTexture(gl.TEXTURE_3D, roomLight.texture); gl.activeTexture(gl.TEXTURE0); }
       // When the lamps fail, most of the lights painted on the walls go with them.
       gl.uniform1f(u.uLinear, post ? 1 : 0); gl.uniform3f(u.uRim, 0, 0, 0); gl.uniform1f(u.uGrime, 1); gl.uniform1f(u.uDim, Math.max(level.dimLights || 0, roomLight.on ? (1 - lampsUp) * 0.85 : 0));
@@ -13184,7 +13596,8 @@
       }
       // The panels of the lamps, going dark with them, and the red domes of the alarms.
       for (const [x, y, z, , color, bare] of level.lamps) if (!bare && lampsUp > 0.02 && near([x, y, z], 420) && seen([x, y, z], 5)) glowing.push([lampMesh, modelMatrix([x, y, z]), mul(color, 0.25 + lampsUp), 0]);
-      for (const [x, y, z] of level.alarms) if (near([x, y, z], 420) && seen([x, y, z], 3)) glowing.push([lampMesh, modelMatrix([x, y, z], 0, 0, 0.45), [0.25 + 1.6 * alarmUp, 0.03 + 0.12 * alarmUp, 0.02], 0]);
+      const alarmHue = level.alarmLook?.color;
+      if (!level.alarmLook?.bare) for (const [x, y, z] of level.alarms) if (near([x, y, z], 420) && seen([x, y, z], 3)) glowing.push([lampMesh, modelMatrix([x, y, z], 0, 0, 0.45), alarmHue ? mul(alarmHue, 0.1 + 1.5 * alarmUp) : [0.25 + 1.6 * alarmUp, 0.03 + 0.12 * alarmUp, 0.02], 0]);
       // Engines, eyes and cores glow in the enemy's eye colour.
       if (glowing.length) {
         useMaterial(materials.crystal, 2.4);

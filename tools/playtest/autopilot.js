@@ -213,12 +213,20 @@
     if (goal.kind === 'defend') return R.requiem ? { kind: 'reach', at: add(R.requiem.at, [0, 22, 12]), radius: 12, hold: true, follow: S.t + 3, label: goal.text } : { kind: 'wait', label: goal.text };
     if (goal.kind === 'gate') {
       const gate = R.gates[goal.gate], lock = gate.locks.find(live);
+      // Doors without locks: fetch a power cell and throw it (the missile key), or stand before the door while a charge burns
+      // or a siege gun shoots at the ship.
+      if (goal.how === 'cell' && !gate.opening) {
+        if (R.heldCell()) return { kind: 'shoot', target: { position: R.doorFace(gate).find(p => R.shipFits(add(p, gate.normal.map(v => v * 16)), 2)) || R.doorFront(gate, 1), get hp() { return gate.opening || !R.heldCell() ? 0 : 1; } }, lock: true, crack: true, label: goal.text };
+        const cell = (goal.cells || []).filter(c => c.state === 'rest').sort((a, b) => dist(a.at, ship().position) - dist(b.at, ship().position))[0];
+        return cell ? { kind: 'reach', at: cell.at, radius: 5, label: 'POWER CELL' } : { kind: 'wait', label: goal.text };
+      }
+      if (goal.how && !gate.opening) return { kind: 'reach', at: R.doorFront(gate, 9), radius: 4, hold: true, label: goal.text };
       return lock ? { kind: 'shoot', target: lock, lock: true, label: goal.text } : { kind: 'wait', label: goal.text };
     }
     // The Suncatcher's beam: shoot the lens the light has reached until it is set, then wait for the tower to give.
     if (goal.kind === 'beam') { const lens = goal.enemies.find(e => e.turns > 0); return lens ? { kind: 'shoot', target: lens, label: goal.text } : { kind: 'wait', label: goal.text }; }
     // Destroy: the nearest target left, or the aegis shielding it.
-    const left = goal.enemies.filter(live).sort((a, b) => dist(a.position, ship().position) - dist(b.position, ship().position));
+    const left = goal.enemies.filter(e => live(e) && !e.plated).sort((a, b) => dist(a.position, ship().position) - dist(b.position, ship().position));
     if (!left.length) return { kind: 'wait', label: goal.text };
     const target = left[0];
     if (live(target.shieldedBy)) return { kind: 'shoot', target: target.shieldedBy, label: 'AEGIS SHIELDING ' + (target.title || target.type) };
@@ -275,6 +283,8 @@
     const task = goalTask();
     S.task = task; S.path = null; S.wp = 0; S.bestLeft = Infinity; S.progressAt = S.t; S.firedAt = 0; S.planAt = task.target ? task.target.position.slice() : null;
     if (task.kind === 'wait') return true;
+    // A gate is still sliding open: wait for it, rather than search a whole open sector for a way round.
+    if (R.gates.some(g => g.opening && g.open < 1)) { S.task = { kind: 'wait', label: 'GATE OPENING' }; return true; }
     // Already in place?
     if (goalTest(task)(ship().position)) { S.path = [ship().position.slice()]; return true; }
     // A quick search first: A* finds a reachable goal fast. If it fails, look for a chain gate to break, and only then
@@ -489,7 +499,8 @@
         continue;
       }
       if (S.unstick) { R.keys.delete(S.unstick.key); S.unstick = null; R.firing = false; }
-      const foe = threat(), runner = R.objectives[R.objective]?.kind === 'chase' ? R.objectives[R.objective].enemies.find(live) : null;
+      const foe = threat(), runner = ['chase', 'convoy'].includes(R.objectives[R.objective]?.kind) ? R.objectives[R.objective].enemies.filter(e => live(e) && !e.plated)
+        .sort((a, b) => dist(a.position, ship().position) - dist(b.position, ship().position))[0] : null;
       if (runner && dist(runner.position, ship().position) < 130 && segmentClear(ship().position, add(ship().position, mul(sub(runner.position, ship().position), Math.min(1, 40 / dist(runner.position, ship().position)))))) {
         pursue(runner); S.progressAt = S.t; S.chased = true;
       } else if (foe) {

@@ -477,6 +477,10 @@
     //     cargo), several of them in one string, or a list that the targets take in turn. `chain: seconds` is how long after the
     //     first of them falls the rest must follow, or they start up again; `wake: seconds` how long until those left come
     //     alive as `lost` says. 'beam' is the Suncatcher's: hit each lens in turn until the light reaches `to`, opening `gate`
+    //     A gate goal can say `how` its door opens, instead of by its two locks: 'cell' (carry a power cell from one of its
+    //     `cradles` and throw it at the door), 'charge' (plant a cutting charge and hold the ground while it burns through) or
+    //     'bait' (stand before the door and let a siege gun shoot it down). 'convoy' is a train of craft, the first of them the
+    //     engine, that goes round and round the closed `path` until all of it is wrecked
     //   mask: the ship goes in wearing the swarm's signature: nothing wakes until it fires or is looked at too closely, and the
     //     mask comes back once nobody hunting it has seen it for a while
     //   moon: { radius } wraps the sector around a small moon with no walls at its edge, airless sky and open ground beyond
@@ -1531,7 +1535,7 @@
         extras: {},
         objectives: [
           { kind: 'destroy', text: 'DESTROY THE HARBOR CRANES', ward: 'lob', targets: [['core', -92, BASE + 34.7, 168, 'HARBOR CRANE'], ['core', 228, BASE + 34.7, 268, 'HARBOR CRANE'], ['core', -272, BASE + 34.7, 348, 'HARBOR CRANE'], ['core', 408, BASE + 34.7, 140, 'HARBOR CRANE']] },
-          { kind: 'gate', text: 'OPEN THE SEA GATE', gate: 0 },
+          { kind: 'gate', text: 'BLOW THE SEA GATE WITH A POWER CELL', gate: 0, how: 'cell', cradles: [[72, -4.8, 302], [-56, -4.8, 310]] },
           { kind: 'reach', text: 'CROSS TO THE FAR SHORE', at: [480, BASE + 24, 420], radius: 24 },
           { kind: 'destroy', text: 'DESTROY THE DESALINATION CORES', ward: 'vent', targets: [['core', 480, BASE + 1.7, 480, 'DESALINATION CORE'], ['core', 496, BASE + 1.7, 520, 'DESALINATION CORE'], ['core', -484, BASE + 1.7, 500, 'DESALINATION CORE']] },
           { kind: 'exit', text: 'REACH THE END-CAP GATE' },
@@ -1785,7 +1789,7 @@
         objectives: [
           { kind: 'destroy', text: 'BREAK THE FOUR TETHER CLAMPS TOGETHER', chain: 12, targets: [[20, 400], [-20, 400], [0, 380], [0, 420]].map(([x, z]) => ['core', x, 26, z, 'TETHER CLAMP']) },
           { kind: 'destroy', text: 'DESTROY THE LIFT CAR GRIPS IN THE CRADLE', ward: 'ring', targets: [['core', -12, 30.7, 600, 'CAR GRIP'], ['core', 12, 30.7, 600, 'CAR GRIP']] },
-          { kind: 'gate', text: 'SHOOT THE LOCKS ON THE LIFT ACCESS', gate: 8 },
+          { kind: 'gate', text: 'CUT THROUGH THE LIFT ACCESS DOOR', gate: 8, how: 'charge' },
           { kind: 'exit', text: 'REACH THE GATE IN THE LIFT' },
         ],
         // The tether, turning slowly, with the collars that guide it.
@@ -2392,7 +2396,7 @@
         extras: { barrels: [[-8, 30], [10, 40], [-20, 220], [20, 470], [-30, 600], [44, 700], [300, 120], [-380, 420], [180, 620]] },
         objectives: [
           { kind: 'destroy', text: 'DESTROY THE PRESS CONTROLLERS', ward: 'ring', targets: [['core', -60, BASE + 36, 120, 'PRESS CONTROLLER'], ['core', 220, BASE + 41.7, 80, 'PRESS CONTROLLER'], ['core', -220, BASE + 27.7, 190, 'PRESS CONTROLLER'], ['core', 420, BASE + 35.7, 160, 'PRESS CONTROLLER']] },
-          { kind: 'gate', text: 'SHOOT THE LOCKS ON THE FIRST BULKHEAD', gate: 0 },
+          { kind: 'gate', text: 'BLOW THE FIRST BULKHEAD WITH A POWER CELL', gate: 0, how: 'cell', cradles: [[64, -5.6, 222], [-64, -8, 150]] },
           { kind: 'destroy', text: 'DESTROY THE COOLANT PUMPS', ward: 'vent', targets: [['core', -140, BASE + 21.7, 320, 'COOLANT PUMP'], ['core', 156, BASE + 25.7, 400, 'COOLANT PUMP'], ['core', 376, BASE + 19.7, 300, 'COOLANT PUMP']] },
           { kind: 'gate', text: 'SHOOT THE LOCKS ON THE SECOND BULKHEAD', gate: 1 },
           { kind: 'reach', text: 'CLIMB INTO THE INNER CYLINDER', at: [52, BASE + 112, 640], radius: 20 },
@@ -2463,7 +2467,9 @@
           ],
           objectives: [
             { kind: 'destroy', text: 'CAP THE WELLHEADS', ward: 'vent', targets: wells.map(([x, z]) => ['core', x, BASE + 3.7, z, 'WELLHEAD']) },
-            { kind: 'destroy', text: 'KILL THE SAND CRAWLER', targets: [['warden', -80, 4, 640, 'SAND CRAWLER']] },
+            { kind: 'convoy', text: 'RAID THE SAND CONVOY', ward: ['lance', 'lance', '', 'lob', 'lance'],
+              targets: [['warden', -10, 4, 400, 'SAND CRAWLER'], ['warden', -10, 4, 390, 'GUN CAR'], ['warden', -10, 4, 380, 'FUEL CAR'], ['warden', -10, 4, 370, 'CARGO CAR'], ['warden', -10, 4, 360, 'GUN CAR']],
+              path: [[-9.6, 352], [-9.6, 448], [-11, 536], [0, 564], [16, 569], [56, 569.6], [78, 560], [88, 528], [88, 448], [80, 388], [72, 352], [54, 330], [16, 327], [0, 330]] },
             { kind: 'gate', text: 'FORCE THE PUMP STATION DOOR', gate: 0 },
             { kind: 'destroy', text: 'DESTROY THE PUMP CORES', ward: 'ring', targets: [['core', 0, -9.3, 656, 'PUMP CORE'], ['core', 40, -9.3, 656, 'PUMP CORE']] },
             { kind: 'exit', text: 'FOLLOW THE PIPELINE OUT OF THE DUNES' },
@@ -2535,7 +2541,7 @@
         ],
         objectives: [
           { kind: 'destroy', text: 'BLOW THE CRACKING COLUMNS ON THE TERRACES', ward: 'vent', targets: [['core', -132, 15.7, 212, 'CRACKING COLUMN'], ['core', 126, 12.5, 212, 'CRACKING COLUMN'], ['core', 150, 15.6, 288, 'CRACKING COLUMN']] },
-          { kind: 'gate', text: 'SHOOT THE LOCKS ON THE FLARE STACK DOOR', gate: 3 },
+          { kind: 'gate', text: 'BLOW THE FLARE STACK DOOR WITH A POWER CELL', gate: 3, how: 'cell', cradles: [[40, 24.5, 482], [-40, 24.5, 482]] },
           { kind: 'destroy', text: 'PUT OUT THE FLARE BURNERS', ward: 'lob', targets: [['core', -30, 22.7, 600, 'FLARE BURNER'], ['core', 30, 22.7, 620, 'FLARE BURNER']] },
           { kind: 'exit', text: 'REACH THE GATE ON THE STACK' },
         ],
@@ -2634,7 +2640,7 @@
         objectives: [
           { kind: 'reach', text: 'INVESTIGATE THE DOWNED TANKER', at: [140, BASE - 6, 180], radius: 26 },
           { kind: 'destroy', text: 'DESTROY THE COMMS MESA TURRETS', targets: [['sentry', -180, BASE + 20.4, 224], ['sentry', -140, BASE + 20.4, 224], ['sentry', -180, BASE + 20.4, 260], ['sentry', -140, BASE + 20.4, 260]] },
-          { kind: 'gate', text: 'SHOOT THE LOCKS ON THE DOME BLAST DOOR', gate: 0 },
+          { kind: 'gate', text: 'CUT THROUGH THE DOME BLAST DOOR', gate: 0, how: 'charge' },
           { kind: 'destroy', text: 'DESTROY THE DOME POWER CORES', ward: 'ring', targets: [['core', -46, BASE + 3.7, 522, 'POWER CORE'], ['core', 0, BASE + 3.7, 522, 'POWER CORE'], ['core', 46, BASE + 3.7, 522, 'POWER CORE']] },
           { kind: 'exit', text: 'REACH THE EXTRACTION GATE' },
         ],
@@ -2704,7 +2710,7 @@
         extras: {},
         objectives: [
           { kind: 'destroy', text: 'DESTROY THE DRILL RIGS', ward: 'lob', targets: [['core', -160, 78, 330, 'DRILL RIG'], ['core', 60, 4, 220, 'DRILL RIG'], ['core', 380, 102, 260, 'DRILL RIG'], ['core', -380, 16, 500, 'DRILL RIG']] },
-          { kind: 'gate', text: 'FORCE THE REFINERY DOOR', gate: 0 },
+          { kind: 'gate', text: 'MAKE THEIR GUN BREAK THE REFINERY DOOR', gate: 0, how: 'bait' },
           { kind: 'destroy', text: 'DESTROY THE SMELTER CORES', ward: 'vent', targets: [['core', 180, -10.3, 500, 'SMELTER CORE'], ['core', 260, -10.3, 500, 'SMELTER CORE'], ['core', 220, -10.3, 560, 'SMELTER CORE']] },
           { kind: 'destroy', text: 'DESTROY THE ORE TUG', targets: [['warden', -200, 40, 640, 'ORE TUG']] },
           { kind: 'exit', text: 'REACH THE BELT GATE' },
@@ -2809,7 +2815,7 @@
         extras: {},
         objectives: [
           { kind: 'destroy', text: 'DESTROY THE HULL TURRETS', targets: [['sentry', -70, 58.7, 330], ['sentry', 70, 54.9, 590], ['sentry', 36, 73.2, 470], ['sentry', -223, 69.6, 420], ['sentry', 223, 7.2, 400]] },
-          { kind: 'gate', text: 'SHOOT THE LOCKS ON THE DOCKING PORT', gate: 0 },
+          { kind: 'gate', text: 'CUT THROUGH THE DOCKING PORT', gate: 0, how: 'charge' },
           { kind: 'destroy', text: 'SHUT DOWN LIFE SUPPORT', ward: 'vent', targets: [['core', -112, -18.3, 342, 'LIFE SUPPORT'], ['core', -126, -14.3, 500, 'LIFE SUPPORT'], ['core', 108, 0, 500, 'LIFE SUPPORT']] },
           { kind: 'destroy', text: 'DESTROY THE HUB CONTROL CORES', ward: 'ring', targets: [['core', -36, -16.3, 480, 'CONTROL CORE'], ['core', 36, -16.3, 480, 'CONTROL CORE'], ['core', 0, -16.3, 515, 'CONTROL CORE']] },
           { kind: 'reach', text: 'TAKE THE COMMAND BRIDGE', at: [0, 4, 630], radius: 18 },
@@ -2942,7 +2948,7 @@
           extras: {},
           objectives: [
             { kind: 'destroy', text: 'BREAK THE SHIELD EMITTERS', ward: 'ring', targets: emitters.map(([x, z, h]) => ['core', x, BASE + h + 1.7, z, 'SHIELD EMITTER']) },
-            { kind: 'gate', text: 'FORCE THE CITADEL GATE', gate: 0 },
+            { kind: 'gate', text: 'MAKE THEIR GUN BREAK THE CITADEL GATE', gate: 0, how: 'bait' },
             { kind: 'destroy', text: 'KILL THE CORE LOCKS', ward: 'ring lance', targets: [['core', -40, -3, 622, 'CORE LOCK'], ['core', 40, -3, 622, 'CORE LOCK']] },
             { kind: 'exit', text: 'TAKE THE SHAFT DOWN TO THE CORE' },
           ],
@@ -3518,7 +3524,7 @@
             ...[-104, -52, 52, 104].map(x => ['buttress', x, 1, 444, 0, 31 * WORLD_SCALE]),
         ],
         objectives: [
-          { kind: 'gate', text: 'SHOOT THE LOCKS ON THE DAM', gate: 0 },
+          { kind: 'gate', text: 'BLOW THE DAM DOOR WITH A POWER CELL', gate: 0, how: 'cell', cradles: [[48, 22, 374], [-48, -2.5, 366]] },
           { kind: 'destroy', text: 'DESTROY THE VOID CARRIER', targets: [['carrier', 0, 21, 592, 'VOID CARRIER']] },
           { kind: 'exit', text: 'REACH THE GATE PAST THE BERTH' },
         ],
@@ -3822,7 +3828,7 @@
             { kind: 'scan', text: 'LISTEN FOR THE RECORDER AMONG THE WRECKS', at: [0, 30, 210], radius: 26, hold: 8,
               done: 'A RECORDER IS STILL CALLING FROM INSIDE THE GREAT WRECK // THE WARD BEACONS ARE JAMMING IT' },
             { kind: 'destroy', text: 'DESTROY THE WARD BEACONS', ward: 'ring', targets: husks.map(([x, z]) => ['core', x, 27.7, z, 'WARD BEACON']) },
-            { kind: 'gate', text: 'FORCE THE DOCK ON THE GREAT WRECK', gate: 0 },
+            { kind: 'gate', text: 'CUT INTO THE DOCK ON THE GREAT WRECK', gate: 0, how: 'charge' },
             { kind: 'reach', text: 'SEARCH THE GREAT WRECK\'S HOLD', at: [0, 0, 400], radius: 30,
               done: 'A FLIGHT RECORDER IN THE HOLD // ITS CREW HEARD THE CHORD TOO // THE TRAIL ENDS AT THE ARCHIVE' },
             { kind: 'exit', text: 'FLY ON TO THE ARCHIVE' },
@@ -4225,6 +4231,7 @@
       for (const goal of def.objectives || []) {
         for (const key of ['at', 'from', 'to']) if (goal[key]) goal[key] = goal[key].map(v => v * WORLD_SCALE);
         if (goal.path) goal.path = goal.path.map(point => point.map(v => v * WORLD_SCALE));
+        if (goal.cradles) goal.cradles = goal.cradles.map(point => point.map(v => v * WORLD_SCALE));
         if (goal.radius) goal.radius *= WORLD_SCALE;
         if (goal.targets) goal.targets = scale(goal.targets, [5]);
       }
@@ -4913,7 +4920,11 @@
       if (goal.kind === 'reach' || goal.kind === 'scan') return goal.at;
       if (goal.kind === 'defend') return requiem && requiem.at;
       if (goal.kind === 'beam') return goal.enemies.find(lens => lens.turns > 0)?.position || goal.to;
-      if (goal.kind === 'gate') { const gate = gates[goal.gate]; return [(gate.x0 + gate.x1) / 2, (gate.door.y0 + gate.door.y1) / 2, (gate.z0 + gate.z1) / 2]; }
+      if (goal.kind === 'gate') {
+        const cells = goal.how === 'cell' && !heldCell() && !goal.cells?.some(cell => cell.state === 'flown') ? goal.cells?.filter(cell => cell.state === 'rest') : null;
+        if (cells?.length) return cells.map(cell => cell.at).sort((a, b) => Math.hypot(...gapBetween(a, ship.position)) - Math.hypot(...gapBetween(b, ship.position)))[0];
+        return doorMid(gates[goal.gate]);
+      }
       if (goal.kind === 'exit') return exitCenter();
       let best = null, bestGap = Infinity;
       for (const enemy of goal.enemies) {
@@ -4928,7 +4939,7 @@
       if (!goal) return '';
       if (goal.kind === 'survive') return arena ? `WAVE ${Math.max(1, arena.wave)} // ${enemies.filter(e => e.hp > 0).length + arena.queue.length} HOSTILES` : '';
       const left = goal.enemies.filter(e => e.hp > 0).length, spot = objectiveSpot();
-      return `OBJECTIVE ${objectiveIndex + 1}/${objectives.length} // ${goal.text}${goal.kind === 'destroy' && goal.enemies.length > 1 ? ` (${left} LEFT)` : goal.kind === 'beam' && lensesLeft(goal) ? ` (${lensesLeft(goal)} LEFT)` : goal.held ? ` (${Math.round(goal.held / goal.hold * 100)}%)` : ''}` +
+      return `OBJECTIVE ${objectiveIndex + 1}/${objectives.length} // ${goal.text}${['destroy', 'convoy'].includes(goal.kind) && goal.enemies.length > 1 ? ` (${left} LEFT)` : goal.kind === 'beam' && lensesLeft(goal) ? ` (${lensesLeft(goal)} LEFT)` : goal.held ? ` (${Math.round(goal.held / goal.hold * 100)}%)` : ''}` +
         (spot ? ` // ${Math.round(Math.hypot(...gapBetween(spot, ship.position)))} M` : '');
     }
     function updateObjectives() {
@@ -4939,7 +4950,7 @@
         : goal.kind === 'defend' ? !!requiem && requiem.t >= 1
         : goal.kind === 'beam' ? !!goal.cut
         : goal.kind === 'chase' ? goal.enemies.every(e => e.hp <= 0)
-        : goal.kind === 'destroy' ? goal.enemies.every(e => e.hp <= 0)
+        : goal.kind === 'destroy' || goal.kind === 'convoy' ? goal.enemies.every(e => e.hp <= 0)
         : goal.kind === 'gate' ? gates[goal.gate].opening : false;
       if (!done) return;
       objectiveIndex++;
@@ -4951,7 +4962,7 @@
       // space, and the gates on the way home open.
       if (goal.silence) {
         for (const enemy of enemies) if (enemy.hp > 0 && !ENEMY_TYPES[enemy.type].boss) { enemy.stun = 1e6; enemy.charge = 0; }
-        for (const gate of gates) if (gate.kind === 'chain' && !gate.opening) { gate.opening = true; for (const lock of gate.locks) lock.hp = 0; }
+        for (const gate of gates) if (['chain', 'sealed'].includes(gate.kind) && !gate.opening) { gate.opening = true; for (const lock of gate.locks) lock.hp = 0; }
       }
       else notice(next ? `OBJECTIVE COMPLETE // NEXT: ${next.text}` : 'ALL OBJECTIVES COMPLETE', 4);
       // A scan finished without the mask ever dropping is worth a few missiles.
@@ -4968,13 +4979,14 @@
       if (!goal || goal.begun) return;
       goal.begun = true;
       if (goal.kind === 'chase') for (const enemy of goal.enemies) sendCourier(enemy, goal);
+      if (goal.how === 'cell') goal.cells = goal.cradles.map(at => ({ at, state: 'rest', hp: CELL_HITS, hit: 0 }));
       if (goal.dormant) for (const enemy of goal.enemies) if (enemy.hp > 0) { enemy.dormant = false; enemy.active = true; enemy.cooldown = 3; sparks(enemy.position, 40, [0.6, 0.9, 1.0], 22); }
       if (goal.kind === 'defend') {
         const along = normalize(sub(goal.to, goal.from));
         requiem = { from: goal.from, to: goal.to, seconds: goal.seconds, waves: goal.waves.slice(), t: 0, at: goal.from.slice(), along, hp: 100, flash: 0, cooldown: 2 };
       }
       if (goal.escape) { escapeLeft = goal.escape; escapeBlast = 1; playAlarm(); }
-      if (goal.kind === 'chase' || goal.kind === 'defend' || goal.dormant || goal.escape) takeCheckpoint();
+      if (goal.kind === 'chase' || goal.kind === 'defend' || goal.kind === 'convoy' || goal.how || goal.dormant || goal.escape) takeCheckpoint();
       if (goal.start) notice(goal.start, Math.max(5, goal.start.length / 12), true);
     }
     // ---- Machines that defend themselves -----------------------------------------------------------------------------------
@@ -5126,6 +5138,231 @@
       for (let k = 0; k < 4; k++) explosions.push({ position: add(goal.to, [0, -k * 14, 0]), life: 0.4 + k * 0.08, scale: 2.6 });
       objectiveIndex++; openGate(gates[goal.gate], 'THE TOWER IS OPEN'); objectiveIndex--;
     }
+    // ---- Doors that locks don't hold: a power cell thrown at them, a cutting charge, or the swarm's own siege gun ----------
+    const doorMid = (gate) => [(gate.x0 + gate.x1) / 2, (gate.door.y0 + gate.door.y1) / 2, (gate.z0 + gate.z1) / 2];
+    const doorFront = (gate, out) => add(doorMid(gate), mul(gate.normal, out + (gate.normal[0] ? gate.x1 - gate.x0 : gate.z1 - gate.z0) / 2));
+    // How far p is from the door itself, not from its middle.
+    const doorGap = (gate, p) => Math.hypot(Math.max(gate.x0 - p[0], 0, p[0] - gate.x1), Math.max(gate.door.y0 - p[1], 0, p[1] - gate.door.y1), Math.max(gate.z0 - p[2], 0, p[2] - gate.z1));
+    // Points spread over the face of the door: something may stand in front of part of it.
+    const doorFace = (gate) => [0.5, 0.2, 0.8].flatMap(v => [0, -0.3, 0.3, -0.45, 0.45].map(u => { const front = doorFront(gate, 0.8), wide = gate.normal[0] ? gate.z1 - gate.z0 : gate.x1 - gate.x0; return add(front, [gate.normal[0] ? 0 : u * wide, (v - 0.5) * (gate.door.y1 - gate.door.y0), gate.normal[0] ? u * wide : 0]); }));
+    const CELL_HITS = 4, CELL_COLOR = [1.3, 0.85, 0.3], CHARGE_TIME = 24, SIEGE_LOAD = 1.25;
+    const heldCell = () => { const goal = objectives[objectiveIndex]; return goal?.how === 'cell' ? goal.cells?.find(cell => cell.state === 'held') : undefined; };
+    const throwKey = () => device === 'pad' ? 'LT' : touchMode ? 'MSL' : firstKey('missile');
+    // Hostiles that come for the ship while it works on a door: they drop in round `at`, on the side of the door it is on.
+    function ambush(at, kinds) {
+      const many = Math.max(1, Math.round(kinds.length * DIFFICULTIES[save.difficulty].enemies));
+      for (let k = 0, tries = 0; k < many && tries < 90; tries++) {
+        const a = Math.random() * Math.PI * 2, r = 20 + Math.random() * 28, spot = add(at, [Math.sin(a) * r, Math.random() * 12 - 2, Math.cos(a) * r]);
+        if (!freeAt(...spot, 2) || !shipFits(spot, 2) || insideGirder(spot, 2) || !lineOfSight(spot, at) || Math.hypot(...gapBetween(spot, ship.position)) < 14) continue;
+        summon(kinds[k % kinds.length], spot, null).cooldown = 1.2 + Math.random(); sparks(spot, 14, [1.0, 0.5, 0.6], 14); k++;
+      }
+    }
+    const boom = (at, scale) => { for (let k = 0; k < 4; k++) explosions.push({ position: add(at, k ? [(Math.random() - 0.5) * 7, (Math.random() - 0.5) * 7, (Math.random() - 0.5) * 7] : [0, 0, 0]), life: 0.65 - k * 0.07, scale: k ? scale * 0.6 : scale }); playExplosionSound(); };
+    // A cell goes off where it lands. It takes the door with it if it is anywhere near, and hurts everything round it.
+    function blowCell(goal, cell, at) {
+      cell.state = 'gone'; cell.wait = 4;
+      boom(at, 2.6); sparks(at, 60, CELL_COLOR, 34); trauma = Math.max(trauma, 0.4);
+      for (const enemy of enemies) if (enemy.hp > 0 && Math.hypot(...gapBetween(enemy.position, at)) < 14) hurtEnemy(enemy, 25 + levelIndex);
+      for (const barrel of barrels) if (!barrel.exploded && Math.hypot(...gapBetween(barrel.position, at)) < 10) explodeBarrel(barrel);
+      crackWalls(at, 3, 9);
+      const gate = gates[goal.gate];
+      if (!gate.opening && doorGap(gate, at) < 8) openGate(gate, 'THE CELL HAS BLOWN THE DOOR');
+      if (Math.hypot(...gapBetween(ship.position, at)) < 9) damage(14, 'CELL BLAST', at);
+    }
+    // Every hit the ship takes knocks the cell it carries; the fourth sets it off.
+    function jostleCell() {
+      const cell = heldCell();
+      if (!cell || time - cell.hit < 0.5) return;
+      cell.hit = time; cell.hp--;
+      if (cell.hp <= 0) { notice('THE CELL WENT OFF // FETCH ANOTHER', 3); blowCell(objectives[objectiveIndex], cell, cell.at.slice()); }
+      else if (cell.hp === 1) notice('THE CELL IS ABOUT TO GO // THROW IT', 2.5);
+    }
+    function throwCell(cell, view) {
+      const gate = gates[objectives[objectiveIndex].gate];
+      // Thrown more or less at a part of the door it can reach, it goes straight there; anywhere else it falls in an arc.
+      const ways = doorFace(gate).filter(p => Math.hypot(...sub(p, ship.position)) < 130 && lineOfSight(p)).map(p => normalize(sub(p, ship.position))).sort((a, b) => dot(b, view.forward) - dot(a, view.forward));
+      const sure = ways.length > 0 && dot(ways[0], view.forward) > 0.92, aim = sure ? ways[0] : view.forward;
+      Object.assign(cell, { state: 'flown', at: add(ship.position, mul(aim, 3.5)), velocity: mul(aim, 78), drop: sure ? 0 : 9, life: 4, spin: 0 });
+      missileCooldown = 0.7; rig.kick = Math.max(rig.kick, 0.8); playMissileLaunch();
+    }
+    function updateCells(goal, gate, dt) {
+      const view = basis(ship.yaw, ship.pitch, ship.roll);
+      for (const [k, cell] of goal.cells.entries()) {
+        const cradle = goal.cradles[k];
+        if (cell.state === 'gone') { if ((cell.wait -= dt) <= 0) { Object.assign(cell, { state: 'rest', at: cradle, hp: CELL_HITS }); sparks(cradle, 20, CELL_COLOR, 12); } continue; }
+        if (cell.state === 'rest') {
+          if (destroyed || heldCell() || Math.hypot(...gapBetween(cradle, ship.position)) > 7) continue;
+          Object.assign(cell, { state: 'held', armed: false, hp: CELL_HITS });
+          notice(`POWER CELL ABOARD // KEEP IT FROM HARM // ${throwKey()} THROWS IT AT THE DOOR`, 5, true); playPower(300, 1200, 0.4); sparks(cradle, 24, CELL_COLOR, 16);
+          if (!goal.sprung) { goal.sprung = true; ambush(ship.position, levelIndex < 14 ? ['hunter', 'drone', 'drone'] : ['striker', 'hunter', 'drone', 'drone']); }
+        }
+        if (cell.state === 'held') {
+          // Slung under the starboard bow, where the pilot can see it.
+          cell.at = add(ship.position, add(mul(view.forward, 5.5), add(mul(view.right, 2.3), mul(view.up, -1.2))));
+          if (!down('missile')) cell.armed = true;
+          if (cell.hp < 3 && Math.random() < dt * (cell.hp < 2 ? 16 : 6)) sparks(cell.at, 2, CELL_COLOR, 6);
+          continue;
+        }
+        if (cell.state !== 'flown') continue;
+        cell.life -= dt; cell.velocity[1] -= cell.drop * dt; cell.spin += dt * 9;
+        for (let n = 0; n < 3 && cell.state === 'flown'; n++) {
+          const from = cell.at;
+          cell.at = add(from, mul(cell.velocity, dt / 3));
+          if (doorGap(gate, cell.at) < 1.5 || cell.life <= 0 || stopsShots(cell.at) || enemies.some(e => e.hp > 0 && !e.hacked && segmentHitsEnemy(from, cell.at, e, 0.8))) {
+            blowCell(goal, cell, from);
+            if (!gate.opening) notice('MISSED THE DOOR // FETCH ANOTHER CELL', 3);
+          }
+        }
+      }
+    }
+    // The cutting charge plants itself when the ship comes up to the door. It burns fastest with the ship close by to keep the
+    // swarm off it, and never stops.
+    function updateCharge(goal, gate, dt) {
+      const gap = doorGap(gate, ship.position);
+      if (goal.burnt === undefined) {
+        if (gap > 14 || destroyed || dot(sub(ship.position, doorMid(gate)), gate.normal) < 0) return;
+        goal.burnt = 0; goal.sent = 0; goal.near = true;
+        notice('CUTTING CHARGE PLANTED // HOLD BY THE DOOR WHILE IT BURNS', 4.5, true); playAlarm();
+      }
+      goal.near = gap < 36;
+      goal.burnt += dt / (goal.near ? CHARGE_TIME : CHARGE_TIME * 3);
+      const waves = levelIndex < 17 ? [['drone', 'hunter', 'drone'], ['skimmer', 'hunter', 'drone'], ['striker', 'hunter', 'hunter', 'drone']]
+        : [['hunter', 'skimmer', 'drone'], ['striker', 'hunter', 'skimmer'], ['lancer', 'striker', 'hunter', 'hunter']];
+      if (goal.sent < waves.length && goal.burnt >= [0.06, 0.36, 0.68][goal.sent]) { ambush(doorFront(gate, 9), waves[goal.sent]); goal.sent++; notice(goal.sent < waves.length ? 'THEY ARE COMING FOR THE CHARGE' : 'LAST WAVE // ALMOST THROUGH', 2.2); }
+      if (Math.random() < dt * 40) sparks(cutPoint(gate, goal.burnt), 3, [1.0, 0.7, 0.3], 15);
+      if (goal.burnt < 1) return;
+      boom(doorFront(gate, 2), 2.4); trauma = Math.max(trauma, 0.4);
+      openGate(gate, 'THE CHARGE IS THROUGH');
+    }
+    // Where the cut has got to on its way round the door, `t` from 0 to 1.
+    function cutPoint(gate, t) {
+      const { x0, x1, y0, y1, z0, z1 } = gate.door, wide = gate.normal[0] ? z1 - z0 : x1 - x0, high = Math.min(y1 - y0, 16), w = Math.min(wide, 20) * 0.8, h = high * 0.8, round = 2 * (w + h);
+      let d = clamp(t, 0, 1) * round, u = 0, v = 0;
+      if (d < w) u = d; else if ((d -= w) < h) { u = w; v = d; } else if ((d -= h) < w) { u = w - d; v = h; } else v = h - (d - w);
+      const front = doorFront(gate, 0.6), across = u - w / 2, y = Math.min(y0 + high * 0.1, y1) + v;
+      return gate.normal[0] ? [front[0], y, front[2] + across] : [front[0] + across, y, front[2]];
+    }
+    // The siege gun stands off in front of the door and fires where the ship is. Three of its shells break the door down.
+    function updateSiege(goal, gate, dt) {
+      goal.shells ||= []; goal.cracks ||= 0;
+      const near = Math.hypot(...gapBetween(doorMid(gate), ship.position));
+      if (!goal.gun && (goal.gunWait = (goal.gunWait ?? 0) - dt) <= 0 && (near < 130 || goal.cracks)) {
+        let post = null;
+        for (const out of [58, 50, 42, 34, 26]) for (const up of [9, 5, 13, 1]) { const spot = add(doorFront(gate, out), [0, up, 0]); if (!post && freeAt(...spot, 5) && shipFits(spot, 4) && !insideGirder(spot, 5) && lineOfSight(spot, doorFront(gate, 3))) post = spot; }
+        goal.gun = Object.assign(summon('warden', post || doorFront(gate, 26), null), { title: 'SIEGE GUN', siege: true, elite: true, wardCharge: 0 });
+        goal.gun.hp = goal.gun.maxHp *= 2; goal.post = goal.gun.position.slice(); goal.load = 3;
+        sparks(goal.post, 40, [1.0, 0.4, 0.3], 24); playAlarm();
+        notice(goal.told ? 'ANOTHER SIEGE GUN IS IN PLACE' : 'SIEGE GUN // PUT THE DOOR BEHIND YOU, THEN DODGE', 5, true); goal.told = true;
+      }
+      const gun = goal.gun;
+      if (gun && gun.hp <= 0) { goal.gun = null; goal.gunWait = 6; notice('SIEGE GUN DOWN // THEY WILL SEND ANOTHER', 3); }
+      else if (gun) {
+        gun.position = add(goal.post, [Math.sin(time * 0.7) * 3, Math.sin(time * 1.1) * 1.2, 0]); gun.velocity = [0, 0, 0]; gun.active = true;
+        const to = gapBetween(ship.position, gun.position), far = Math.hypot(...to), seen = !destroyed && far < 130 && !(gun.stun > 0) && canSee(gun);
+        if (gun.wardCharge > 0) {
+          gun.aimPoint = add(gun.aimPoint, mul(sub(add(gun.position, to), gun.aimPoint), Math.min(1, dt * 3)));
+          if (!seen) gun.wardCharge = 0;
+          else if ((gun.wardCharge -= dt) <= 0) {
+            const aim = normalize(sub(gun.aimPoint, gun.position));
+            goal.shells.push({ at: add(gun.position, mul(aim, 5)), velocity: mul(aim, 58), life: 4 }); goal.load = 2.1;
+            playLance(far); sparks(add(gun.position, mul(aim, 5)), 16, [1.0, 0.5, 0.2], 18);
+          }
+        } else if (seen && (goal.load -= dt) <= 0) { gun.wardCharge = SIEGE_LOAD; gun.aimPoint = ship.position.slice(); playCharge(far); }
+      }
+      for (let i = goal.shells.length - 1; i >= 0; i--) {
+        const shell = goal.shells[i];
+        shell.life -= dt;
+        for (let n = 0; n < 3 && !shell.done; n++) {
+          const from = shell.at;
+          shell.at = add(from, mul(shell.velocity, dt / 3));
+          const struck = !destroyed && segmentHitsSphere(from, shell.at, ship.position, 2.1);
+          if (struck) damage(24, 'SIEGE SHELL', from);
+          if (!struck && doorGap(gate, shell.at) > 0.5 && !stopsShots(shell.at) && shell.life > 0) continue;
+          shell.done = true; boom(from, 1.7); sparks(from, 30, [1.0, 0.55, 0.25], 24);
+          if (gate.opening || doorGap(gate, from) > 9) continue;
+          goal.cracks++; gate.flash = 1; trauma = Math.max(trauma, 0.3);
+          if (goal.cracks < 3) notice(`THE DOOR IS CRACKING // ${3 - goal.cracks} MORE`, 2.5);
+        }
+        if (shell.done) goal.shells.splice(i, 1);
+      }
+      if (goal.cracks < 3 || gate.opening) return;
+      boom(doorFront(gate, 1), 2.8); goal.shells.length = 0;
+      if (goal.gun) Object.assign(goal.gun, { siege: false, wardCharge: 0, base: goal.post.slice(), hp: Math.min(goal.gun.hp, goal.gun.maxHp / 2) });
+      openGate(gate, 'THEY SHOT DOWN THEIR OWN DOOR');
+    }
+    function updateDoor(goal, dt) {
+      const gate = gates[goal.gate];
+      if (gate.opening) return;
+      if (!goal.hinted && goal.how !== 'bait' && Math.hypot(...gapBetween(doorMid(gate), ship.position)) < 80) {
+        goal.hinted = true;
+        if (goal.how === 'charge') notice('NO LOCKS ON THIS DOOR // FLY UP TO IT AND PLANT A CUTTING CHARGE', 4.5);
+        else if (!heldCell()) notice('NO LOCKS ON THIS DOOR // FETCH A POWER CELL FROM THE AMBER LIGHT', 4.5);
+      }
+      if (goal.how === 'cell') updateCells(goal, gate, dt);
+      else if (goal.how === 'charge') updateCharge(goal, gate, dt);
+      else updateSiege(goal, gate, dt);
+    }
+    function doorBar(goal) {
+      const cell = heldCell(), away = Math.round(doorGap(gates[goal.gate], ship.position));
+      if (cell) return ['POWER CELL', cell.hp / CELL_HITS, `${throwKey()} THROWS IT // DOOR ${away} M`, cell.hp < 2 ? 'alarm' : cell.hp < 3 ? 'warn' : ''];
+      if (goal.burnt !== undefined) return ['CUTTING CHARGE', goal.burnt, goal.near ? 'HOLD BY THE DOOR' : 'TOO FAR AWAY // BURNING SLOWLY', goal.near ? '' : 'warn'];
+      if (goal.gun || goal.cracks) return ['THE DOOR', 1 - (goal.cracks || 0) / 3, 'KEEP IT BEHIND YOU AND DODGE', 'warn'];
+      return null;
+    }
+    // ---- The convoy: an engine and its cars, going round their road until the last of them is wrecked ----------------------
+    // Its cars have their own guns and cargo to throw. The engine is armoured while it has a car left, and the fewer it pulls
+    // the faster it goes. Each time round, fighters join it.
+    function layRail(goal) {
+      const corners = goal.path, n = corners.length, points = [];
+      for (let k = 0; k < n; k++) {
+        const [a, b, c, d] = [-1, 0, 1, 2].map(i => corners[(k + i + n) % n]), steps = Math.max(2, Math.round(Math.hypot(c[0] - b[0], c[1] - b[1]) / 5));
+        for (let i = 0; i < steps; i++) {
+          const t = i / steps, at = [0, 1].map(j => 0.5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t));
+          points.push([at[0], floorAt(at[0], at[1]) + ENEMY_TYPES.warden.scale * 1.6, at[1]]);
+        }
+      }
+      // The train rides over the dips a single car would drop into.
+      const high = points.map(p => p[1]), long = points.length;
+      points.forEach((p, k) => { let sum = 0; for (let i = -3; i <= 3; i++) sum += high[(k + i + long) % long]; p[1] = Math.max(high[k], sum / 7); });
+      points.push(points[0].slice());
+      const spans = points.slice(1).map((p, k) => Math.hypot(...sub(p, points[k])));
+      goal.rail = { points, spans, total: spans.reduce((sum, v) => sum + v, 0) }; goal.gone = 0; goal.laps = 0;
+      for (const car of goal.enemies) { car.maxHp *= 1.8; car.hp *= 1.8; }
+    }
+    function updateConvoy(goal, dt) {
+      if (!goal.rail) layRail(goal);
+      const [engine, ...cars] = goal.enemies, left = cars.filter(e => e.hp > 0).length, now = objectives[objectiveIndex] === goal, { total } = goal.rail;
+      if (engine.hp <= 0 && !left) return;
+      const speed = 17 + (cars.length - left) * 2.5;
+      goal.gone += speed * dt;
+      if (goal.enemies.some(e => e.flash > 0)) goal.raised = true;
+      const along = (at) => alongRun(goal.rail, ((at % total) + total) % total);
+      for (const [k, car] of goal.enemies.entries()) {
+        car.rails = true; car.plated = k === 0 && left > 0; car.calm = !now && !goal.raised;
+        if (car.hp <= 0) {
+          if (car.wrecked) continue;
+          car.wrecked = true; husks.push({ look: car.look, position: car.position.slice(), yaw: car.yaw, scale: ENEMY_TYPES.warden.scale, lean: 0.25, phase: car.phase, born: time });
+          if (car.title === 'FUEL CAR') {
+            // Crude goes up with everything coupled to it.
+            boom(car.position, 3); sparks(car.position, 70, [1.0, 0.55, 0.2], 34); trauma = Math.max(trauma, 0.35);
+            for (const other of enemies) if (other.hp > 0 && other !== car && Math.hypot(...gapBetween(other.position, car.position)) < 20) hurtEnemy(other, other.rails ? other.maxHp * 0.6 : 30);
+            if (Math.hypot(...gapBetween(ship.position, car.position)) < 14) damage(16, 'FUEL BLAST', car.position);
+          }
+          continue;
+        }
+        const at = goal.gone - k * 13.5, ahead = sub(along(at + 3), along(at - 3)), way = normalize(ahead);
+        car.position = along(at); car.base = car.position.slice(); car.velocity = mul(way, speed); car.heading = Math.atan2(way[0], way[2]);
+        if (car.plated || k || car.calm) car.cooldown = Math.max(car.cooldown, 1);
+        if (Math.random() < dt * 9) particles.push({ position: add(car.position, [(Math.random() - 0.5) * 4, -2, (Math.random() - 0.5) * 4]), velocity: [(Math.random() - 0.5) * 4, 2 + Math.random() * 2, (Math.random() - 0.5) * 4], life: 0.8, maxLife: 0.8, color: [0.5, 0.36, 0.2] });
+      }
+      if (!goal.bare && !left) { goal.bare = true; notice('THE ENGINE HAS LOST ITS COVER // FINISH IT', 3.5); playAlarm(); }
+      const laps = Math.floor(goal.gone / total);
+      if (laps > goal.laps) { goal.laps = laps; if (now && (goal.sent = (goal.sent || 0) + 1) <= 3) { ambush(add(goal.enemies.find(e => e.hp > 0).position, [0, 12, 0]), ['drone', 'hunter', 'drone']); notice('THE CONVOY HAS COME ROUND // FIGHTERS ARE JOINING IT', 2.6); } }
+    }
+    function convoyBar(goal) {
+      const cars = goal.enemies.slice(1).filter(e => e.hp > 0).length, whole = goal.enemies.reduce((sum, e) => sum + e.maxHp, 0);
+      return ['SAND CONVOY', goal.enemies.reduce((sum, e) => sum + Math.max(0, e.hp), 0) / whole, cars ? `${cars} CAR${cars > 1 ? 'S' : ''} LEFT // ENGINE ARMOURED` : 'ENGINE EXPOSED', cars ? '' : 'warn'];
+    }
     // ---- Side jobs: once in a sector, something turns up that is worth a detour. Nothing depends on it: it pays for being
     // done and is forgotten if it is not. Never the same kind twice running, and never on top of something already timed.
     const SIDE_JOBS = ['ace', 'distress', 'rings', 'haul'], SIDE_COLOR = [0.35, 0.85, 1.3];
@@ -5211,9 +5448,9 @@
     }
     function updateSide(dt, goal) {
       if (teaser) return;
-      const busy = !goal || !['destroy', 'reach', 'gate', 'beam'].includes(goal.kind) || goal.dormant || goal.enemies.some(e => ENEMY_TYPES[e.type].boss || isGuard(e.type));
+      const busy = !goal || !['destroy', 'reach', 'gate', 'beam', 'convoy'].includes(goal.kind) || goal.dormant || goal.enemies.some(e => ENEMY_TYPES[e.type].boss || isGuard(e.type));
       if (!side) {
-        if (sideWait === Infinity || levelIndex < 1 || debugFlags.quiet || busy || goal.chainLeft || goal.wakeLeft || goal.burn || masked() || (sideWait -= dt) > 0) return;
+        if (sideWait === Infinity || levelIndex < 1 || debugFlags.quiet || busy || goal.chainLeft || goal.wakeLeft || goal.burn || goal.how || masked() || (sideWait -= dt) > 0) return;
         const kinds = SIDE_JOBS.filter(kind => kind !== sideLast);
         startSide(kinds[Math.floor(Math.random() * kinds.length)]);
         return;
@@ -5357,7 +5594,10 @@
       if (arena) return updateArena(dt);
       if (requiem) updateRequiem(dt);
       updateSide(dt, goal);
+      const convoy = objectives.find(g => g.kind === 'convoy');
+      if (convoy) updateConvoy(convoy, dt);
       if (!goal) return;
+      if (goal.how) updateDoor(goal, dt);
       if (goal.chain) updateChain(goal, dt);
       if (goal.wake) updateWaking(goal, dt);
       if (goal.kind === 'beam') updateBeam(goal, dt);
@@ -5409,6 +5649,8 @@
       else if (goal?.chainLeft > 0) bar = ['CHAIN REACTION', goal.chainLeft / goal.chainFull, `${goal.chainLeft.toFixed(1)} SECONDS // ${goal.enemies.filter(e => e.hp > 0).length} LEFT`, goal.chainLeft < 5 ? 'alarm' : 'warn'];
       else if (goal?.wakeLeft > 0) bar = ['THEY ARE WAKING', goal.wakeLeft / goal.wake, `${goal.wakeLeft.toFixed(1)} SECONDS // ${goal.enemies.filter(e => e.hp > 0).length} ASLEEP`, goal.wakeLeft < 8 ? 'alarm' : 'warn'];
       else if (goal?.kind === 'beam' && goal.burn > 0) bar = ['BEAM TOWER', 1 - goal.burn / 3.4, 'THE BEAM IS CUTTING THROUGH', 'warn'];
+      else if (goal?.how && doorBar(goal)) bar = doorBar(goal);
+      else if (goal?.kind === 'convoy' && goal.raised) bar = convoyBar(goal);
       else if (side && side.search === undefined) bar = sideBar();
       else if (goal?.kind === 'scan' && goal.held > 0) bar = ['SCANNING', goal.held / goal.hold, masked() ? 'HOLD STILL // THEY THINK YOU ARE ONE OF THEM' : 'HOLD STILL', mask.exposure > 0.4 && masked() ? 'warn' : ''];
       else if (level.mask) bar = mask.on ? ['SIGNATURE MASK', 1 - mask.exposure, mask.exposure > 0.4 ? 'THEY ARE LOOKING // BACK OFF' : 'THEY THINK YOU ARE ONE OF THEM', mask.exposure > 0.4 ? 'warn' : '']
@@ -5548,7 +5790,7 @@
 
     // ---- Medals and the results screen --------------------------------------------------------------------------------------
     // What a sector's machines add to its times: a wait for a ring to turn or a vent to open, and the turning of the lenses.
-    const defenceTime = (def) => Math.round((def.objectives || []).reduce((sum, goal) => sum + (goal.kind === 'beam' ? 20 : (goal.targets || []).reduce((wait, target, k) => { const ward = wardFor(goal, k) || []; return wait + (ward.includes('ring') ? 4 : ward.includes('vent') ? 2 : 0); }, 0)), 0) / 5) * 5;
+    const defenceTime = (def) => Math.round((def.objectives || []).reduce((sum, goal) => sum + (goal.kind === 'beam' || goal.how ? 20 : goal.kind === 'convoy' ? 45 : (goal.targets || []).reduce((wait, target, k) => { const ward = wardFor(goal, k) || []; return wait + (ward.includes('ring') ? 4 : ward.includes('vent') ? 2 : 0); }, 0)), 0) / 5) * 5;
     // Gold times in seconds for each sector; silver is half as long again and bronze two and a half times as long.
     const GOLD_TIMES = { 'RELAY STATION': 140, 'LAUNCH SILOS': 400, 'TOXIN REFINERY': 130, 'GLACIER MOON': 450, 'CRYO VAULTS': 160, 'MAGMA WORKS': 160,
       'MAGMA GORGE': 370, 'SIGNAL SPIRE': 120, 'STORM REEF': 320, 'DROWNED DOCKS': 140, 'TIDE DRUM': 230, 'HIVE WARRENS': 170,
@@ -5702,7 +5944,7 @@
       for (let i = 0; i < layer; i++) if (open[i]) lowest = Math.min(lowest, floorY[i]);
       const y0 = lowest + 2, dy = 2.5, H = Math.ceil((WALL_TOP - 2 - y0) / dy) + 1;
       const shut = new Set();
-      for (const gate of gates) if (!gate.opening && ['chain', 'boss', 'core', 'beam'].includes(gate.kind)) fillCells([gate.x0, gate.z0, gate.x1, gate.z1], i => shut.add(i));
+      for (const gate of gates) if (!gate.opening && ['chain', 'boss', 'core', 'beam', 'sealed'].includes(gate.kind)) fillCells([gate.x0, gate.z0, gate.x1, gate.z1], i => shut.add(i));
       // A cell beside a shut gate can belong to the gate in part, where a curved wall meets the doorway.
       const byDoor = new Set([...shut].flatMap(i => [-1, 0, 1].flatMap(dz => [-1, 0, 1].map(dx => i + dz * W + dx))));
       const doorAt = (p) => {
@@ -5910,7 +6152,8 @@
     const FACING = { south: [0, 0, -1], north: [0, 0, 1], west: [-1, 0, 0], east: [1, 0, 0] };
     function setupGates(def) {
       gates.length = 0;
-      for (const [rx0, rz0, rx1, rz1, facing, kind] of def.gates || []) {
+      for (const [index, [rx0, rz0, rx1, rz1, facing, lockedBy]] of (def.gates || []).entries()) {
+        const kind = (def.objectives || []).some(goal => goal.kind === 'gate' && goal.how && goal.gate === index) ? 'sealed' : lockedBy;
         // Snapped like fillCells, so the door lines up with the cells it seals.
         const snapX = (x) => GRID_X0 + Math.round((x - GRID_X0) / CELL) * CELL, snapZ = (z) => GRID_Z0 + Math.round((z - GRID_Z0) / CELL) * CELL;
         const x0 = snapX(rx0), z0 = snapZ(rz0), x1 = snapX(rx1), z1 = snapZ(rz1);
@@ -5922,7 +6165,7 @@
         // Locks hang above whichever floor is higher, the gate's or the approach's, so a raised walkway never buries them.
         const ahead = spansX ? cellIndex((x0 + x1) / 2, face + normal[2] * 2) : cellIndex(face + normal[0] * 2, (z0 + z1) / 2);
         const base = ahead >= 0 ? Math.min(Math.max(y0, floorY[ahead]), y1 - 3) : y0;
-        const gate = { kind, x0, z0, x1, z1, armor: kind === 'cracked' ? 6 : 0, door: { x0, y0, z0, x1, y1, z1 }, yaw: spansX ? 0 : -Math.PI / 2,
+        const gate = { kind, normal, x0, z0, x1, z1, armor: kind === 'cracked' ? 6 : 0, door: { x0, y0, z0, x1, y1, z1 }, yaw: spansX ? 0 : -Math.PI / 2,
           exposure: y1 < WALL_TOP ? 0.3 : 1, locks: [], hp: 3, flash: 0, open: 0, opening: false };
         if (kind === 'chain') for (const t of [1 / 3, 2 / 3]) {
           const lock = { position: at(start + (end - start) * t, base + Math.min(6, (y1 - base) / 2)), hp: 3, flash: 0, links: [] };
@@ -8705,6 +8948,37 @@
         place(box, { size: [0.8, 0.18, 0.05], at: [0, 0.6, 2.62], lit: true });
         pair(prism(6, 0.14, 0.12), { size: [1, 1, 0.6], at: [0.6, 1.5, -2.1], turn: UPRIGHT });
       }),
+      // The convoy's cars ride the crawler's tracks: a gun turret behind plate, a pressure tank of crude, a flatbed of drums.
+      gunCar: lookOf([1.2, 0.3, 0.2], ({ place, pair }) => {
+        pair(box, { size: [0.45, 0.55, 2.1], at: [1.25, -1.05, 0] });
+        place(box, { size: [1.25, 0.5, 2.2], at: [0, -0.3, 0] });
+        place(prism(8, 1.1, 0.8), { size: [1, 1, 0.55], at: [0, 0.7, -0.2], turn: UPRIGHT });
+        pair(prism(8, 0.16, 0.14), { size: [1, 1, 1.4], at: [0.35, 0.85, 1.5] });
+        place(box, { size: [0.5, 0.12, 0.06], at: [0, 0.85, 0.72], lit: true });
+        pair(box, { size: [0.06, 0.14, 1.6], at: [1.3, -0.25, 0], lit: true });
+      }),
+      fuelCar: lookOf([1.3, 0.6, 0.15], ({ place, pair }) => {
+        pair(box, { size: [0.45, 0.55, 2.1], at: [1.25, -1.05, 0] });
+        place(box, { size: [1.2, 0.2, 2.2], at: [0, -0.45, 0] });
+        place(prism(14, 1.15, 1.15), { size: [1, 1, 1.7], at: [0, 0.75, 0] });
+        for (const z of [-1.2, 0, 1.2]) place(prism(14, 1.22, 1.22), { size: [1, 1, 0.12], at: [0, 0.75, z], lit: true });
+        place(prism(8, 0.35, 0.35), { size: [1, 1, 0.3], at: [0, 2.0, 0], turn: UPRIGHT });
+      }, true),
+      cargoCar: lookOf([1.0, 0.75, 0.3], ({ place, pair }) => {
+        pair(box, { size: [0.45, 0.55, 2.1], at: [1.25, -1.05, 0] });
+        place(box, { size: [1.3, 0.18, 2.2], at: [0, -0.4, 0] });
+        for (const z of [-1.4, -0.1]) pair(prism(10, 0.5, 0.5), { size: [1, 1, 0.65], at: [0.6, 0.45, z], turn: UPRIGHT });
+        place(box, { size: [0.35, 0.9, 0.35], at: [0, 0.6, 1.4] });
+        place(box, { size: [0.14, 0.14, 1.5], at: [0, 1.6, 0.4] });
+        place(ball, { size: [0.2, 0.2, 0.2], at: [0, 1.6, 1.95], lit: true });
+      }),
+      // A power cell: a caged canister with its charge burning through the bars.
+      powerCell: lookOf([1.3, 0.85, 0.3], ({ place }) => {
+        place(prism(12, 0.62, 0.62), { size: [1, 1, 1.1], at: [0, 0, 0], turn: UPRIGHT, lit: true });
+        for (const y of [-1.2, 1.2]) place(prism(12, 0.95, 0.8), { size: [1, 1, 0.22], at: [0, y, 0], turn: UPRIGHT });
+        for (let k = 0; k < 4; k++) { const a = k / 4 * Math.PI * 2 + 0.4; place(box, { size: [0.1, 1.15, 0.1], at: [Math.sin(a) * 0.82, 0, Math.cos(a) * 0.82] }); }
+        place(box, { size: [0.5, 0.1, 0.12], at: [0, 1.6, 0] });
+      }),
       // An ore tug: a stubby hull with big engine bells, its clamp arms locked on a rack of armour plate for Omega.
       tug: lookOf([0.6, 0.85, 1.3], ({ place, pair }) => {
         place(box, { size: [1.1, 0.9, 1.4], at: [0, 0, 1.6] });
@@ -8736,7 +9010,7 @@
     // Machines are built of the station's own plate; the racked fighter keeps the swarm's hull.
     for (const [name, material] of Object.entries({ vat: 'wallRust', pump: 'wallRust', mast: 'wallTech', console: 'wallTech', emitter: 'wallTech', scrubber: 'wallPipes',
       pod: 'wallTech', sample: 'wallTech', crucible: 'wallRust', mould: 'wallRust', valve: 'wallRust', charge: 'wallTech', hoist: 'wallRust',
-      generator: 'wallTech', drill: 'wallRust', gyro: 'wallTech', cracker: 'wallRust', clamp: 'wallTech' })) TARGET_LOOKS[name].material ??= material;
+      generator: 'wallTech', drill: 'wallRust', gyro: 'wallTech', cracker: 'wallRust', clamp: 'wallTech', gunCar: 'wallTech', fuelCar: 'wallRust', cargoCar: 'wallRust', powerCell: 'wallTech' })) TARGET_LOOKS[name].material ??= material;
     const LOOK_OF_TITLE = { 'FUEL VAT': 'vat', 'FUEL PUMP': 'pump', 'RACKED FIGHTER': 'racked', 'MAST RELAY': 'mast', 'RELAY CONTROL': 'console',
       'LAUNCH CONTROL': 'console', 'UPLINK EMITTER': 'emitter', 'SCRUBBER CORE': 'scrubber',
       'SLEEPING FIGHTER': 'sleeping', 'CRYO POD': 'pod', 'COOLANT PUMP': 'coolant', 'CORE SAMPLE': 'sample', 'SMELTER CORE': 'crucible', 'CASTING MOULD': 'mould',
@@ -8751,7 +9025,8 @@
       'TETHER CLAMP': 'clamp', 'SHIELD EMITTER': 'shieldEmitter', 'BEAM EMITTER': 'emitter' };
     const LOOK_OF_TYPE = { relay: 'turretRelay' };
     // Named swarm craft drawn with their own build, how they move with the world, and whether they sink when killed.
-    const CRAFT_OF_TITLE = { 'PICKET SHIP': { look: 'picket', hug: 'surface', sinks: true }, 'SAND CRAWLER': { look: 'crawler', hug: 'ground' }, 'ORE TUG': { look: 'tug' } };
+    const CRAFT_OF_TITLE = { 'PICKET SHIP': { look: 'picket', hug: 'surface', sinks: true }, 'SAND CRAWLER': { look: 'crawler', hug: 'ground' }, 'ORE TUG': { look: 'tug' },
+      'GUN CAR': { look: 'gunCar', hug: 'ground' }, 'FUEL CAR': { look: 'fuelCar', hug: 'ground' }, 'CARGO CAR': { look: 'cargoCar', hug: 'ground' } };
     // The derelicts of the Trophy Field: ships of other worlds, each from a different builder, dead in space. They are
     // built in level units from the hull kit's parts, each part in one of the station's materials, with a collision box
     // taken from every solid part. A few emergency lights still glow. Drawn and collided through a level's `dressing`.
@@ -10420,13 +10695,13 @@
       'TETHER ANCHOR': 'The brood ark is dead and Tau-3\'s nests are quiet. The pilots the warrens grew never stay on the surface: a tether anchored in a flooded well on Tau-3 lifts them up to the orbital yards, to be fitted into hulls. Destroy the clamps that hold the tether in the well, wreck the lift car grips in the cradle, and the yards starve.',
       'ORBITAL GARDEN': 'The tether is down, but the orbital yards have one more larder: a garden cylinder turning over Tau-3, a world rolled up inside a spinning drum, with meadows, lakes and the roosts where grown pilots wait, curving up round you to meet overhead. Go in as one of them and count the sleepers in the roosts. Then destroy its seed towers, fly up to the sun line down its axis, cross to the far shore to wreck the irrigation pumps, and leave by the end-cap gate.',
       'ORBITAL YARDS': 'The garden is burning, and the yards it fed are next: a double drum turning over Tau-3, an industrial cylinder round a second inner one, where the swarm\'s hulls are pressed and fitted. Wreck the press controllers, break the yard bulkhead, climb through a gap into the inner cylinder, kill the spindle dynamos that turn it, and leave by the end-cap gate.',
-      'DUNE WELLS': 'The yards are slag and Tau-3 is cut off. The Requiem moves in on Sigma-4, whose refinery terraces are the last supply line to the crown world, and they draw their crude from wells sunk through the dunes below. Cap the wellheads, kill the sand crawler hauling the last load north, and follow the pipeline out of the dunes.',
+      'DUNE WELLS': 'The yards are slag and Tau-3 is cut off. The Requiem moves in on Sigma-4, whose refinery terraces are the last supply line to the crown world, and they draw their crude from wells sunk through the dunes below. Cap the wellheads, raid the convoy hauling the last loads round the dunes, and follow the pipeline out of the dunes.',
       'REFINERY TERRACES': 'The wells are capped and the pipeline has run dry. The crude that got through before they went out is being cracked into fuel on Sigma-4\'s refinery terraces, cut into a hill above the dunes, and it is all the fuel Omega has left coming. Blow the cracking columns on the terraces, then climb to the flare stack and put out its burners.',
       'SHEPHERD MOON': 'The terraces are burning, but their last fuel already went up the line to Sigma-4\'s shepherd moon, a grey rock two kilometres across that ships it on to Omega. Its depot sits on open ground under a black sky. Find the tanker that went down, silence the comms mesa, break into the dome and kill its power cores, then get out through the extraction gate.',
-      'ORE BELT': 'The shepherd moon is dark and Omega has no more fuel coming, so it is digging in. Between the moon and the crown world runs an ore belt, asteroids bored by drill rigs and strung together by conveyor trusses round a refinery, and its plate is going to armour Omega\'s high station against you. Destroy the drill rigs, force the refinery door and wreck its smelter cores, then hunt down the ore tug before it delivers the last load.',
+      'ORE BELT': 'The shepherd moon is dark and Omega has no more fuel coming, so it is digging in. Between the moon and the crown world runs an ore belt, asteroids bored by drill rigs and strung together by conveyor trusses round a refinery, and its plate is going to armour Omega\'s high station against you. Destroy the drill rigs and wreck the refinery\'s smelter cores. Nothing you carry will break its door, but the siege gun guarding it will, if you let it shoot at you. Then hunt down the ore tug before it delivers the last load.',
       'HIGH STATION': 'The ore tug never arrived, and Omega\'s high station is only half armoured: a fortress of hull and truss hanging in open space over the crown world, holding the last fuel the shepherd moon shipped. Strip its hull turrets, force the docking port, shut down its life support, kill the control cores in its hub, take the command bridge, then dive under it and burn the stabilizers round its reactor. When they go the station goes, so be ready to run.',
       'RIFT LANDS': 'The high station is falling out of orbit. Below it, the only way to the crown world\'s core runs through the rift lands: a plateau split by a rift a hundred units deep. Destroy the beacons on its rims, dive into the rift, wreck the generators in the bunker on its floor, run down the courier that flees with the news, silence the guns on the east mesa, and follow the rift to its end.',
-      'CROWN CITY': 'The rift ends under the walls of the crown city, the one place in Nadir the Choir built to dwell in rather than to make war from. Three emitter towers stand over it and hold the shield that covers the core. Break the emitters on the tower tops, force the citadel gate, kill the core locks inside, and take the shaft down.',
+      'CROWN CITY': 'The rift ends under the walls of the crown city, the one place in Nadir the Choir built to dwell in rather than to make war from. Three emitter towers stand over it and hold the shield that covers the core. Break the emitters on the tower tops, trick their siege gun into breaking the citadel gate, kill the core locks inside, and take the shaft down.',
       'CORE BREACH': 'The crown city\'s shield is down and the shaft to the core is open. The core powers Omega\'s defenses: destroy the feeders round it, then the four pylons that shield the Omega Sentinel, then the Sentinel itself. Bring it down; this should end the song.',
       'DUST VEIL': 'The Sentinel is dead, but the song did not stop: Omega was never the source. The signal comes from inside the Void, a shroud of dark dust around Nadir\'s inner worlds, and the Requiem is going in. The shroud\'s edge is strung with veil buoys that would see it coming. Destroy the buoys, kill the minelayers seeding the passage, then guard the Requiem as it comes through, slow and blind.',
       'ABYSS SHAFT': 'The Requiem is through the veil, deeper in than any survey has seen, and now you can see where the shroud came from: Void-1 has been mined hollow to its core, and its rock ground into the dust that hides Nadir\'s inner worlds. The signal runs straight down the shaft at its centre. Follow it down, destroying the relays that carry it, then ride the updraft back out.',
@@ -11022,6 +11297,7 @@
       if (destroyed || finished || warpTimer > 0 || debugFlags.god) return;
       if (untouchable()) { shieldGlow = Math.max(shieldGlow, 0.5); return; }
       amount *= DIFFICULTIES[save.difficulty].damage;
+      jostleCell();
       // The shield soaks damage first and starts recharging a few seconds after the last hit.
       shieldDelay = 4;
       const absorbed = Math.min(shield, amount);
@@ -11701,6 +11977,13 @@
           enemy.shieldHit = Math.max(0, (enemy.shieldHit || 0) - 0.05);
           continue;
         }
+        // The siege gun and the convoy's guns show where they aim, as the machines do.
+        if (enemy.type !== 'core' && enemy.wardCharge > 0) {
+          const due = 1 - enemy.wardCharge / SIEGE_LOAD, end = add(enemy.position, mul(normalize(sub(enemy.aimPoint, enemy.position)), 200)), wide = enemy.siege ? 2 : 1;
+          streak(enemy.position, end, (0.06 + due * 0.18) * wide, [1.0, 0.15, 0.25], 0.5 + due * 1.4 + (Math.sin(time * 40) > 0 ? 0.3 : 0));
+          billboard(enemy.position, (2.5 + due * 3.5) * wide, [1.0, 0.3, 0.35], 0.6 + due);
+        }
+        if (enemy.rails) continue;
         if (enemy.type === 'core') {
           const look = enemy.look && TARGET_LOOKS[enemy.look];
           if (enemy.wardCharge > 0) {
@@ -11897,6 +12180,23 @@
         const points = beamPath(lit), beat = 0.85 + 0.15 * Math.sin(time * 11);
         for (let k = 0; k + 1 < points.length; k++) { streak(points[k], points[k + 1], 1.3, [1.3, 1.15, 0.8], 1.5 * beat); streak(points[k], points[k + 1], 4.5, [1.3, 0.8, 0.35], 0.3 * beat); }
         for (const p of points.slice(1)) billboard(p, 9, [1.3, 0.9, 0.45], 0.55 * beat);
+      }
+      // Doors: an amber light over each power cell, the line a cutting charge has burnt, and the siege gun's shells.
+      const door = objectives[objectiveIndex]?.how && gates[objectives[objectiveIndex].gate].open < 0.3 ? objectives[objectiveIndex] : null;
+      if (door) {
+        const gate = gates[door.gate], beat = 0.75 + 0.25 * Math.sin(time * 5), load = heldCell();
+        for (const cell of door.cells || []) {
+          if (cell.state === 'rest' && !load) streak(cell.at, add(cell.at, [0, 40, 0]), 0.9, CELL_COLOR, 0.55 * beat);
+          if (cell.state === 'rest' || cell.state === 'flown') billboard(cell.at, cell.state === 'flown' ? 5 : 4, CELL_COLOR, 0.4 * beat);
+        }
+        if (load) billboard(doorFront(gate, 1), 9, CELL_COLOR, 0.35 * beat);
+        if (door.burnt !== undefined) {
+          let last = cutPoint(gate, 0);
+          for (let k = 1; k <= 40 && k / 40 <= door.burnt + 0.025; k++) { const p = cutPoint(gate, Math.min(k / 40, door.burnt)); streak(last, p, 0.5, [1.3, 0.6, 0.2], 1.5); last = p; }
+          billboard(last, 5, [1.3, 0.9, 0.5], 0.9 * beat);
+        } else if (door.how === 'charge') { let last = cutPoint(gate, 0); for (let k = 1; k <= 16; k++) { const p = cutPoint(gate, k / 16); streak(last, p, 0.25, CELL_COLOR, 0.55 * beat); last = p; } }
+        for (let k = 0; k < (door.cracks || 0); k++) { const at = doorFront(gate, 0.7); for (let n = 0; n < 5; n++) { const a = k * 2.1 + n * 1.26, r = 3 + (n * 7 + k * 5) % 5; streak(add(at, [k * 4 - 4, 0, 0]), add(at, [k * 4 - 4 + Math.cos(a) * r * (gate.normal[0] ? 0 : 1), Math.sin(a) * r, Math.cos(a) * r * (gate.normal[0] ? 1 : 0)]), 0.35, [1.3, 0.5, 0.2], 1.1); } }
+        for (const shell of door.shells || []) { streak(sub(shell.at, mul(shell.velocity, 0.12)), shell.at, 1.5, [1.4, 0.45, 0.2], 1.5); billboard(shell.at, 5, [1.4, 0.7, 0.35], 0.9); }
       }
       // Side jobs: a pillar of blue light over whatever is wanted, and the slipstream's rings.
       if (side && side.search === undefined) {
@@ -12200,6 +12500,21 @@
         if (pod.material && materials[pod.material]) useMaterial(materials[pod.material]);
         drawMesh(pod.mesh, model, 0, WHITE, Math.max(0.7, exposureAt(side.at))); useMaterial(materials.drone); if (pod.lit) glowing.push([pod.lit, model, [0.5, 1.1, 1.5], 0]);
       }
+      // Power cells in their cradles, on the ship and in the air, and the charge burning on a door.
+      const doorGoal = objectives[objectiveIndex]?.how ? objectives[objectiveIndex] : null;
+      const showPart = (name, at, yaw, tilt, scale, glow) => {
+        const look = TARGET_LOOKS[name], model = modelMatrix(at, yaw, tilt, scale);
+        if (materials[look.material]) useMaterial(materials[look.material]);
+        drawMesh(look.mesh, model, 0, WHITE, Math.max(0.75, exposureAt(at))); useMaterial(materials.drone);
+        glowing.push([look.lit, model, glow, 0]);
+      };
+      for (const cell of doorGoal?.cells || []) {
+        if (cell.state === 'gone' || !near(cell.at, 400) || !seen(cell.at, 4) || (cell.state === 'held' && destroyed)) continue;
+        const rage = 1 - cell.hp / CELL_HITS, beat = 0.8 + 0.3 * Math.sin(time * (3 + rage * 22)), glow = mul([1.3, 0.85 - rage * 0.6, 0.3 - rage * 0.2], beat);
+        if (cell.state === 'held') showPart('powerCell', cell.at, ship.yaw, 0.25, 0.5, glow);
+        else showPart('powerCell', cell.state === 'rest' ? add(cell.at, [0, Math.sin(time * 2) * 0.3, 0]) : cell.at, time, cell.spin || 0, 1.25, glow);
+      }
+      if (doorGoal?.burnt !== undefined && !gates[doorGoal.gate].opening) { const at = doorFront(gates[doorGoal.gate], 0.8), foot = gates[doorGoal.gate].door.y0 + 2.2; showPart('charge', [at[0], Math.max(foot, at[1] - 3), at[2]], 0, 0, 1.1, mul([1.4, 0.35, 0.15], 0.7 + 0.5 * Math.sin(time * 14))); }
       for (const craft of sinking) {
         const look = TARGET_LOOKS[craft.look], at = [craft.position[0], craft.position[1] - craft.t * craft.t * 0.25, craft.position[2]];
         const model = modelMatrix(at, craft.yaw, Math.min(0.9, craft.t * 0.3), craft.scale);
@@ -12228,7 +12543,7 @@
         if (look.material) useMaterial(materials.drone);
         if (look.lit) glowing.push([look.lit, model, mul(look.glow, 0.6), 0]);
       }
-      const currentGoal = objectives[objectiveIndex], targetsNow = new Set(currentGoal?.kind === 'destroy' ? currentGoal.enemies : []);
+      const currentGoal = objectives[objectiveIndex], targetsNow = new Set(['destroy', 'convoy'].includes(currentGoal?.kind) ? currentGoal.enemies.filter(e => !e.plated) : []);
       for (const enemy of enemies) {
         if (enemy.hp <= 0 || enemy.cloaked || !near(enemy.position, 400)) continue;
         const kind = ENEMY_TYPES[enemy.type];
@@ -12617,6 +12932,7 @@
       enemy.prey = false; // whoever is hit turns on the ship
       if (enemy.turns !== undefined) { turnLens(enemy); return; }
       if (sealedUp(enemy)) { enemy.guardFlash = 1; registerHit('SEALED // HIT IT WHILE IT VENTS', 'block'); pingShield(); return; }
+      if (enemy.plated) { enemy.flash = 0.2; registerHit('ENGINE ARMOURED // WRECK ITS CARS FIRST', 'block'); pingShield(); return; }
       if (enemy.type === 'keeper') amount *= enemy.vent > 0 ? 2 : 0.6;
       if (GUARDS[enemy.type] && guardsLeft(enemy) > 0) {
         enemy.flash = 0.35; enemy.active = true; enemy.shieldHit = 1;
@@ -12671,7 +12987,7 @@
         return;
       }
       const kind = ENEMY_TYPES[enemy.type], scale = kind.scale;
-      registerHit(`${enemy.elite ? 'ELITE ' : ''}${kind.name} ${kind.bump ? 'DESTROYED' : 'DOWN'}${worth}`, 'kill');
+      registerHit(`${enemy.elite && !enemy.title ? 'ELITE ' : ''}${enemy.title || kind.name} ${kind.bump ? 'DESTROYED' : 'DOWN'}${worth}`, 'kill');
       if (enemy.type === 'brood') {
         // A brood bursts into four mites.
         for (const [dx, dz] of [[-2, -2], [2, -2], [-2, 2], [2, 2]]) { const spot = add(enemy.position, [dx, 0, dz]); summon('mite', freeAt(...spot, 1) ? spot : enemy.position.slice(), null); }
@@ -13080,7 +13396,8 @@
           if (random() < dt * 5) sparks(enemy.position, 2, [0.5, 0.8, 1.0], 8);
           continue;
         }
-        if (enemy.ward) updateWard(enemy, dt);
+        if (enemy.ward && !(enemy.rails && enemy.calm)) updateWard(enemy, dt);
+        if (enemy.siege) enemy.cooldown = 5;
         const kind = ENEMY_TYPES[enemy.type];
         // Whoever is after the Requiem flies and fires at the nearest part of its hull until the ship gets its attention.
         const prey = enemy.prey && requiem ? hullPoint(enemy.position) : null, quarry = prey || ship.position;
@@ -13091,9 +13408,9 @@
         const visible = inView && !fooled;
         if (visible && !enemy.active) alert(enemy);
         if (visible && kind.sight) mask.watched = true;
-        moveByType(enemy, toPlayer, distance, visible, dt, sight);
+        if (!enemy.rails && !enemy.siege) moveByType(enemy, toPlayer, distance, visible, dt, sight);
         if (enemy.craft?.hug === 'surface') { enemy.position[1] = enemy.base[1] + Math.sin(time * 1.3 + enemy.phase) * 0.25; enemy.velocity[1] = 0; }
-        else if (enemy.craft?.hug === 'ground') { enemy.position[1] = floorAt(enemy.position[0], enemy.position[2]) + kind.scale * 1.6; enemy.velocity[1] = 0; }
+        else if (enemy.craft?.hug === 'ground' && !enemy.rails) { enemy.position[1] = floorAt(enemy.position[0], enemy.position[2]) + kind.scale * 1.6; enemy.velocity[1] = 0; }
         if (enemy.guard) updateGuard(enemy, sub(ship.position, enemy.position), Math.hypot(...sub(ship.position, enemy.position)) || 0.01, visible, dt);
         toPlayer = sub(quarry, enemy.position); distance = Math.hypot(...toPlayer) || 0.01;
         enemy.age += dt;
@@ -13415,7 +13732,12 @@
       if (candidate && candidate === lockTarget) lockTimer += dt;
       else { lockTarget = candidate; lockTimer = 0; }
       missileCooldown = Math.max(0, missileCooldown - dt);
-      if ((missileRequest || down('missile')) && missileCooldown === 0 && missileAmmo > 0) {
+      const load = heldCell();
+      if (load) {
+        if (!destroyed && (missileRequest || (load.armed && down('missile')))) throwCell(load, view);
+        missileRequest = false;
+      }
+      if (!load && (missileRequest || down('missile')) && missileCooldown === 0 && missileAmmo > 0) {
         missileAmmo--; missileCooldown = 0.6; dropMask('WEAPONS HOT // MASK DOWN');
         const salvo = LAUNCHERS[launcherLevel - 1].salvo, targets = salvoTargets(view, salvo);
         for (let k = 0; k < salvo; k++) {
@@ -14095,7 +14417,7 @@
       }, exitCenter, exitOpen, step(seconds) { for (let t = 0; t < seconds; t += 1 / 60) update(1 / 60); }, ship, enemies, shots, enemyShots, bend, unbend, damage, ranks, timers, waits, wells, wingman, usePower, dashShip, flipShip, resetPowers, showUpgrades, enemyMissiles, barrels, pickups, gates, addEnemy, openGate, hurtEnemy, resetGame, insideGirder, startSector, render, cells: { open, floorY, ceilY, roofY, underY, cellIndex, freeAt, cutOn, cutTo, warpOn, ownerOf, ventAt }, get level() { return level; }, get health() { return health; }, set health(v) { health = v; }, get phoenixReady() { return phoenixReady; }, get dashCharges() { return dashCharges; }, get time() { return time; }, get firing() { return mouseFiring; }, set firing(v) { mouseFiring = v; }, get boosting() { return boostFrom !== null; }, get objective() { return objectiveIndex; }, get mapOpen() { return mapOpen; }, set mapOpen(v) { mapOpen = v; },
         // For the autopilot (tools/playtest): flight inputs, collision and objective state, and a way past the menus.
         startArena, enterArena, playTeaser, showResults, gradeSector, get arena() { return arena; }, get teaser() { return teaser; }, get results() { return results; }, get hullLost() { return hullLost; }, TEASER_SHOTS,
-        startSide, get side() { return side; }, get sideWait() { return sideWait; }, set sideWait(v) { sideWait = v; }, sideSpot, beamPath, ringHeading, ringHalf, ventTurn, sealedUp, enemyMissiles, takeCheckpoint, resetGame, pickups,
+        startSide, doorMid, doorFront, doorFace, doorGap, heldCell, throwCell, alongRun, updateConvoy, get side() { return side; }, get sideWait() { return sideWait; }, set sideWait(v) { sideWait = v; }, sideSpot, beamPath, ringHeading, ringHalf, ventTurn, sealedUp, enemyMissiles, takeCheckpoint, resetGame, pickups,
         showWay, mask, beginGoal, get way() { return way; }, get waySearch() { return waySearch; }, get requiem() { return requiem; }, get escapeLeft() { return escapeLeft; }, set objective(v) { objectiveIndex = v; },
         debugFlags, touch, keys, shipFits, lineOfSight, objectiveSpot, sealed, zoneAt, get objectives() { return objectives; }, get fumes() { return fumes; }, get levelIndex() { return levelIndex; },
         get grid() { return { x0: GRID_X0, z0: GRID_Z0, w: GRID_W, d: GRID_D, cell: CELL, top: WALL_TOP, spaceFloor }; }, get shield() { return shield; },

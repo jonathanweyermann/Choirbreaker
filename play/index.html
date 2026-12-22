@@ -369,10 +369,10 @@
     // highlights, no clouds, fewer glows and no antialiasing (which takes effect after a reload). RETRO is LOW drawn at a
     // fixed 400 pixels across with 2 lights, scaled up with hard pixel edges.
     const GRAPHICS = {
-      high: { label: 'HIGH', scale: 2, lights: 16, detail: 1 },
-      medium: { label: 'MEDIUM', scale: 1, lights: 8, detail: 1 },
-      low: { label: 'LOW', scale: 0.6, lights: 4, detail: 0 },
-      retro: { label: 'RETRO', scale: 0.6, lights: 2, detail: 0, pixels: 400 },
+      high: { label: 'HIGH', scale: 2, lights: 16, detail: 1, shadows: 2048, shafts: 24, scraps: 90 },
+      medium: { label: 'MEDIUM', scale: 1, lights: 8, detail: 1, shadows: 1536, shafts: 0, scraps: 60 },
+      low: { label: 'LOW', scale: 0.6, lights: 4, detail: 0, scraps: 24 },
+      retro: { label: 'RETRO', scale: 0.6, lights: 2, detail: 0, pixels: 400, scraps: 24 },
     };
     let graphics = (() => { try { return JSON.parse(localStorage.getItem('radix-beyond-the-void')).graphics; } catch { return null; } })();
     if (!GRAPHICS[graphics]) graphics = 'high';
@@ -506,6 +506,9 @@
     //     how close together they come, how stepped they are (0-1), how much the air hides them (0-1), and their colour
     //   sky.clouds: { cover, scale, streak, speed, lit, dark } covers the sky with clouds lit by the sun
     //   sky.fogGlow: the colour fog takes looking towards the sun, added to its own
+    //   sky.castAt: 0-1, the least height of the sun for casting shadows (0.5 on open ground, 0.86 between walls), so that a low
+    //     sun does not leave a deep canyon all in the dark
+    //   sky.shafts: how strongly light shafts show in the air (1 as usual, 0 for none)
     //   sky.ambient, sky.bounce: the light out in the open on faces turned up and down, in place of the usual grey
     //   fog: [start, full, strength] for how distance fades into the fog colour, and haze for the mist along the floor
     //   lit: covered rooms are lit as brightly as open ones (for ceilings that are light panels, not shade)
@@ -2493,7 +2496,7 @@
         // A refinery cut into a sandstone hill. The terraces run round a spur of rock like contour lines, the pipe tunnel goes
         // through the spur, and the North Canyon is a real gorge. The stacks are round; the pipework and vaults are built square.
         name: 'SIGMA-4', title: 'REFINERY TERRACES', music: 'anvil', music2: 'terraces', top: 90, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 48, 640, true],
-        sky: { zenith: [0.1, 0.14, 0.34], fog: [0.62, 0.36, 0.26], sun: [1.35, 0.86, 0.55], sunDir: [0.42, 0.42, -0.6], fogGlow: [0.4, 0.2, 0.06], ambient: [0.48, 0.48, 0.64], bounce: [0.36, 0.2, 0.12],
+        sky: { castAt: 0.84, zenith: [0.1, 0.14, 0.34], fog: [0.62, 0.36, 0.26], sun: [1.35, 0.86, 0.55], sunDir: [0.42, 0.42, -0.6], fogGlow: [0.4, 0.2, 0.06], ambient: [0.48, 0.48, 0.64], bounce: [0.36, 0.2, 0.12],
           nebula: { a: [0.2, 0.1, 0.3], b: [0.6, 0.25, 0.2], glow: [1.0, 0.66, 0.36], strength: 0.08, dust: 0, planet: [0.2, 0.62, 0.75, 0.22], ring: [-0.4, 0.84, 0.36, 2.5], ringColor: [1.0, 0.8, 0.66] },
           range: { height: 0.3, rough: 3, mesa: 1, haze: 0.5, rock: [0.6, 0.24, 0.12] }, clouds: { cover: 0.56, scale: 1, streak: 1.6, lit: [1.0, 0.62, 0.44], dark: [0.34, 0.2, 0.3] } },
         walls: { lower: [['wallRust', 0.35], ['wallContainer', 0.25], ['wallPipes', 0.4]], upper: [['wallRust', 0.5], ['wallUpper', 0.5]] },
@@ -7044,6 +7047,45 @@
         vPatch = uQuality == 0 && uCoverAmount > 0.0 && vNormal.y > 0.35 ? patchNoise(world.xz * 0.047 + 21.0) * 0.55 + patchNoise(world.xz * 0.16 + 4.0) * 0.3 + 0.075 - 1.0 + uCoverAmount : -1.0;
         gl_Position = uViewProj * vec4(bend(world.xyz), 1.0);
       }`;
+    // Sunlight at a place: 1 in the open, 0 in the shade. Two maps of what the sun sees share one texture, a sharp one round the
+    // ship and a wide one further out. Light is worked out before the world is bent, so the maps need no bending either.
+    const SUN_SHADOW = `
+      uniform highp sampler2DShadow uShadowMap;
+      uniform mat4 uShadowNear, uShadowFar;
+      uniform vec4 uShadowSet; // strength (0 = off), one texel, how far round a cylinder is, where the ship is along that way
+      uniform vec2 uShadowPush;
+      float shadowTap(vec3 c, float side, vec2 d) { return texture(uShadowMap, vec3((c.x * 0.5 + 0.5 + d.x + side) * 0.5, c.y * 0.5 + 0.5 + d.y, c.z * 0.5 + 0.5)); }
+      float shadowSoft(vec3 c, float side) {
+        float t = uShadowSet.y;
+        return (shadowTap(c, side, vec2(-0.4, -1.1) * t) + shadowTap(c, side, vec2(1.1, -0.4) * t) + shadowTap(c, side, vec2(0.4, 1.1) * t) + shadowTap(c, side, vec2(-1.1, 0.4) * t)) * 0.25;
+      }
+      float sunShadow(vec3 p, vec3 n) {
+        if (uShadowSet.x <= 0.0) return 1.0;
+        if (uShadowSet.z > 0.0) p.x -= uShadowSet.z * floor((p.x - uShadowSet.w) / uShadowSet.z + 0.5);
+        vec3 a = (uShadowNear * vec4(p + n * uShadowPush.x, 1.0)).xyz;
+        float close = max(abs(a.x), abs(a.y)), lit = 1.0;
+        if (close > 0.84) {
+          vec3 b = (uShadowFar * vec4(p + n * uShadowPush.y, 1.0)).xyz;
+          float edge = max(abs(b.x), abs(b.y));
+          if (edge < 0.98 && b.z < 1.0) lit = mix(shadowSoft(b, 1.0), 1.0, smoothstep(0.8, 0.98, edge));
+        }
+        if (close < 0.97) lit = mix(shadowSoft(a, 0.0), lit, smoothstep(0.84, 0.97, close));
+        return mix(1.0, lit, uShadowSet.x);
+      }`;
+    const SHADOW_VS = `#version 300 es
+      layout(location = 0) in vec3 aPos;
+      uniform mat4 uSun, uModel;
+      uniform float uShift;
+      void main() {
+        vec4 p = uModel * vec4(aPos, 1.0);
+        p.x += uShift;
+        gl_Position = uSun * p;
+        // Whatever stands nearer the sun than the map reaches is pressed flat onto its near side, so it still casts.
+        gl_Position.z = max(gl_Position.z, -1.0);
+      }`;
+    const SHADOW_FS = `#version 300 es
+      precision mediump float;
+      void main() {}`;
     // Normal-mapped surfaces: sky/ground ambient, a low sun, the ship's headlight and up to 16 point lights.
     const SURFACE_FS = `#version 300 es
       precision highp float;
@@ -7070,6 +7112,7 @@
         return mix(mix(hash2(i), hash2(i + vec2(1.0, 0.0)), u.x), mix(hash2(i + vec2(0.0, 1.0)), hash2(i + vec2(1.0, 1.0)), u.x), u.y);
       }
       ${PATCH_NOISE}
+      ${SUN_SHADOW}
       void main() {
         // Under a phantom's cloak all but a crawling static of it is gone.
         if (uVeil > 0.0) { vec2 q = floor(gl_FragCoord.xy * 0.5) + floor(uTime * 14.0) * vec2(7.0, 3.0); if (fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453) < uVeil) discard; }
@@ -7137,6 +7180,8 @@
         vec3 diffuse = mix(mix(uGroundLight, uSkyLight, N.y * 0.5 + 0.5), mix(uOpenGround, uOpenSky, N.y * 0.5 + 0.5), uExposure) * vShade * (0.25 + 0.75 * uExposure);
         vec3 spec = vec3(0.0);
         float sun = max(dot(N, uSunDir), 0.0) * uExposure;
+        // Under a roof the sun stands in for lamps, so only open air has shadows.
+        if (sun > 0.0 && uExposure > 0.6) sun *= sunShadow(vPos, n);
         diffuse += uSunColor * sun * (0.45 + 0.55 * vShade);
         float shineGain = clamp((shine + 4.0) / 44.0, 0.2, 1.3);
         if (full) spec += uSunColor * pow(max(dot(N, normalize(uSunDir + V)), 0.0), shine) * sun;
@@ -7244,6 +7289,7 @@
       out vec4 outColor;
       float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
       // Smooth noise with its slope: (value, d/dx, d/dy).
+      ${SUN_SHADOW}
       vec3 noiseD(vec2 p) {
         vec2 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0), du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
         float a = hash(i), b = hash(i + vec2(1.0, 0.0)), c = hash(i + vec2(0.0, 1.0)), d = hash(i + vec2(1.0, 1.0)), k = a - b - c + d;
@@ -7291,6 +7337,7 @@
         float facing = clamp(dot(W, V), 0.02, 1.0), fresnel = 0.05 + 0.95 * pow(1.0 - facing, 4.0) / (1.0 + 4.0 * rough);
         vec3 R = reflect(-V, W); float lift = max(dot(R, up), 0.02);
         float open = uExposure * (1.0 - 0.75 * uShut);
+        if (uExposure > 0.6) open *= sunShadow(vPos, vec3(0.0, 1.0, 0.0));
         // What the water mirrors: the sky by its height, or the level itself where a mirrored view of it was drawn for this sheet.
         vec3 air = uFogColor + uFogGlow * pow(max(dot(R, uSunDir), 0.0), 5.0);
         vec3 mirror = mix(air, mix(uZenith, uSky, 0.35), smoothstep(0.0, 0.7, lift));
@@ -7621,14 +7668,83 @@
         c += (texture(uImage, vUv + uStep * 3.231).rgb + texture(uImage, vUv - uStep * 3.231).rgb) * 0.070;
         outColor = vec4(c, 1.0);
       }`;
+    // Light shafts: at a quarter size, step along each line of sight and add up how much of the air on it stands in the sun.
+    const SHAFT_FS = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      uniform sampler2D uDepth;
+      uniform vec3 uCamera, uForward, uRight, uUp, uSunDir, uColor, uAcross, uOver;
+      uniform vec2 uSpread;
+      uniform float uCurve, uDatum, uReach, uSteps, uTime;
+      ${SUN_SHADOW}
+      out vec4 outColor;
+      float speck(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      // Smoke and cloud between here and the sun break its light up into separate beams, which drift.
+      float gaps(vec3 p) {
+        vec2 q = vec2(dot(p, uAcross), dot(p, uOver)) / 17.0 + vec2(uTime * 0.05, uTime * 0.02), c = floor(q), f = q - c;
+        f = f * f * (3.0 - 2.0 * f);
+        return smoothstep(0.38, 0.72, mix(mix(speck(c), speck(c + vec2(1, 0)), f.x), mix(speck(c + vec2(0, 1)), speck(c + vec2(1, 1)), f.x), f.y));
+      }
+      vec3 unbend(vec3 q) {
+        if (uCurve >= 0.0) return q;
+        float radius = -1.0 / uCurve; vec2 d = vec2(q.x - uCamera.x, uDatum + radius - q.y);
+        return vec3(uCamera.x + atan(d.x, d.y) * radius, uDatum + radius - length(d), q.z);
+      }
+      void main() {
+        float depth = texture(uDepth, vUv).r * 2.0 - 1.0, along = 2.0 * 0.25 * 900.0 / (900.25 - depth * 899.75);
+        vec3 ray = uForward + uRight * (vUv.x * 2.0 - 1.0) * uSpread.x + uUp * (vUv.y * 2.0 - 1.0) * uSpread.y;
+        float slant = length(ray), far = min(along * slant, uReach); ray /= slant;
+        float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), lit = 0.0, all = 0.0, beam = 0.0, span = far / uSteps;
+        for (float i = 0.0; i < uSteps; i++) {
+          float t = (i + jitter) * span, w = exp(-t / uReach * 1.6);
+          vec3 p = unbend(uCamera + ray * t); float sun = sunShadow(p, vec3(0.0)) * w;
+          lit += sun; beam += sun * gaps(p); all += w;
+        }
+        // The sector's fog already stands for air with the sun on it, so open air gains almost nothing here and shaded air loses a little:
+        // it is the one beside the other that makes a shaft.
+        float share = lit / max(all, 0.001), toward = max(dot(ray, uSunDir), 0.0), over = share - 0.88;
+        float glow = (over < 0.0 ? over * 0.42 : over) * (far / uReach) * (0.35 + 0.5 * toward * toward + 0.9 * pow(toward, 8.0)) + share * (1.0 - share) * (0.35 + 0.65 * far / uReach) * (0.45 + 1.0 * toward * toward);
+        // The beams show where there is shade behind them to show against, and fade out in the open.
+        glow += beam / max(all, 0.001) * (1.0 - smoothstep(0.55, 1.0, share)) * (0.85 + 1.0 * toward * toward) * smoothstep(15.0, 140.0, far);
+        // Never so bright that a craft is lost behind it.
+        outColor = vec4(uColor * (glow > 0.0 ? glow / (1.0 + glow * 1.7) : glow), min(along / uReach, 1.0));
+      }`;
+    // Smooths the shafts without letting them run across the edges of things.
+    const SHAFT_BLUR_FS = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      uniform sampler2D uImage;
+      uniform vec2 uStep;
+      out vec4 outColor;
+      void main() {
+        vec4 mid = texture(uImage, vUv); vec3 sum = mid.rgb; float all = 1.0;
+        for (int i = -4; i <= 4; i++) {
+          if (i == 0) continue;
+          vec4 c = texture(uImage, vUv + uStep * float(i));
+          float w = exp(-float(i * i) * 0.09 - abs(c.a - mid.a) * 18.0);
+          sum += c.rgb * w; all += w;
+        }
+        outColor = vec4(sum / all, mid.a);
+      }`;
     const COMPOSITE_FS = `#version 300 es
       precision highp float;
       in vec2 vUv;
-      uniform sampler2D uScene, uBloom;
-      uniform float uBloomGain;
+      uniform sampler2D uScene, uBloom, uShafts, uDepth;
+      uniform float uBloomGain, uShaftGain;
       out vec4 outColor;
       void main() {
         vec3 c = texture(uScene, vUv).rgb + texture(uBloom, vUv).rgb * uBloomGain;
+        if (uShaftGain > 0.0) {
+          // Of the coarse pixels round this one, those at its own distance count, so shafts keep clean edges.
+          float depth = texture(uDepth, vUv).r * 2.0 - 1.0, here = min(2.0 * 0.25 * 900.0 / (900.25 - depth * 899.75) / 300.0, 1.0), all = 0.0001;
+          vec2 size = vec2(textureSize(uShafts, 0)), at = vUv * size - 0.5, cell = floor(at), f = at - cell; vec3 air = vec3(0.0);
+          for (int i = 0; i < 4; i++) {
+            vec2 o = vec2(i & 1, i >> 1); vec4 s = texture(uShafts, (cell + o + 0.5) / size);
+            float w = (0.02 + mix(1.0 - f.x, f.x, o.x) * mix(1.0 - f.y, f.y, o.y)) / (0.004 + abs(s.a - here));
+            air += s.rgb * w; all += w;
+          }
+          c = max(c + air / all * uShaftGain, c * 0.7);
+        }
         // Below the knee colour passes straight through, as before; above it the brightest channel eases towards 1 and
         // the others keep their ratio to it. Very hot light turns a little whiter, as it should.
         float m = max(max(c.r, c.g), c.b), knee = 0.78;
@@ -8667,7 +8783,7 @@
         place(shape, { at, size, turn, lit });
         place(shape, { at: [-at[0], at[1], at[2]], size: [-size[0], size[1], size[2]], turn: [-turn[0], turn[1], -turn[2]], lit });
       };
-      return { body, glow, place, pair, done: () => [createMesh(body), glow.length ? createMesh(glow) : null] };
+      return { body, glow, place, pair, done: () => [Object.assign(createMesh(body), { data: body }), glow.length ? createMesh(glow) : null] };
     }
     // Shapes for the kit, all roughly a unit in size.
     const SHAPE = {
@@ -8860,9 +8976,11 @@
         });
         const solid = Array.from({ length: view.getUint16(at, true) }, (_, i) => [0, 1, 2, 3, 4, 5].map(k => box[k % 3] + (box[k % 3 + 3] - box[k % 3]) * view.getUint16(at + 2 + i * 12 + k * 2, true) / 4095));
         at += 2 + solid.length * 12;
-        const meshes = [0, 2].map(k => { const data = new Float32Array(parts[k].length + parts[k + 1].length); data.set(parts[k]); data.set(parts[k + 1], parts[k].length); return createMesh(data); });
+        let hulls = null;
+        const meshes = [0, 2].map(k => { const data = new Float32Array(parts[k].length + parts[k + 1].length); data.set(parts[k]); data.set(parts[k + 1], parts[k].length); if (!k) hulls = data; return createMesh(data); });
         const built = STRUCTURES[type];
         if (built) { WRECKS[type] = { ...built, boxes: solid, parts: [{ material: built.material, mesh: meshes[0], lit: parts[2].length + parts[3].length ? meshes[1] : null }] }; continue; }
+        if (PIECES[type]) meshes[0].data = hulls;
         [enemyMeshes[type], enemyGlows[type]] = meshes;
         if (type === 'hunter') [enemyMeshes.mite, enemyGlows.mite] = meshes;
       }
@@ -9374,7 +9492,7 @@
     // The post pass runs on HIGH and MEDIUM; LOW and RETRO draw straight to the screen with the old per-surface curve.
     const post = (() => {
       if (!antialiased || !gl.getExtension('EXT_color_buffer_float')) return null;
-      const programs = { bright: createProgram(POST_VS, BRIGHT_FS), blur: createProgram(POST_VS, BLUR_FS), composite: createProgram(POST_VS, COMPOSITE_FS) };
+      const programs = { bright: createProgram(POST_VS, BRIGHT_FS), blur: createProgram(POST_VS, BLUR_FS), composite: createProgram(POST_VS, COMPOSITE_FS), shaft: createProgram(POST_VS, SHAFT_FS), shaftBlur: createProgram(POST_VS, SHAFT_BLUR_FS) };
       const samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
       const target = (w, h) => {
         const texture = gl.createTexture();
@@ -9392,7 +9510,8 @@
         if (state.w) {
           gl.deleteFramebuffer(state.msaa); gl.deleteRenderbuffer(state.color); gl.deleteRenderbuffer(state.depth);
           gl.deleteRenderbuffer(state.mirrorDepth);
-          for (const t of [state.scene, state.bloomA, state.bloomB, state.mirror]) { gl.deleteTexture(t.texture); gl.deleteFramebuffer(t.fbo); }
+          gl.deleteTexture(state.sceneDepth);
+          for (const t of [state.scene, state.bloomA, state.bloomB, state.mirror, state.shaftA, state.shaftB]) { gl.deleteTexture(t.texture); gl.deleteFramebuffer(t.fbo); }
         }
         state.w = w; state.h = h;
         state.msaa = gl.createFramebuffer(); state.color = gl.createRenderbuffer(); state.depth = gl.createRenderbuffer();
@@ -9402,6 +9521,13 @@
         gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, state.color);
         gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, state.depth);
         state.scene = target(w, h);
+        // The scene's depth, kept for the light shafts to stop at.
+        state.sceneDepth = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, state.sceneDepth); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, w, h);
+        for (const side of [gl.TEXTURE_MIN_FILTER, gl.TEXTURE_MAG_FILTER]) gl.texParameteri(gl.TEXTURE_2D, side, gl.NEAREST);
+        for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, state.sceneDepth, 0);
+        const sw = Math.max(1, Math.min(480, w >> 1)), sh = Math.max(1, Math.round(sw * h / w));
+        state.shaftA = target(sw, sh); state.shaftB = target(sw, sh);
         const bw = Math.max(1, Math.round(w / 4)), bh = Math.max(1, Math.round(h / 4));
         state.bloomA = target(bw, bh); state.bloomB = target(bw, bh);
         // The view mirrored in the water, at half size: waves break it up, so more would not show.
@@ -9411,10 +9537,10 @@
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       };
       // Resolve the multisampled scene, build the bloom, and put the frame on screen.
-      state.finish = () => {
-        const { w, h, scene, bloomA, bloomB } = state;
+      state.finish = (shafts) => {
+        const { w, h, scene, bloomA, bloomB, shaftA, shaftB } = state;
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, state.msaa); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, scene.fbo);
-        gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+        gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT | (shafts ? gl.DEPTH_BUFFER_BIT : 0), gl.NEAREST);
         gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
         gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.depthMask(false);
         gl.bindVertexArray(skyMesh);
@@ -9428,7 +9554,13 @@
         pass(programs.bright, bloomA, u => { bind(0, scene.texture); gl.uniform1i(u.uScene, 0); gl.uniform2f(u.uTexel, 1 / w, 1 / h); });
         pass(programs.blur, bloomB, u => { bind(0, bloomA.texture); gl.uniform1i(u.uImage, 0); gl.uniform2f(u.uStep, 1 / bloomA.w, 0); });
         pass(programs.blur, bloomA, u => { bind(0, bloomB.texture); gl.uniform1i(u.uImage, 0); gl.uniform2f(u.uStep, 0, 1 / bloomA.h); });
+        if (shafts) {
+          pass(programs.shaft, shaftA, u => { bind(0, state.sceneDepth); gl.uniform1i(u.uDepth, 0); shafts(u); });
+          pass(programs.shaftBlur, shaftB, u => { bind(0, shaftA.texture); gl.uniform1i(u.uImage, 0); gl.uniform2f(u.uStep, 1 / shaftA.w, 0); });
+          pass(programs.shaftBlur, shaftA, u => { bind(0, shaftB.texture); gl.uniform1i(u.uImage, 0); gl.uniform2f(u.uStep, 0, 1 / shaftA.h); });
+        }
         pass(programs.composite, null, u => {
+          bind(2, shafts ? shaftA.texture : bloomA.texture); gl.uniform1i(u.uShafts, 2); bind(3, shafts ? state.sceneDepth : bloomA.texture); gl.uniform1i(u.uDepth, 3); gl.uniform1f(u.uShaftGain, shafts ? 1 : 0);
           bind(0, scene.texture); bind(1, bloomA.texture); gl.uniform1i(u.uScene, 0); gl.uniform1i(u.uBloom, 1); gl.uniform1f(u.uBloomGain, 0.55);
         });
         gl.activeTexture(gl.TEXTURE0);
@@ -10479,7 +10611,7 @@
       missiles.length = 0; enemyMissiles.length = 0; lockTarget = null; lockTimer = 0;
       barrelsDestroyed = 0; kills = 0; destroyed = false; finished = false; sludgeCooldown = 0; paused = menuOpen || !!screenOpen; mouseFiring = false;
       impactTimer = 0; hitTimer = 0; muzzleTimer = 0; fireCooldown = 0; wallCooldown = 0; warpTimer = 0; redFlash = 0; trauma = 0; storyTimer = 0; hitArcs.length = 0; mark.life = 0;
-      shots.length = 0; enemyShots.length = 0; fragments.length = 0; rigScope(); explosions.length = 0; particles.length = 0; impacts.length = 0; trails.length = 0; wakes.length = 0;
+      shots.length = 0; enemyShots.length = 0; fragments.length = 0; scraps.length = 0; freeze = 0; rigScope(); explosions.length = 0; particles.length = 0; impacts.length = 0; trails.length = 0; wakes.length = 0;
       Object.assign(rig, { heat: 0, kick: 0 }); settleRig();
       gameOverText.classList.remove('show'); pausedText.classList.remove('show');
       bossBlast = null; resetMap(); secondTrack = false; setTrack(menuOpen || screenOpen ? 'menu' : sectorTrack());
@@ -12277,6 +12409,12 @@
         quad([sub(sub(p, r), w), sub(add(p, r), w), add(add(p, r), w), add(sub(p, r), w)], [[0, 0], [1, 0], [1, 1], [0, 1]], [1.0, 0.25 + 0.4 * cool, 0.08 + 0.25 * cool], 1.5 * cool);
         if (rich && age < 0.85) { const q = add(p, mul(n, 0.4 + age * 2.2)); puff(q[0], q[1] + age * 1.6, q[2], (0.35 + age * 1.5) * hit.size, SMOKE, 0.34 * (1 - age / 0.85), hit.seed, 90); }
       }
+      for (const scrap of scraps) {
+        if (scrap.heat <= 0 || !nearby(scrap.position, 260)) continue;
+        const beat = scrap.heat * (0.7 + 0.3 * Math.sin(time * 37 + scrap.turn * 3)), wide = Math.min(2.6, 0.5 + scrap.size * 0.8);
+        billboard(add(scrap.position, [0, wide * 0.2, 0]), wide, [1.0, 0.42, 0.1], beat * 0.55);
+        if (!scrap.rest) streak(sub(scrap.position, mul(scrap.velocity, 0.09)), scrap.position, wide * 0.28, [1.0, 0.5, 0.15], beat * 0.8);
+      }
       for (const smoke of trails) { const age = 1 - smoke.life / 1.1, [x, y, z] = smoke.position; puff(x, y + age * 0.8, z, 0.35 + age * 1.5, [0.3, 0.29, 0.28], 0.42 * (1 - age), smoke.seed, 150); }
       // The rail's wake: a slow spiral of hot air round the line it took.
       for (const wake of wakes) {
@@ -12560,6 +12698,116 @@
       if (since < 0 || since > 1.2) return 0;
       return Math.exp(-since * 7) + 0.6 * Math.exp(-Math.abs(since - 0.22) * 18);
     }
+    function requiemMatrix() {
+      const { along } = requiem, flat = Math.hypot(along[0], along[2]) || 1, s = REQUIEM_HALF / 6.5, side = [along[2] / flat, 0, -along[0] / flat], up = cross(along, side);
+      return new Float32Array([...mul(side, s), 0, ...mul(up, s), 0, ...mul(along, s), 0, ...requiem.at, 1]);
+    }
+    // What the sun sees, drawn afresh each frame round the ship (everything) and every few frames further out (only what stands
+    // still, or turns in place). Sectors under one roof (`lit`, `interior`), and caverns, have no sun to speak of and go without.
+    const SHADOW_NEAR = 85, SHADOW_FAR = 420, SHADOW_DEEP = 900;
+    const sunMaps = { program: null, texture: null, fbo: null, size: 0, near: null, far: null, age: 0, level: null, at: [0, 0, 0], on: false };
+    function shadowsOn() { return !!GRAPHICS[graphics].shadows && !!post && !level.lit && !level.interior && !level.terrain?.vault; }
+    // The way shadows fall. A very low sun would leave whole canyons in the dark, so for shadows it stands a little higher.
+    function castDirection() {
+      const [x, y, z] = level.sky.sunDir, least = level.space ? 0 : level.sky.castAt ?? (level.moon || level.canyon ? 0.5 : 0.86);
+      if (y >= least) return [x, y, z];
+      const flat = Math.sqrt((1 - least * least) / Math.max(1e-6, x * x + z * z));
+      return [x * flat, least, z * flat];
+    }
+    function sunMatrix(centre, radius, size) {
+      const s = castDirection(), r = normalize(Math.abs(s[1]) > 0.999 ? [1, 0, 0] : cross([0, 1, 0], s)), u = cross(s, r), texel = 2 * radius / size;
+      // The map moves in whole texels, so the edges of shadows don't crawl as the ship flies.
+      const cx = Math.round(dot(r, centre) / texel) * texel, cy = Math.round(dot(u, centre) / texel) * texel, cz = Math.round(dot(s, centre) / 8) * 8, k = 1 / radius, d = -1 / SHADOW_DEEP;
+      return { r, u, matrix: new Float32Array([r[0] * k, u[0] * k, s[0] * d, 0, r[1] * k, u[1] * k, s[1] * d, 0, r[2] * k, u[2] * k, s[2] * d, 0, -cx * k, -cy * k, -cz * d, 1]) };
+    }
+    function drawSunMap(centre, radius, side, everything) {
+      const { size, program } = sunMaps, view = sunMatrix(centre, radius, size), U = program.uniforms, { r, u } = view;
+      gl.viewport(side * size, 0, size, size); gl.scissor(side * size, 0, size, size); gl.clear(gl.DEPTH_BUFFER_BIT);
+      gl.uniformMatrix4fv(U.uSun, false, view.matrix);
+      const turnsOf = (x) => wrapCells ? Math.round((x - centre[0]) / AROUND) : 0;
+      const inMap = (p, reach) => {
+        const x = p[0] - centre[0] - AROUND * turnsOf(p[0]), y = p[1] - centre[1], z = p[2] - centre[2];
+        return Math.abs(x * r[0] + y * r[1] + z * r[2]) < radius + reach && Math.abs(x * u[0] + y * u[1] + z * u[2]) < radius + reach;
+      };
+      gl.uniformMatrix4fv(U.uModel, false, IDENTITY);
+      for (const { name, mesh } of levelMeshes) {
+        if (name === 'floorWater') continue;
+        const { tiles } = mesh;
+        for (const turn of wrapCells ? [-1, 0, 1] : [0]) {
+          let count = 0;
+          for (let t = 0; t < tiles.length && count < MAX_TILES; t += 6) {
+            if (turnsOf(tiles[t + 2]) !== turn) continue;
+            const x = tiles[t + 2] - centre[0] - AROUND * turn, y = tiles[t + 3] - centre[1], z = tiles[t + 4] - centre[2], reach = radius + tiles[t + 5];
+            if (Math.abs(x * r[0] + y * r[1] + z * r[2]) > reach || Math.abs(x * u[0] + y * u[1] + z * u[2]) > reach) continue;
+            drawFirsts[count] = tiles[t]; drawCounts[count++] = tiles[t + 1];
+          }
+          if (!count) continue;
+          gl.uniform1f(U.uShift, -AROUND * turn); gl.bindVertexArray(mesh.vao);
+          if (multiDraw) multiDraw.multiDrawArraysWEBGL(gl.TRIANGLES, drawFirsts, 0, drawCounts, 0, count);
+          else for (let k = 0; k < count; k++) gl.drawArrays(gl.TRIANGLES, drawFirsts[k], drawCounts[k]);
+        }
+      }
+      const cast = (mesh, model, at) => {
+        if (!mesh) return;
+        gl.uniform1f(U.uShift, -AROUND * turnsOf(at[0])); gl.uniformMatrix4fv(U.uModel, false, model);
+        gl.bindVertexArray(mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, mesh.count);
+      };
+      for (const spinner of spinners) if (inMap(spinner.at, spinner.bound)) {
+        const model = spinnerMatrix(spinner, time * spinner.speed + (spinner.phase || 0));
+        for (const mesh of spinner.meshes) cast(mesh, model, spinner.at);
+      }
+      for (const gate of gates) {
+        const at = [(gate.x0 + gate.x1) / 2, (gate.door.y0 + gate.door.y1) / 2, (gate.z0 + gate.z1) / 2];
+        if (gate.open < 1 && inMap(at, 30)) cast(gate.mesh, modelMatrix([0, -(gate.door.y1 - gate.door.y0 + 0.5) * gate.open * gate.open * (3 - 2 * gate.open), 0]), at);
+      }
+      level.dressing.forEach(([name, x, y, z, yaw, scale], i) => {
+        const at = [x, y, z];
+        if (WRECKS[name]) { if (inMap(at, dressBoxes[i]?.r ?? 60)) for (const part of WRECKS[name].parts) cast(part.mesh, modelMatrix(at, yaw, 0, scale ?? WORLD_SCALE), at); }
+        else if (everything && TARGET_LOOKS[name] && inMap(at, 5)) cast(TARGET_LOOKS[name].mesh, modelMatrix(at, yaw, 0, ENEMY_TYPES.core.scale), at);
+      });
+      if (!everything) return view.matrix;
+      for (const enemy of enemies) {
+        const kind = ENEMY_TYPES[enemy.type];
+        if (enemy.hp <= 0 || enemy.cloaked || !inMap(enemy.position, kind.radius * 2)) continue;
+        if (enemy.type === 'sentry') cast(pylonMesh, modelMatrix([enemy.base[0], enemy.base[1] - 1.8, enemy.base[2]]), enemy.position);
+        cast(enemy.look ? TARGET_LOOKS[enemy.look].mesh : enemyMeshes[enemy.type], modelMatrix(enemy.position, enemy.look ? enemy.lookYaw ?? enemy.yaw : enemy.yaw, 0, kind.scale), enemy.position);
+      }
+      for (const husk of husks) if (TARGET_LOOKS[husk.look] && inMap(husk.position, 5)) cast(TARGET_LOOKS[husk.look].mesh, modelMatrix(husk.position, husk.yaw, husk.lean, husk.scale * 0.92), husk.position);
+      for (const barrel of barrels) if (!barrel.exploded && inMap(barrel.position, 2)) cast(barrelMesh.side, modelMatrix([barrel.position[0], barrel.floor, barrel.position[2]], barrel.spin), barrel.position);
+      for (const scrap of scraps) if (inMap(scrap.position, 3)) cast(scrap.mesh, scrapMatrix(scrap), scrap.position);
+      if (requiem && requiem.t < 1 && requiem.hp > 0 && inMap(requiem.at, REQUIEM_HALF)) cast(enemyMeshes.requiem, requiemMatrix(), requiem.at);
+      if (!destroyed && enemyMeshes.gunship) { const { right, up, forward } = basis(ship.yaw, ship.pitch, ship.roll); cast(enemyMeshes.gunship, new Float32Array([...right, 0, ...up, 0, ...forward, 0, ...ship.position, 1]), ship.position); }
+      return view.matrix;
+    }
+    function drawSunMaps(camera) {
+      sunMaps.on = shadowsOn();
+      if (!sunMaps.on) return;
+      const size = GRAPHICS[graphics].shadows, { forward } = camera.view, flat = Math.hypot(forward[0], forward[2]) || 1;
+      sunMaps.program ||= createProgram(SHADOW_VS, SHADOW_FS);
+      if (sunMaps.size !== size) {
+        if (sunMaps.texture) { gl.deleteTexture(sunMaps.texture); gl.deleteFramebuffer(sunMaps.fbo); }
+        sunMaps.size = size; sunMaps.far = null; sunMaps.texture = gl.createTexture();
+        gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, sunMaps.texture); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.DEPTH_COMPONENT24, size * 2, size);
+        for (const [key, value] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_COMPARE_MODE, gl.COMPARE_REF_TO_TEXTURE], [gl.TEXTURE_COMPARE_FUNC, gl.LEQUAL]]) gl.texParameteri(gl.TEXTURE_2D, key, value);
+        sunMaps.fbo = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, sunMaps.fbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.TEXTURE_2D, sunMaps.texture, 0); gl.drawBuffers([gl.NONE]);
+        gl.activeTexture(gl.TEXTURE0);
+      }
+      // Each map is laid ahead of the ship, where the view is.
+      const ahead = (far) => add(camera.position, [forward[0] / flat * far, 0, forward[2] / flat * far]), wide = ahead(SHADOW_FAR * 0.6);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, sunMaps.fbo); gl.useProgram(sunMaps.program.program);
+      gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LESS); gl.depthMask(true); gl.disable(gl.BLEND); gl.enable(gl.SCISSOR_TEST); gl.enable(gl.POLYGON_OFFSET_FILL); gl.polygonOffset(1.6, 3);
+      sunMaps.near = drawSunMap(ahead(SHADOW_NEAR * 0.62), SHADOW_NEAR, 0, true);
+      if (!sunMaps.far || sunMaps.level !== level || ++sunMaps.age > 4 || Math.hypot(...sub(wide, sunMaps.at)) > SHADOW_FAR * 0.2) { sunMaps.far = drawSunMap(wide, SHADOW_FAR, 1, false); sunMaps.age = 0; sunMaps.at = wide; sunMaps.level = level; }
+      gl.disable(gl.SCISSOR_TEST); gl.disable(gl.POLYGON_OFFSET_FILL);
+      gl.activeTexture(gl.TEXTURE4); gl.bindTexture(gl.TEXTURE_2D, sunMaps.texture); gl.activeTexture(gl.TEXTURE0);
+    }
+    // Hands the maps to whichever program is in use. The texture unit is set even with shadows off: no two kinds of texture may share one.
+    function shadeBySun(u, camera, strength = level.space ? 0.85 : level.moon || level.canyon ? 0.88 : level.cylinder ? 0.76 : 0.62) {
+      gl.uniform1i(u.uShadowMap, 4); gl.uniform4f(u.uShadowSet, sunMaps.on ? strength : 0, sunMaps.size ? 1 / sunMaps.size : 0, wrapCells ? AROUND : 0, camera.position[0]);
+      if (!sunMaps.on) return;
+      gl.uniformMatrix4fv(u.uShadowNear, false, sunMaps.near); gl.uniformMatrix4fv(u.uShadowFar, false, sunMaps.far); gl.uniform2f(u.uShadowPush, SHADOW_NEAR * 3.2 / sunMaps.size, SHADOW_FAR * 3.2 / sunMaps.size);
+    }
     // Everything solid and the sky behind it, as `camera` sees it. For the view mirrored in water, `mirrored` leaves out fine
     // surface detail, small things far off and the ship's own cockpit.
     function drawSolids(camera, viewProj, strike, fog, haze, mirrored = false) {
@@ -12573,7 +12821,7 @@
       gl.uniformMatrix4fv(u.uViewProj, false, viewProj);
       gl.uniform1i(u.uAlbedo, 0); gl.uniform1i(u.uDetail, 1); gl.uniform1i(u.uCover, 2); gl.uniform1i(u.uCoverDetail, 3);
       gl.uniform3fv(u.uCamera, camera.position); gl.uniform3fv(u.uSunDir, sky.sunDir);
-      gl.uniform3fv(u.uSunColor, sky.sun); 
+      gl.uniform3fv(u.uSunColor, sky.sun); shadeBySun(u, camera);
       // Rooms keep the plain light; out in the open a sector may have its own.
       const indoors = add([0.46, 0.54, 0.66], mul([0.9, 0.95, 1.1], strike)), bounce = [0.17, 0.16, 0.17];
       gl.uniform3fv(u.uSkyLight, indoors); gl.uniform3fv(u.uGroundLight, bounce);
@@ -12690,6 +12938,25 @@
         if (look.material) useMaterial(materials.drone);
         if (look.lit) glowing.push([look.lit, model, mul(look.glow, 0.6), 0]);
       }
+      for (const scrap of scraps) {
+        if (!near(scrap.position, 400) || !seen(scrap.position, scrap.size + 1)) continue;
+        const { heat } = scrap, flare = heat * (0.75 + 0.25 * Math.sin(time * 31 + scrap.scale * 9 + scrap.turn));
+        if (scrap.crystal) useMaterial(materials.crystal, 0.3 + heat); else if (materials[scrap.material]) useMaterial(materials[scrap.material]);
+        // Torn edges glow, and the plates go sooty as they cool.
+        gl.uniform3f(u.uRim, 1.0 * flare * heat, 0.27 * flare * heat, 0.04 * flare * heat);
+        drawMesh(scrap.mesh, scrapMatrix(scrap), heat ** 4 * 0.2, mul(scrap.tint, 0.6 + 0.4 * heat), exposureAt(scrap.position));
+        if (scrap.crystal || scrap.material) useMaterial(materials.drone);
+      }
+      // A beaten boss hangs there burning, shuddering harder until it goes.
+      if (bossBlast && enemyMeshes[bossBlast.enemy.type]) {
+        const { enemy, timer } = bossBlast, kind = ENEMY_TYPES[enemy.type], worn = 1 - timer / 1.8, jolt = () => (Math.random() - 0.5) * worn * 0.9;
+        const model = modelMatrix(add(bossBlast.position, [jolt(), jolt() - worn * worn * 3, jolt()]), enemy.yaw, worn * 0.3, kind.scale);
+        if (CRYSTALLINE[enemy.type]) useMaterial(materials.crystal, 1 + worn);
+        gl.uniform3f(u.uRim, 0.15 + 0.85 * worn, 0.04 + 0.22 * worn, 0.03);
+        drawMesh(enemyMeshes[enemy.type], model, worn * 0.25 + 0.1 * Math.sin(time * 40), mul(CRYSTALLINE[enemy.type] || kind.tint, 1 - 0.5 * worn), exposureAt(bossBlast.position));
+        useMaterial(materials.drone);
+      }
+      gl.uniform3f(u.uRim, 0, 0, 0);
       const currentGoal = objectives[objectiveIndex], targetsNow = new Set(['destroy', 'convoy'].includes(currentGoal?.kind) ? currentGoal.enemies.filter(e => !e.plated) : []);
       for (const enemy of enemies) {
         if (enemy.hp <= 0 || (enemy.cloaked && enemy.type !== 'phantom') || !near(enemy.position, 650)) continue;
@@ -12723,9 +12990,7 @@
         if (enemyGlows[enemy.type] && veil < 0.5) glowing.push([enemyGlows[enemy.type], model, enemy.hacked ? [0.4, 1.0, 0.5] : enemy.elite ? ELITE_EYE : kind.eye, enemy.flash]);
       }
       if (requiem && requiem.t < 1 && requiem.hp > 0) {
-        const { along } = requiem, flat = Math.hypot(along[0], along[2]) || 1, s = REQUIEM_HALF / 6.5;
-        const side = [along[2] / flat, 0, -along[0] / flat], up = cross(along, side);
-        const model = new Float32Array([...mul(side, s), 0, ...mul(up, s), 0, ...mul(along, s), 0, ...requiem.at, 1]);
+        const model = requiemMatrix();
         useMaterial(materials.floorPlate || materials.drone);
         drawMesh(enemyMeshes.requiem, model, requiem.flash * 0.35, [1.25, 1.35, 1.5], exposureAt(requiem.at));
         useMaterial(materials.drone);
@@ -12736,7 +13001,11 @@
         useMaterial(materials.crystal, 2.4);
         for (const [mesh, model, eye, flash] of glowing) drawMesh(mesh, model, flash, mul(eye, 1.6), 1);
       }
-      if (!mirrored) drawOwnShip(camera, exposureAt(ship.position));
+      if (!mirrored) {
+        // The guns and cockpit seen from inside sit in the ship's own shadow, so they go without.
+        if (viewMode() !== 'chase' || curve) gl.uniform4f(u.uShadowSet, 0, 0, 0, 0);
+        drawOwnShip(camera, exposureAt(ship.position)); shadeBySun(u, camera);
+      }
       for (const pickup of pickups) {
         if (pickup.taken || !near(pickup.position, 300) || !seen(pickup.position, 2.5)) continue;
         useMaterial(materials[pickup.type === 'health' ? 'pickupHealth' : 'pickupWeapon']);
@@ -12828,6 +13097,7 @@
       const u = waterProgram.uniforms;
       gl.uniformMatrix4fv(u.uViewProj, false, viewProj); gl.uniform3fv(u.uCamera, camera.position); gl.uniform3fv(u.uForward, camera.view.forward); gl.uniform3fv(u.uRight, camera.view.right); gl.uniform3fv(u.uHeadDir, camera.view.forward);
       gl.uniform1f(u.uCurve, curve); gl.uniform1f(u.uDatum, FLOOR); gl.uniform1f(u.uTime, time); gl.uniform1f(u.uChop, look.chop); gl.uniform1f(u.uFoam, look.foam); gl.uniform1f(u.uRain, level.weather?.rain ? 1 : 0);
+      shadeBySun(u, camera);
       gl.uniform3fv(u.uSunDir, sky.sunDir); gl.uniform3fv(u.uSunColor, sky.sun); gl.uniform3fv(u.uSky, sky.ambient || indoors); gl.uniform3fv(u.uZenith, add(sky.zenith, mul([0.35, 0.4, 0.55], strike)));
       gl.uniform3fv(u.uFogColor, mul(sky.fog, 1 + strike * 2.2)); gl.uniform3fv(u.uFogGlow, sky.fogGlow || [0, 0, 0]); gl.uniform3fv(u.uFog, fog); gl.uniform1f(u.uHaze, haze); gl.uniform1f(u.uShut, level.interior ? 1 : 0);
       gl.uniform3fv(u.uDeep, look.deep); gl.uniform3fv(u.uShallow, look.shallow); gl.uniform3fv(u.uGlow, look.glow); gl.uniform3fv(u.uTint, level.tint || WHITE);
@@ -12867,13 +13137,25 @@
       const camera = cameraForShip(), viewProj = viewProjection(camera), strike = lightningNow();
       const [fog, haze] = level.fog ? [level.fog, level.haze ?? 0] : level.moon ? [[180, 840, 0.8], 0] : level.cylinder ? [[150, 950, 0.66], 0]
         : level.space ? [[300, 1200, 0.5], 0] : level.canyon ? [[170, 960, 0.78], 0.24] : [[75, 540, 0.94], 0.35];
+      drawSunMaps(camera);
       if (post) { post.ensure(world.width, world.height); gl.bindFramebuffer(gl.FRAMEBUFFER, post.msaa); }
       gl.viewport(0, 0, world.width, world.height);
       drawSolids(camera, viewProj, strike, fog, haze);
       drawWater(camera, viewProj, strike, fog, haze);
       drawSprites(camera, viewProj, strike, fog);
       gl.bindVertexArray(null);
-      if (post) post.finish();
+      // Shafts need air to show in, so there are none in space or on a bare moon.
+      const steps = GRAPHICS[graphics].shafts, thick = level.sky.shafts ?? 1;
+      post?.finish(sunMaps.on && steps && thick && !level.space && !level.moon ? (u) => {
+        const focal = focalLength(), sky = level.sky;
+        shadeBySun(u, camera, 1);
+        gl.uniform3fv(u.uCamera, camera.position); gl.uniform3fv(u.uForward, camera.view.forward); gl.uniform3fv(u.uRight, camera.view.right); gl.uniform3fv(u.uUp, camera.view.up);
+        gl.uniform2f(u.uSpread, width / 2 / focal, height / 2 / focal); gl.uniform3fv(u.uSunDir, sky.sunDir); const glow = sky.sun.map((c, k) => c * (0.25 + 0.75 * Math.min(1, sky.fog[k] * 1.6))), most = Math.max(0.9, ...glow);
+        gl.uniform3fv(u.uColor, glow.map(c => c * 0.9 / most * thick));
+        const cast = castDirection(), across = normalize(Math.abs(cast[1]) > 0.999 ? [1, 0, 0] : cross([0, 1, 0], cast));
+        gl.uniform3fv(u.uAcross, across); gl.uniform3fv(u.uOver, cross(cast, across)); gl.uniform1f(u.uTime, time);
+        gl.uniform1f(u.uCurve, curve); gl.uniform1f(u.uDatum, FLOOR); gl.uniform1f(u.uReach, 300); gl.uniform1f(u.uSteps, steps);
+      } : null);
     }
 
     function drawRadar() {
@@ -13241,13 +13523,14 @@
         const left = enemies.filter(e => e.type === enemy.type && e.hp > 0).length;
         registerHit(left ? `${ENEMY_TYPES[enemy.type].name} DESTROYED // ${left} LEFT` : GUARDS_DOWN[enemy.type], 'kill');
         explosions.push({ position: enemy.position.slice(), life: 0.65, scale: 1.3 });
+        shatter(enemy); punch(0.055, enemy.position);
         sparks(enemy.position, 30, [0.5, 0.8, 1.0], 20); playExplosionSound();
         return;
       }
       if (ENEMY_TYPES[enemy.type].boss) {
         // A chain of blasts across the hull, then one big one that opens the boss gate.
         registerHit(`${ENEMY_TYPES[enemy.type].boss} CRITICAL`, 'kill');
-        bossBlast = { position: enemy.position.slice(), timer: 1.8, next: 0, name: ENEMY_TYPES[enemy.type].boss };
+        bossBlast = { position: enemy.position.slice(), timer: 1.8, next: 0, name: ENEMY_TYPES[enemy.type].boss, enemy }; punch(0.12, enemy.position);
         return;
       }
       const kind = ENEMY_TYPES[enemy.type], scale = kind.scale;
@@ -13261,6 +13544,7 @@
       if (kind.bump && !enemy.summoned && random() < 0.2) pickups.push({ type: health < 55 ? 'health' : 'missile', position: enemy.position.slice(), taken: false, phase: 0 });
       explosions.push({ position: enemy.position.slice(), life: 0.65, scale });
       sparks(enemy.position, Math.round(22 * scale), [1.0, 0.45, 0.35], 20);
+      shatter(enemy); if (kind.bump || enemy.elite) punch(0.055, enemy.position);
       playExplosionSound();
     }
     // What a kill is worth: experience from anything that belongs to the sector, and shield fragments from anything destroyed
@@ -13736,7 +14020,7 @@
             if (wallCooldown === 0) { damage(kind.ram, `${kind.name} IMPACT`, enemy.position); wallCooldown = 0.9; ship.speed *= 0.3; }
           } else {
             damage(kind.ram, enemy.type === 'hunter' || enemy.type === 'mite' ? `${kind.name} RAM` : `${kind.name} IMPACT`, enemy.position);
-            enemy.hp = 0; explosions.push({ position: enemy.position.slice(), life: 0.65, scale: kind.scale }); playExplosionSound();
+            enemy.hp = 0; shatter(enemy); explosions.push({ position: enemy.position.slice(), life: 0.65, scale: kind.scale }); playExplosionSound();
           }
         }
       }
@@ -14294,7 +14578,96 @@
       setStyle(aegisFlash, 'opacity', timers.aegis > 0 || immuneTimer > 0 ? (0.7 + 0.2 * Math.sin(performance.now() / 90)).toFixed(2) : '0');
       setStyle(timeFlash, 'opacity', timers.overdrive > 0 ? '0.8' : '0');
     }
+    // Wreckage: a destroyed craft comes apart into pieces of its own hull, which tumble, burn, trail smoke and bounce to rest.
+    // Each hull is cut up once, the first time it is needed: every triangle goes to the nearest of a few points spread over it.
+    const scraps = [], hullPieces = new Map();
+    function piecesOf(mesh, wanted) {
+      if (hullPieces.has(mesh)) return hullPieces.get(mesh);
+      const data = mesh.data, pieces = [], total = data ? data.length / 27 : 0;
+      if (total >= wanted * 2) {
+        const mid = (t, k) => (data[t * 27 + k] + data[t * 27 + 9 + k] + data[t * 27 + 18 + k]) / 3, seeds = [Math.floor(total / 3)], gaps = new Float32Array(total).fill(Infinity), owner = new Uint8Array(total);
+        for (let s = 0; s < wanted; s++) {
+          let far = 0;
+          const sx = mid(seeds[s], 0), sy = mid(seeds[s], 1), sz = mid(seeds[s], 2), size = 0.75 + 0.5 * hashInt(s, wanted, 71);
+          for (let t = 0; t < total; t++) {
+            const gap = Math.hypot(mid(t, 0) - sx, mid(t, 1) - sy, mid(t, 2) - sz) * size;
+            if (gap < gaps[t]) { gaps[t] = gap; owner[t] = s; }
+            if (gaps[t] > gaps[far]) far = t;
+          }
+          seeds.push(far);
+        }
+        for (let s = 0; s < wanted; s++) {
+          const mine = [];
+          for (let t = 0; t < total; t++) if (owner[t] === s) mine.push(t);
+          if (mine.length < 2) continue;
+          const centre = [0, 1, 2].map(k => mine.reduce((sum, t) => sum + mid(t, k), 0) / mine.length), part = new Float32Array(mine.length * 27);
+          let radius = 0;
+          mine.forEach((t, i) => {
+            part.set(data.slice(t * 27, t * 27 + 27), i * 27);
+            for (let c = 0; c < 27; c += 9) { for (let k = 0; k < 3; k++) part[i * 27 + c + k] -= centre[k]; radius = Math.max(radius, Math.hypot(part[i * 27 + c], part[i * 27 + c + 1], part[i * 27 + c + 2])); }
+          });
+          pieces.push({ mesh: createMesh(part), centre, radius });
+        }
+      }
+      hullPieces.set(mesh, pieces);
+      return pieces;
+    }
+    const PIECES = { mite: 2, hunter: 4, drone: 5, skimmer: 5, phantom: 5, lancer: 5, sentry: 5, striker: 6, courier: 6, aegis: 6, miner: 7, brood: 7, warden: 8, node: 5, pylon: 5, relay: 5, egg: 4, herald: 12, keeper: 14, overseer: 14, queen: 14, carrier: 16, sentinel: 14 };
+    function shatter(enemy, force = 1) {
+      // Machines with a model of their own break up too, all but those that go down whole or stay behind as husks.
+      const kind = ENEMY_TYPES[enemy.type], machine = enemy.look && TARGET_LOOKS[enemy.look], mesh = machine ? machine.mesh : enemyMeshes[enemy.type], turned = (machine && enemy.lookYaw) ?? enemy.yaw;
+      if (!PIECES[enemy.type] || enemy.craft?.sinks || !mesh || Math.hypot(...gapBetween(enemy.position, ship.position)) > 320) return;
+      const most = GRAPHICS[graphics].scraps, cy = Math.cos(turned), sy = Math.sin(turned), carried = mul(capLength(enemy.velocity || [0, 0, 0], 30), 0.6);
+      const push = mul(normalize(gapBetween(enemy.position, ship.position)), 5);
+      for (const piece of piecesOf(mesh, PIECES[enemy.type])) {
+        const [x, y, z] = mul(piece.centre, kind.scale), off = [x * cy + z * sy, y, z * cy - x * sy], out = normalize(add(off, [(Math.random() - 0.5) * 2, Math.random() * 1.4, (Math.random() - 0.5) * 2])), size = piece.radius * kind.scale;
+        while (scraps.length >= most) scraps.shift();
+        scraps.push({ mesh: piece.mesh, position: add(enemy.position, off), velocity: add(add(carried, push), mul(out, (7 + Math.random() * 13) * force)), yaw: turned, axis: normalize([Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5]),
+          turn: 0, spin: (Math.random() < 0.5 ? -1 : 1) * (2 + Math.random() * 7) / Math.max(1, size * 0.5), scale: kind.scale, size, tint: machine ? [0.6, 0.6, 0.62] : mul(CRYSTALLINE[enemy.type] || kind.tint, 0.55), crystal: !machine && !!CRYSTALLINE[enemy.type], material: machine?.material,
+          heat: 1, age: 0, life: 3.2 + Math.random() * 2.6 + (kind.boss ? 3 : 0), smoke: 0, fuse: size > 1.6 && Math.random() < 0.35 ? 0.5 + Math.random() * 0.9 : 0 });
+      }
+    }
+    function scrapMatrix(scrap) {
+      const c = Math.cos(scrap.turn), s = Math.sin(scrap.turn), k = scrap.axis, scale = scrap.scale * Math.min(1, scrap.life / 0.6), cy = Math.cos(scrap.yaw), sy = Math.sin(scrap.yaw);
+      const spun = (v) => mul(add(add(mul(v, c), mul(cross(k, v), s)), mul(k, dot(k, v) * (1 - c))), scale);
+      return new Float32Array([...spun([cy, 0, -sy]), 0, ...spun([0, 1, 0]), 0, ...spun([sy, 0, cy]), 0, ...scrap.position, 1]);
+    }
+    function updateScraps(dt) {
+      // Cut up one waiting hull a frame as a sector opens, so the first kill of each kind doesn't stutter.
+      const uncut = enemies.find(e => PIECES[e.type] && !e.look && enemyMeshes[e.type]?.data && !hullPieces.has(enemyMeshes[e.type]));
+      if (uncut) piecesOf(enemyMeshes[uncut.type], PIECES[uncut.type]);
+      const weight = level.space ? 0 : 17;
+      for (let i = scraps.length - 1; i >= 0; i--) {
+        const scrap = scraps[i], pad = Math.min(1.2, scrap.size * 0.4);
+        scrap.age += dt; scrap.heat = Math.max(0, 1 - scrap.age / 2.4);
+        if ((scrap.life -= dt) <= 0) { scraps.splice(i, 1); continue; }
+        if (scrap.fuse > 0 && (scrap.fuse -= dt) <= 0) { explosions.push({ position: scrap.position.slice(), life: 0.65, scale: Math.min(1, 0.25 + scrap.size * 0.12) }); sparks(scrap.position, 10, [1.0, 0.6, 0.25], 16); scrap.velocity = add(scrap.velocity, [0, 6, 0]); scrap.heat = 1; }
+        if (scrap.heat > 0.15 && scrap.size > 0.7 && (scrap.smoke -= dt) <= 0) { scrap.smoke = 0.07; if (trails.length > 170) trails.shift(); trails.push({ position: scrap.position.slice(), life: 0.95, seed: Math.random() * 99 | 0 }); }
+        if (scrap.rest) continue;
+        scrap.velocity[1] -= weight * dt; scrap.turn += scrap.spin * dt;
+        const pool = scrap.wet ? null : waterAt(scrap.position[0], scrap.position[2]);
+        if (pool !== null && scrap.position[1] < pool && scrap.position[1] > pool - 4) { scrap.wet = true; splash(scrap.position[0], pool, scrap.position[2], Math.min(1.4, 0.3 + scrap.size * 0.25)); scrap.velocity = mul(scrap.velocity, 0.25); scrap.age = 9; scrap.life = Math.min(scrap.life, 1.6); }
+        if (scrap.wet) scrap.velocity[1] = Math.max(scrap.velocity[1], -3);
+        for (let axis = 0; axis < 3; axis++) {
+          const next = scrap.position.slice(); next[axis] += scrap.velocity[axis] * dt;
+          if (freeAt(next[0], next[1], next[2], pad) && next[1] > slopeAt(next[0], next[2]) + pad) { scrap.position = next; continue; }
+          const hit = Math.abs(scrap.velocity[axis]);
+          scrap.velocity = mul(scrap.velocity, 0.72); scrap.velocity[axis] *= axis === 1 ? -0.38 : -0.5; scrap.spin *= 0.6;
+          if (hit > 7 && scrap.age < 3) sparks(scrap.position, 3, [1.0, 0.65, 0.3], hit * 0.5);
+          if (axis === 1 && hit < 2.5 && weight) { scrap.rest = true; break; }
+        }
+      }
+    }
+    // A moment's near-stillness as something big goes up. It follows the screen shake option, and leaves the clock tools step by alone.
+    let freeze = 0, frozeAt = 0;
+    function punch(seconds, position) {
+      const gap = Math.hypot(...gapBetween(position, ship.position)), now = performance.now();
+      if (gap > 110 || !option('shake')) return;
+      trauma = Math.max(trauma, Math.min(0.55, seconds * 5.5) * (1 - gap / 130));
+      if (now - frozeAt > 400 || seconds > 0.1) { freeze = seconds; frozeAt = now; }
+    }
     function updateEffects(dt) {
+      updateScraps(dt);
       for (let i = sinking.length - 1; i >= 0; i--) {
         const craft = sinking[i];
         if ((craft.t += dt) > 7) { sinking.splice(i, 1); continue; }
@@ -14439,7 +14812,7 @@
           playExplosionSound(); bossBlast.next = 0.14;
         }
         if (bossBlast.timer <= 0) {
-          explosions.push({ position: bossBlast.position, life: 0.65, scale: 3.2 });
+          explosions.push({ position: bossBlast.position, life: 0.65, scale: 3.2 }); shatter(bossBlast.enemy, 1.7); punch(0.17, bossBlast.position);
           sparks(bossBlast.position, 60, [1.0, 0.45, 0.6], 28); playExplosionSound();
           for (const gate of gates) if (gate.kind === 'boss') openGate(gate, `${bossBlast.name} DESTROYED // WAY OPEN`);
           bossBlast = null;
@@ -14681,7 +15054,7 @@
         let peak = 0, sum = 0;
         for (const v of data) { peak = Math.max(peak, Math.abs(v)); sum += v * v; }
         return { peak: +peak.toFixed(3), rms: +Math.sqrt(sum / data.length).toFixed(3) };
-      }, exitCenter, exitOpen, step(seconds) { for (let t = 0; t < seconds; t += 1 / 60) update(1 / 60); }, ship, enemies, shots, enemyShots, bend, unbend, damage, ranks, timers, waits, wells, sideGun, usePower, dashShip, flipShip, resetPowers, showUpgrades, enemyMissiles, barrels, pickups, gates, addEnemy, openGate, hurtEnemy, resetGame, insideGirder, startSector, render, cells: { open, floorY, ceilY, roofY, underY, cellIndex, freeAt, cutOn, cutTo, warpOn, ownerOf, ventAt, slopeAt }, get level() { return level; }, get health() { return health; }, set health(v) { health = v; }, get phoenixReady() { return phoenixReady; }, get dashCharges() { return dashCharges; }, get time() { return time; }, get firing() { return mouseFiring; }, set firing(v) { mouseFiring = v; }, get boosting() { return boostFrom !== null; }, get objective() { return objectiveIndex; }, get mapOpen() { return mapOpen; }, set mapOpen(v) { mapOpen = v; },
+      }, exitCenter, exitOpen, scraps, sunMaps, shatter, step(seconds) { for (let t = 0; t < seconds; t += 1 / 60) update(1 / 60); }, ship, enemies, shots, enemyShots, bend, unbend, damage, ranks, timers, waits, wells, sideGun, usePower, dashShip, flipShip, resetPowers, showUpgrades, enemyMissiles, barrels, pickups, gates, addEnemy, openGate, hurtEnemy, resetGame, insideGirder, startSector, render, cells: { open, floorY, ceilY, roofY, underY, cellIndex, freeAt, cutOn, cutTo, warpOn, ownerOf, ventAt, slopeAt }, get level() { return level; }, get health() { return health; }, set health(v) { health = v; }, get phoenixReady() { return phoenixReady; }, get dashCharges() { return dashCharges; }, get time() { return time; }, get firing() { return mouseFiring; }, set firing(v) { mouseFiring = v; }, get boosting() { return boostFrom !== null; }, get objective() { return objectiveIndex; }, get mapOpen() { return mapOpen; }, set mapOpen(v) { mapOpen = v; },
         // For the autopilot (tools/playtest): flight inputs, collision and objective state, and a way past the menus.
         startArena, enterArena, playTeaser, showResults, gradeSector, get arena() { return arena; }, get teaser() { return teaser; }, get results() { return results; }, get hullLost() { return hullLost; }, TEASER_SHOTS,
         startSide, doorMid, doorFront, doorFace, doorGap, heldCell, throwCell, alongRun, updateConvoy, get side() { return side; }, get sideWait() { return sideWait; }, set sideWait(v) { sideWait = v; }, sideSpot, beamPath, ringHeading, ringHalf, ventTurn, sealedUp, enemyMissiles, takeCheckpoint, resetGame, pickups,
@@ -14715,7 +15088,7 @@
       pollPad();
       if (waiting.size || (paused && readyMade.size)) paintWaiting();
       const t0 = performance.now();
-      if (!debugFlags.hold) update(dt);
+      if (!debugFlags.hold) { update(freeze > 0 ? dt * 0.06 : dt); freeze = Math.max(0, freeze - raw); }
       if (screenOpen === 'teaser') updateTeaser(dt);
       const m0 = performance.now();
       scheduleMusic();

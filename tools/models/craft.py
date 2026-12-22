@@ -97,18 +97,23 @@ def skimmer():
         g_jet=rod(.23, .1, (2.0, 0, -2.05), segs=8) + both, g_eye=ball(.3, .14, .3, (0, .12, 1.75), 8))
 
 def striker():
+    # Three-sided, so it has no top, no wings and no tail: hooked arms, each under its own row of scales, closing round an
+    # open maw. The arm is drawn pointing up; the other two are the same arm turned a third of the way round each way.
+    arm = dict(
+        h_arm=claw((-1.7, 0, .7, .3, .3), (-1.0, 0, 1.55, .46, .42), (-.1, 0, 2.35, .5, .42), (.9, 0, 2.75, .42, .34), (1.9, 0, 2.6, .3, .26), (2.9, 0, 1.95, .19, .18), (3.8, 0, 1.0, .03, .03), n=8),
+        h_scale1=scale_plate(.66, .5, 1.0, (0, 1.75, -.75), -42), h_scale2=scale_plate(.68, .5, 1.05, (0, 2.45, .15), -24), h_scale3=scale_plate(.56, .42, .95, (0, 2.8, 1.15), 2),
+        t_spur=spike(.2, .01, 1.7, (0, 2.6, -.1), (-128, 0, 0), 5), t_barb=spike(.13, .01, .9, (0, 2.95, 1.0), (-128, 0, 0), 5),
+        t_sinew=hose([(0, .7, .4), (0, 1.1, .38), (0, 1.6, .5), (0, 2.1, .78), (0, 2.6, 1.2)], .11),
+        t_tendril=hose([(0, .55 + .22 * u + .34 * sin(u * 5.2), -1.7 - 3.2 * u) for u in (k / 10 for k in range(11))], .1),
+        g_vein=claw((-.4, 0, 1.82, .1, .1), (.8, 0, 2.38, .13, .1), (2.0, 0, 2.3, .1, .09), (2.9, 0, 1.78, .03, .03), n=5), g_tail=ball(.15, .15, .3, (0, .5, -5.0), 8))
     return dict(
-        h_body=body((-2.4, 0, .1, .5, .35), (-1.4, 0, .12, 1.0, .65), (.2, 0, .05, 1.1, .7), (1.6, 0, -.05, .7, .45), (3.0, 0, -.18, .1, .1)),
-        h_hood=scale_plate(.8, .72, 1.5, (0, .42, .5), -7),
-        h_hump=ball(.62, .5, 1.0, (0, .62, -1.1), 10),
-        h_wing=blade([(.6, 1.3), (2.2, .9), (4.4, -1.2), (4.2, -2.2), (2.6, -1.2), (.6, -1.4)], .3, (0, -.02, 0), bevel=.1) + both,
-        h_fang=claw((-.2, 3.2, -.1, .24, .22), (1.2, 3.35, -.25, .2, .18), (2.6, 2.75, -.4, .02, .02)) + both,
-        t_pod=f'cyl(.5,2.2,segs=8,axis=z) | bevel(all,.1) | cut(cyl(.16,.8,segs=6,axis=z), at=[(.2,.2,1.1),(-.2,.2,1.1),(.2,-.2,1.1),(-.2,-.2,1.1)]) | move(2.0,-.55,0)' + both,
-        t_rail=box(.16, .3, 1.8, (2.0, -.18, -.1), .04) + both,
-        t_fin=blade([(0, 0), (.5, -.3), (1.6, -1.7), (1.2, -1.8), (0, -1.1)], .12, (0, 0, 0)).replace(' | move(0,0,0)', '') + ' | rot(0,0,62) | move(.7,.4,-.7)' + both,
-        t_rib=hoop(1.02, .1, (0, .1, -1.35), squash=.66, segs=14),
-        t_jet=pipe(.46, .3, .7, (.55, .1, -2.5), segs=8) + both,
-        g_jet=rod(.31, .1, (.55, .1, -2.55), segs=8) + both, g_tip=ball(.12, .12, .16, (2.0, -.55, 1.1), 6) + both, g_eye=box(.7, .1, .3, (0, .22, 1.95), 0))
+        h_gut=body((-3.0, 0, 0, .1, .1), (-2.3, 0, 0, .52, .52), (-1.4, 0, 0, .82, .82), (-.4, 0, 0, .98, .98), (.4, 0, 0, .86, .86), n=12, power=2),
+        t_rib1=hoop(.98, .12, (0, 0, -.75), segs=15), t_rib2=hoop(.86, .11, (0, 0, -1.35), segs=15), t_rib3=hoop(.68, .1, (0, 0, -1.95), segs=15),
+        t_lip=hoop(.84, .2, (0, 0, .5), segs=15),
+        **{f't_tooth{k}': f'{spike(.14, .01, 1.0, (0, .78, .5), (24, 0, 0), 5)} | rot(0,0,{72 * k + 36})' for k in range(5)},
+        g_maw=ball(.66, .66, .5, (0, 0, .5), 12),
+        **arm, **{f'{p}_side': f'{e} | rot(0,0,120)' + both for p, e in arm.items()},
+        **{f'g_eye{k}': f'{ball(.13, .2, .26, (0, .98, -.15), 6)} | rot(0,0,{120 * k + 60})' for k in range(3)})
 
 def phantom():
     return dict(

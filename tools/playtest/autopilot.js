@@ -215,6 +215,8 @@
       const gate = R.gates[goal.gate], lock = gate.locks.find(live);
       return lock ? { kind: 'shoot', target: lock, lock: true, label: goal.text } : { kind: 'wait', label: goal.text };
     }
+    // The Suncatcher's beam: shoot the lens the light has reached until it is set, then wait for the tower to give.
+    if (goal.kind === 'beam') { const lens = goal.enemies.find(e => e.turns > 0); return lens ? { kind: 'shoot', target: lens, label: goal.text } : { kind: 'wait', label: goal.text }; }
     // Destroy: the nearest target left, or the aegis shielding it.
     const left = goal.enemies.filter(live).sort((a, b) => dist(a.position, ship().position) - dist(b.position, ship().position));
     if (!left.length) return { kind: 'wait', label: goal.text };
@@ -526,8 +528,8 @@
                 return { shot: true, ...event('target', { name: task.label, gap: Math.round(dist(task.target.position, ship().position)) }) };
               }
             }
-            // Firing for a while with no effect: get closer, or it was out of reach after all.
-            if (S.firedAt && S.t - S.firedAt > 6) {
+            // Firing for a while with no effect: get closer, or it was out of reach after all. A shield ring takes a while to turn.
+            if (S.firedAt && S.t - S.firedAt > (task.target.ward ? 14 : 6)) {
               if (task.target.hp < S.foeHp) { S.firedAt = S.t; S.foeHp = task.target.hp; }
               else { S.firedAt = 0; task.close = true; event('no-damage', { name: task.label }); const r = plan(ship().position, goalTest(task), towardTask(task)); S.path = r?.path || S.path; S.wp = 0; }
             }

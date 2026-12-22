@@ -472,6 +472,11 @@
     //     gets to the end) and 'defend' (the Requiem crosses `from` one point `to` another in `seconds`, set on by `waves` of
     //     [second, type, count]). Any goal can have a `start` line, said as it begins; a destroy goal's targets can be `dormant`,
     //     frozen where they lie until it begins; and an exit can have `escape: seconds` to get out before the place blows up
+    //     A destroy goal's machines can defend themselves: `ward` is 'ring' (a shield turning round it with a gap in it), 'vent'
+    //     (sealed but for a few seconds at a time), 'lance' (a gun that aims a red beam before it fires) or 'lob' (throws
+    //     cargo), several of them in one string, or a list that the targets take in turn. `chain: seconds` is how long after the
+    //     first of them falls the rest must follow, or they start up again; `wake: seconds` how long until those left come
+    //     alive as `lost` says. 'beam' is the Suncatcher's: hit each lens in turn until the light reaches `to`, opening `gate`
     //   mask: the ship goes in wearing the swarm's signature: nothing wakes until it fires or is looked at too closely, and the
     //     mask comes back once nobody hunting it has seen it for a while
     //   moon: { radius } wraps the sector around a small moon with no walls at its edge, airless sky and open ground beyond
@@ -659,7 +664,7 @@
           { kind: 'destroy', text: 'SHUT DOWN THE RELAY CONTROL', targets: [['core', 0, -3.3, 140, 'RELAY CONTROL']] },
           { kind: 'destroy', text: 'DESTROY THE MAST RELAYS', targets: [['core', -92, 10.7, 536, 'MAST RELAY', 2.2], ['core', 96, 18.7, 576, 'MAST RELAY', -1.2], ['core', 0, 2.7, 520, 'MAST RELAY', Math.PI]] },
           { kind: 'gate', text: 'SHOOT THE LOCKS ON THE DISH STAIR', gate: 6 },
-          { kind: 'destroy', text: 'DESTROY THE UPLINK EMITTER', targets: [['core', 0, -1.3, 660, 'UPLINK EMITTER']] },
+          { kind: 'destroy', text: 'DESTROY THE UPLINK EMITTER', ward: 'ring', targets: [['core', 0, -1.3, 660, 'UPLINK EMITTER']] },
           { kind: 'exit', text: 'REACH THE GATE ON THE DISH' },
         ],
         lasers: [[-24, 344, 24, 344, -10, 6, 4, 0], [160, 400, 176, 400, -10.4, 5, 4, 1]],
@@ -754,10 +759,10 @@
           objectives: [
             { kind: 'scan', text: 'READ THE LAUNCH SCHEDULE OVER THE TANK FARM', at: [-36, 56, 246], radius: 22, hold: 7,
               done: 'SCHEDULE COPIED // TONIGHT\'S FUEL COMES DOWN THE PIPELINE // BURN THE PUMPS' },
-            { kind: 'destroy', text: 'DESTROY THE FUEL PUMPS', targets: pumps.map(z => ['core', -130, 27.7, z, 'FUEL PUMP']) },
+            { kind: 'destroy', text: 'BLOW THE FUEL PUMPS TOGETHER', chain: 24, targets: pumps.map(z => ['core', -130, 27.7, z, 'FUEL PUMP']) },
             { kind: 'destroy', text: 'DIVE INTO THE SILOS AND KILL THE RACKED FIGHTERS', targets: silos.map(([x, z]) => ['core', x + 10, -48.3, z, 'RACKED FIGHTER', Math.PI / 2]) },
             { kind: 'gate', text: 'SHOOT THE LOCKS ON THE LAUNCH BUNKER', gate: 0 },
-            { kind: 'destroy', text: 'DESTROY THE LAUNCH CONTROL CORE', targets: [['core', 0, 21.7, 620, 'LAUNCH CONTROL']] },
+            { kind: 'destroy', text: 'DESTROY THE LAUNCH CONTROL CORE', ward: 'lance', targets: [['core', 0, 21.7, 620, 'LAUNCH CONTROL']] },
             { kind: 'exit', text: 'REACH THE LAUNCH GATE' },
           ],
           zones: [
@@ -853,8 +858,8 @@
           { kind: 'ring', at: [0, 70, 644], axis: [0, 1, 0], radius: 23.8, inner: 21.5, length: 2.5, speed: 0, materials: ['reactor', 'reactor', 'reactor'] },
         ],
         objectives: [
-          { kind: 'destroy', text: 'BURN THE FUEL VATS IN THE REFINERY HALL', targets: [['core', -40, -9.3, 280, 'FUEL VAT'], ['core', 40, -9.3, 280, 'FUEL VAT']] },
-          { kind: 'destroy', text: 'DESTROY THE SCRUBBER CORES', targets: [['core', -80, 8.7, 560, 'SCRUBBER CORE', 0.3], ['core', 88, 20.7, 572, 'SCRUBBER CORE', -0.3]] },
+          { kind: 'destroy', text: 'BURN THE FUEL VATS IN THE REFINERY HALL', ward: 'vent', targets: [['core', -40, -9.3, 280, 'FUEL VAT'], ['core', 40, -9.3, 280, 'FUEL VAT']] },
+          { kind: 'destroy', text: 'DESTROY THE SCRUBBER CORES', ward: 'lance', targets: [['core', -80, 8.7, 560, 'SCRUBBER CORE', 0.3], ['core', 88, 20.7, 572, 'SCRUBBER CORE', -0.3]] },
           { kind: 'exit', text: 'RIDE THE FLARE STACK UP TO THE GATE' },
         ],
         zones: [
@@ -932,9 +937,9 @@
         ],
         extras: {},
         objectives: [
-          { kind: 'destroy', text: 'SHATTER THE CRYO PYLONS', targets: [['core', -148, BASE + 32, 144, 'CRYO PYLON'], ['core', 320, BASE + 20, 112, 'CRYO PYLON'], ['core', -384, BASE + 32, 240, 'CRYO PYLON'], ['core', 428, BASE + 44, 460, 'CRYO PYLON']] },
+          { kind: 'destroy', text: 'SHATTER THE CRYO PYLONS', ward: 'lance', targets: [['core', -148, BASE + 32, 144, 'CRYO PYLON'], ['core', 320, BASE + 20, 112, 'CRYO PYLON'], ['core', -384, BASE + 32, 240, 'CRYO PYLON'], ['core', 428, BASE + 44, 460, 'CRYO PYLON']] },
           { kind: 'reach', text: 'ENTER THE ICE CAVES', at: [184, BASE + 6, 344], radius: 16 },
-          { kind: 'destroy', text: 'DESTROY THE COOLANT PUMPS', targets: [['core', 188, BASE + 1.7, 324, 'COOLANT PUMP'], ['core', 220, BASE + 1.7, 372, 'COOLANT PUMP'], ['core', 204, BASE + 1.7, 408, 'COOLANT PUMP']] },
+          { kind: 'destroy', text: 'DESTROY THE COOLANT PUMPS', ward: 'vent', targets: [['core', 188, BASE + 1.7, 324, 'COOLANT PUMP'], ['core', 220, BASE + 1.7, 372, 'COOLANT PUMP'], ['core', 204, BASE + 1.7, 408, 'COOLANT PUMP']] },
           { kind: 'gate', text: 'BREAK INTO THE RESEARCH BASE', gate: 0 },
           { kind: 'destroy', text: 'DESTROY THE CORE SAMPLES', targets: [['core', -300, BASE + 1.7, 496, 'CORE SAMPLE'], ['core', -220, BASE + 1.7, 496, 'CORE SAMPLE'], ['core', -260, BASE + 1.7, 444, 'CORE SAMPLE']] },
           { kind: 'destroy', text: 'DESTROY THE COLD KEEPER', dormant: true, targets: [['keeper', 0, BASE + 30, 640, 'COLD KEEPER']],
@@ -1015,7 +1020,7 @@
         objectives: [
           { kind: 'destroy', text: 'DESTROY THE SLEEPING FIGHTERS', targets: [[-52, 120], [52, 120], [-52, 168], [52, 168]].map(([x, z]) => ['core', x, -9.3, z, 'SLEEPING FIGHTER']) },
           { kind: 'gate', text: 'SHOOT THE LOCKS ON THE CRYO CHAMBER', gate: 1 },
-          { kind: 'destroy', text: 'SMASH THE CRYO PODS BEFORE THEY WAKE', targets: [-48, 0, 48].map(x => ['core', x, -9.3, 402, 'CRYO POD']) },
+          { kind: 'destroy', text: 'SMASH THE CRYO PODS BEFORE THEY WAKE', wake: 18, lost: 'THE LAST OF THEM ARE AWAKE // SHOOT THEM DOWN', targets: [-48, 0, 48].map(x => ['core', x, -9.3, 402, 'CRYO POD']) },
           { kind: 'exit', text: 'CLIMB THE CRYO SPIRE TO THE GATE' },
         ],
         zones: [
@@ -1096,8 +1101,8 @@
         ],
         lasers: [[120, 404, 120, 420, 22, 31.5, 3, 0], [-232, 460, -216, 460, 14, 25.5, 3.6, 0]],
         objectives: [
-          { kind: 'destroy', text: 'DESTROY THE SMELTER CORES', targets: [['core', -48, -3.3, 310, 'SMELTER CORE'], ['core', 48, -3.3, 310, 'SMELTER CORE']] },
-          { kind: 'destroy', text: 'SMASH THE CASTING MOULDS IN THE PIT', targets: [['core', -92, 14.7, 700, 'CASTING MOULD'], ['core', 90, 2.7, 680, 'CASTING MOULD'], ['core', -8, -9.3, 676, 'CASTING MOULD']] },
+          { kind: 'destroy', text: 'DESTROY THE SMELTER CORES', ward: 'vent', targets: [['core', -48, -3.3, 310, 'SMELTER CORE'], ['core', 48, -3.3, 310, 'SMELTER CORE']] },
+          { kind: 'destroy', text: 'SMASH THE CASTING MOULDS BEFORE THEY RESET', chain: 24, targets: [['core', -92, 14.7, 700, 'CASTING MOULD'], ['core', 90, 2.7, 680, 'CASTING MOULD'], ['core', -8, -9.3, 676, 'CASTING MOULD']] },
           { kind: 'exit', text: 'REACH THE GATE ON THE CROWN FORGE' },
         ],
         zones: [
@@ -1174,9 +1179,9 @@
           ['ashhoodoos', 60, null, 280, 1, 11 * WORLD_SCALE], ['ashhoodoos', 220, null, 30, 2, 11 * WORLD_SCALE], ['ashhoodoos', -160, null, 520, 3, 10 * WORLD_SCALE], ['ashhoodoos', 420, null, 420, 4, 12 * WORLD_SCALE],
         ],
         objectives: [
-          { kind: 'destroy', text: 'DESTROY THE SMELTER VALVES', targets: [['core', -220, 63.7, 32, 'SMELTER VALVE'], ['core', 120, 55.7, 248, 'SMELTER VALVE'], ['core', 328, 55.7, 420, 'SMELTER VALVE'], ['core', -280, 51.7, 520, 'SMELTER VALVE']] },
+          { kind: 'destroy', text: 'DESTROY THE SMELTER VALVES', ward: 'vent', targets: [['core', -220, 63.7, 32, 'SMELTER VALVE'], ['core', 120, 55.7, 248, 'SMELTER VALVE'], ['core', 328, 55.7, 420, 'SMELTER VALVE'], ['core', -280, 51.7, 520, 'SMELTER VALVE']] },
           { kind: 'reach', text: 'DIVE INTO THE GORGE', at: [200, -50, 170], radius: 26 },
-          { kind: 'destroy', text: 'DESTROY THE MAGMA PUMPS', targets: [['core', 0, -62.3, 60, 'MAGMA PUMP'], ['core', -80, -62.3, 332, 'MAGMA PUMP'], ['core', -432, -62.3, 588, 'MAGMA PUMP']] },
+          { kind: 'destroy', text: 'DESTROY THE MAGMA PUMPS', ward: 'lob', targets: [['core', 0, -62.3, 60, 'MAGMA PUMP'], ['core', -80, -62.3, 332, 'MAGMA PUMP'], ['core', -432, -62.3, 588, 'MAGMA PUMP']] },
           { kind: 'chase', text: 'CATCH THE COURIER IN THE GORGE', targets: [['courier', 0, -40, 60, 'COURIER']],
             path: [[-480, -44, 40], [-220, -42, 110], [0, -40, 60], [200, -40, 170], [420, -42, 130], [470, -40, 300], [220, -40, 380], [-80, -42, 330], [-360, -40, 420], [-430, -42, 590], [-170, -40, 660], [120, -36, 600]],
             start: 'A COURIER IS RUNNING WITH WORD OF YOU // SHOOT IT DOWN BEFORE IT GETS OUT OF THE GORGE',
@@ -1326,7 +1331,7 @@
             ['radome', 70, 4, 680, 0.6, 11 * WORLD_SCALE], ['launcharch', 0, -5, 724, 0, 7.6 * WORLD_SCALE], ['roofplant', -40, 38, 384, 0, 6 * WORLD_SCALE],
           ],
           objectives: [
-            { kind: 'destroy', text: 'DESTROY THE LISTENING MASTS', targets: masts.map(([x, z]) => ['core', x + 7, 31.7, z, 'LISTENING MAST']) },
+            { kind: 'destroy', text: 'DESTROY THE LISTENING MASTS', ward: 'lance', targets: masts.map(([x, z]) => ['core', x + 7, 31.7, z, 'LISTENING MAST']) },
             { kind: 'destroy', text: 'SINK THE PICKET SHIPS IN THE LAGOON', targets: [['warden', -120, -2.2, 300, 'PICKET SHIP'], ['warden', 140, -2.2, 380, 'PICKET SHIP'], ['warden', 20, -2.2, 520, 'PICKET SHIP']] },
             { kind: 'defend', text: 'COVER THE REQUIEM AS IT CROSSES THE REEF', from: [0, 62, -30], to: [0, 62, 690], seconds: 80,
               waves: [[8, 'drone', 3], [20, 'skimmer', 2], [32, 'hunter', 4], [44, 'drone', 4], [56, 'lancer', 2], [64, 'hunter', 4]],
@@ -1407,7 +1412,7 @@
         lasers: [[216, 610, 232, 610, -6.4, 4, 3.4, 0]],
         objectives: [
           { kind: 'destroy', text: 'SCUTTLE THE CARRIER HULL IN THE DRY DOCK', targets: [['core', -24.5, -5.3, 338, 'KEEL CHARGE'], ['core', 24.5, -5.3, 338, 'KEEL CHARGE'], ['core', 0, 14.7, 350, 'KEEL CHARGE']] },
-          { kind: 'destroy', text: 'DESTROY THE LOADING CRANES', targets: [['core', -50, 11, 452, 'LOADING CRANE'], ['core', 50, 11, 452, 'LOADING CRANE'], ['core', 0, 11, 462, 'LOADING CRANE']] },
+          { kind: 'destroy', text: 'DESTROY THE LOADING CRANES', ward: 'lob', targets: [['core', -50, 11, 452, 'LOADING CRANE'], ['core', 50, 11, 452, 'LOADING CRANE'], ['core', 0, 11, 462, 'LOADING CRANE']] },
           { kind: 'exit', text: 'REACH THE GATE BY THE LIGHTHOUSE' },
         ],
         // The lighthouse: a tall mast behind the warp gate, its lamp turning at the top.
@@ -1525,10 +1530,10 @@
         spinners: [],
         extras: {},
         objectives: [
-          { kind: 'destroy', text: 'DESTROY THE HARBOR CRANES', targets: [['core', -92, BASE + 34.7, 168, 'HARBOR CRANE'], ['core', 228, BASE + 34.7, 268, 'HARBOR CRANE'], ['core', -272, BASE + 34.7, 348, 'HARBOR CRANE'], ['core', 408, BASE + 34.7, 140, 'HARBOR CRANE']] },
+          { kind: 'destroy', text: 'DESTROY THE HARBOR CRANES', ward: 'lob', targets: [['core', -92, BASE + 34.7, 168, 'HARBOR CRANE'], ['core', 228, BASE + 34.7, 268, 'HARBOR CRANE'], ['core', -272, BASE + 34.7, 348, 'HARBOR CRANE'], ['core', 408, BASE + 34.7, 140, 'HARBOR CRANE']] },
           { kind: 'gate', text: 'OPEN THE SEA GATE', gate: 0 },
           { kind: 'reach', text: 'CROSS TO THE FAR SHORE', at: [480, BASE + 24, 420], radius: 24 },
-          { kind: 'destroy', text: 'DESTROY THE DESALINATION CORES', targets: [['core', 480, BASE + 1.7, 480, 'DESALINATION CORE'], ['core', 496, BASE + 1.7, 520, 'DESALINATION CORE'], ['core', -484, BASE + 1.7, 500, 'DESALINATION CORE']] },
+          { kind: 'destroy', text: 'DESTROY THE DESALINATION CORES', ward: 'vent', targets: [['core', 480, BASE + 1.7, 480, 'DESALINATION CORE'], ['core', 496, BASE + 1.7, 520, 'DESALINATION CORE'], ['core', -484, BASE + 1.7, 500, 'DESALINATION CORE']] },
           { kind: 'exit', text: 'REACH THE END-CAP GATE' },
         ],
         // The desalination bays: filter drums either side of each core.
@@ -1778,8 +1783,8 @@
         ],
         lasers: [[200, 460, 216, 460, 22, 32.3, 3.2, 0]],
         objectives: [
-          { kind: 'destroy', text: 'DESTROY THE TETHER CLAMPS IN THE ANCHOR WELL', targets: [[20, 400], [-20, 400], [0, 380], [0, 420]].map(([x, z]) => ['core', x, 26, z, 'TETHER CLAMP']) },
-          { kind: 'destroy', text: 'DESTROY THE LIFT CAR GRIPS IN THE CRADLE', targets: [['core', -12, 30.7, 600, 'CAR GRIP'], ['core', 12, 30.7, 600, 'CAR GRIP']] },
+          { kind: 'destroy', text: 'BREAK THE FOUR TETHER CLAMPS TOGETHER', chain: 12, targets: [[20, 400], [-20, 400], [0, 380], [0, 420]].map(([x, z]) => ['core', x, 26, z, 'TETHER CLAMP']) },
+          { kind: 'destroy', text: 'DESTROY THE LIFT CAR GRIPS IN THE CRADLE', ward: 'ring', targets: [['core', -12, 30.7, 600, 'CAR GRIP'], ['core', 12, 30.7, 600, 'CAR GRIP']] },
           { kind: 'gate', text: 'SHOOT THE LOCKS ON THE LIFT ACCESS', gate: 8 },
           { kind: 'exit', text: 'REACH THE GATE IN THE LIFT' },
         ],
@@ -1854,9 +1859,9 @@
         objectives: [
           { kind: 'scan', text: 'COUNT THE PILOTS ASLEEP IN THE ROOSTS', at: [0, BASE + 50, 350], radius: 24, hold: 8,
             done: 'ELEVEN THOUSAND PILOTS, ALL GROWN SINCE EARTH // CUT DOWN THE SEED TOWERS' },
-          { kind: 'destroy', text: 'DESTROY THE SEED TOWERS', targets: [['core', 0, BASE + 43.7, 180, 'SEED TOWER'], ['core', 170, BASE + 43.7, 470, 'SEED TOWER'], ['core', -170, BASE + 43.7, 560, 'SEED TOWER']] },
+          { kind: 'destroy', text: 'DESTROY THE SEED TOWERS', ward: 'lob', targets: [['core', 0, BASE + 43.7, 180, 'SEED TOWER'], ['core', 170, BASE + 43.7, 470, 'SEED TOWER'], ['core', -170, BASE + 43.7, 560, 'SEED TOWER']] },
           { kind: 'reach', text: 'FLY UP TO THE SUN LINE', at: [0, BASE + 74, 520], radius: 18 },
-          { kind: 'destroy', text: 'DESTROY THE IRRIGATION PUMPS', targets: [['core', 220, BASE + 5.7, 260, 'PUMP'], ['core', -236, BASE + 5.7, 330, 'PUMP']] },
+          { kind: 'destroy', text: 'DESTROY THE IRRIGATION PUMPS', ward: 'vent', targets: [['core', 220, BASE + 5.7, 260, 'PUMP'], ['core', -236, BASE + 5.7, 330, 'PUMP']] },
           { kind: 'exit', text: 'REACH THE END-CAP GATE' },
         ],
         zones: [
@@ -2386,12 +2391,12 @@
         ],
         extras: { barrels: [[-8, 30], [10, 40], [-20, 220], [20, 470], [-30, 600], [44, 700], [300, 120], [-380, 420], [180, 620]] },
         objectives: [
-          { kind: 'destroy', text: 'DESTROY THE PRESS CONTROLLERS', targets: [['core', -60, BASE + 36, 120, 'PRESS CONTROLLER'], ['core', 220, BASE + 41.7, 80, 'PRESS CONTROLLER'], ['core', -220, BASE + 27.7, 190, 'PRESS CONTROLLER'], ['core', 420, BASE + 35.7, 160, 'PRESS CONTROLLER']] },
+          { kind: 'destroy', text: 'DESTROY THE PRESS CONTROLLERS', ward: 'ring', targets: [['core', -60, BASE + 36, 120, 'PRESS CONTROLLER'], ['core', 220, BASE + 41.7, 80, 'PRESS CONTROLLER'], ['core', -220, BASE + 27.7, 190, 'PRESS CONTROLLER'], ['core', 420, BASE + 35.7, 160, 'PRESS CONTROLLER']] },
           { kind: 'gate', text: 'SHOOT THE LOCKS ON THE FIRST BULKHEAD', gate: 0 },
-          { kind: 'destroy', text: 'DESTROY THE COOLANT PUMPS', targets: [['core', -140, BASE + 21.7, 320, 'COOLANT PUMP'], ['core', 156, BASE + 25.7, 400, 'COOLANT PUMP'], ['core', 376, BASE + 19.7, 300, 'COOLANT PUMP']] },
+          { kind: 'destroy', text: 'DESTROY THE COOLANT PUMPS', ward: 'vent', targets: [['core', -140, BASE + 21.7, 320, 'COOLANT PUMP'], ['core', 156, BASE + 25.7, 400, 'COOLANT PUMP'], ['core', 376, BASE + 19.7, 300, 'COOLANT PUMP']] },
           { kind: 'gate', text: 'SHOOT THE LOCKS ON THE SECOND BULKHEAD', gate: 1 },
           { kind: 'reach', text: 'CLIMB INTO THE INNER CYLINDER', at: [52, BASE + 112, 640], radius: 20 },
-          { kind: 'destroy', text: 'DESTROY THE SPINDLE DYNAMOS', targets: [['core', 0, BASE + 118, 560, 'SPINDLE DYNAMO'], ['core', 256, BASE + 118, 600, 'SPINDLE DYNAMO'], ['core', -256, BASE + 118, 640, 'SPINDLE DYNAMO'], ['core', 472, BASE + 118, 580, 'SPINDLE DYNAMO']] },
+          { kind: 'destroy', text: 'DESTROY THE SPINDLE DYNAMOS', ward: 'lance', targets: [['core', 0, BASE + 118, 560, 'SPINDLE DYNAMO'], ['core', 256, BASE + 118, 600, 'SPINDLE DYNAMO'], ['core', -256, BASE + 118, 640, 'SPINDLE DYNAMO'], ['core', 472, BASE + 118, 580, 'SPINDLE DYNAMO']] },
           { kind: 'exit', text: 'REACH THE END-CAP GATE' },
         ],
         zones: [
@@ -2457,10 +2462,10 @@
             ['hoodoos', 110, null, 60, 1, 11 * WORLD_SCALE], ['hoodoos', -200, null, 200, 2, 12 * WORLD_SCALE], ['hoodoos', 120, null, 380, 3, 9 * WORLD_SCALE], ['hoodoos', -130, null, 540, 4, 10 * WORLD_SCALE],
           ],
           objectives: [
-            { kind: 'destroy', text: 'CAP THE WELLHEADS', targets: wells.map(([x, z]) => ['core', x, BASE + 3.7, z, 'WELLHEAD']) },
+            { kind: 'destroy', text: 'CAP THE WELLHEADS', ward: 'vent', targets: wells.map(([x, z]) => ['core', x, BASE + 3.7, z, 'WELLHEAD']) },
             { kind: 'destroy', text: 'KILL THE SAND CRAWLER', targets: [['warden', -80, 4, 640, 'SAND CRAWLER']] },
             { kind: 'gate', text: 'FORCE THE PUMP STATION DOOR', gate: 0 },
-            { kind: 'destroy', text: 'DESTROY THE PUMP CORES', targets: [['core', 0, -9.3, 656, 'PUMP CORE'], ['core', 40, -9.3, 656, 'PUMP CORE']] },
+            { kind: 'destroy', text: 'DESTROY THE PUMP CORES', ward: 'ring', targets: [['core', 0, -9.3, 656, 'PUMP CORE'], ['core', 40, -9.3, 656, 'PUMP CORE']] },
             { kind: 'exit', text: 'FOLLOW THE PIPELINE OUT OF THE DUNES' },
           ],
           zones: [
@@ -2529,9 +2534,9 @@
           ['rockarch', 0, BASE, 92, 0.05, 5.4 * WORLD_SCALE], ['stackcluster', 74, 31, 642, 0.4, 5.2 * WORLD_SCALE], ['spheretank', -68, 21, 632, 1, 6.5 * WORLD_SCALE],
         ],
         objectives: [
-          { kind: 'destroy', text: 'BLOW THE CRACKING COLUMNS ON THE TERRACES', targets: [['core', -132, 15.7, 212, 'CRACKING COLUMN'], ['core', 126, 12.5, 212, 'CRACKING COLUMN'], ['core', 150, 15.6, 288, 'CRACKING COLUMN']] },
+          { kind: 'destroy', text: 'BLOW THE CRACKING COLUMNS ON THE TERRACES', ward: 'vent', targets: [['core', -132, 15.7, 212, 'CRACKING COLUMN'], ['core', 126, 12.5, 212, 'CRACKING COLUMN'], ['core', 150, 15.6, 288, 'CRACKING COLUMN']] },
           { kind: 'gate', text: 'SHOOT THE LOCKS ON THE FLARE STACK DOOR', gate: 3 },
-          { kind: 'destroy', text: 'PUT OUT THE FLARE BURNERS', targets: [['core', -30, 22.7, 600, 'FLARE BURNER'], ['core', 30, 22.7, 620, 'FLARE BURNER']] },
+          { kind: 'destroy', text: 'PUT OUT THE FLARE BURNERS', ward: 'lob', targets: [['core', -30, 22.7, 600, 'FLARE BURNER'], ['core', 30, 22.7, 620, 'FLARE BURNER']] },
           { kind: 'exit', text: 'REACH THE GATE ON THE STACK' },
         ],
         stairs: [
@@ -2630,7 +2635,7 @@
           { kind: 'reach', text: 'INVESTIGATE THE DOWNED TANKER', at: [140, BASE - 6, 180], radius: 26 },
           { kind: 'destroy', text: 'DESTROY THE COMMS MESA TURRETS', targets: [['sentry', -180, BASE + 20.4, 224], ['sentry', -140, BASE + 20.4, 224], ['sentry', -180, BASE + 20.4, 260], ['sentry', -140, BASE + 20.4, 260]] },
           { kind: 'gate', text: 'SHOOT THE LOCKS ON THE DOME BLAST DOOR', gate: 0 },
-          { kind: 'destroy', text: 'DESTROY THE DOME POWER CORES', targets: [['core', -46, BASE + 3.7, 522, 'POWER CORE'], ['core', 0, BASE + 3.7, 522, 'POWER CORE'], ['core', 46, BASE + 3.7, 522, 'POWER CORE']] },
+          { kind: 'destroy', text: 'DESTROY THE DOME POWER CORES', ward: 'ring', targets: [['core', -46, BASE + 3.7, 522, 'POWER CORE'], ['core', 0, BASE + 3.7, 522, 'POWER CORE'], ['core', 46, BASE + 3.7, 522, 'POWER CORE']] },
           { kind: 'exit', text: 'REACH THE EXTRACTION GATE' },
         ],
         zones: [
@@ -2698,9 +2703,9 @@
           .map(([name, x, y, z]) => [name, x, y, z, 0, 10 * WORLD_SCALE]),
         extras: {},
         objectives: [
-          { kind: 'destroy', text: 'DESTROY THE DRILL RIGS', targets: [['core', -160, 78, 330, 'DRILL RIG'], ['core', 60, 4, 220, 'DRILL RIG'], ['core', 380, 102, 260, 'DRILL RIG'], ['core', -380, 16, 500, 'DRILL RIG']] },
+          { kind: 'destroy', text: 'DESTROY THE DRILL RIGS', ward: 'lob', targets: [['core', -160, 78, 330, 'DRILL RIG'], ['core', 60, 4, 220, 'DRILL RIG'], ['core', 380, 102, 260, 'DRILL RIG'], ['core', -380, 16, 500, 'DRILL RIG']] },
           { kind: 'gate', text: 'FORCE THE REFINERY DOOR', gate: 0 },
-          { kind: 'destroy', text: 'DESTROY THE SMELTER CORES', targets: [['core', 180, -10.3, 500, 'SMELTER CORE'], ['core', 260, -10.3, 500, 'SMELTER CORE'], ['core', 220, -10.3, 560, 'SMELTER CORE']] },
+          { kind: 'destroy', text: 'DESTROY THE SMELTER CORES', ward: 'vent', targets: [['core', 180, -10.3, 500, 'SMELTER CORE'], ['core', 260, -10.3, 500, 'SMELTER CORE'], ['core', 220, -10.3, 560, 'SMELTER CORE']] },
           { kind: 'destroy', text: 'DESTROY THE ORE TUG', targets: [['warden', -200, 40, 640, 'ORE TUG']] },
           { kind: 'exit', text: 'REACH THE BELT GATE' },
         ],
@@ -2805,10 +2810,10 @@
         objectives: [
           { kind: 'destroy', text: 'DESTROY THE HULL TURRETS', targets: [['sentry', -70, 58.7, 330], ['sentry', 70, 54.9, 590], ['sentry', 36, 73.2, 470], ['sentry', -223, 69.6, 420], ['sentry', 223, 7.2, 400]] },
           { kind: 'gate', text: 'SHOOT THE LOCKS ON THE DOCKING PORT', gate: 0 },
-          { kind: 'destroy', text: 'SHUT DOWN LIFE SUPPORT', targets: [['core', -112, -18.3, 342, 'LIFE SUPPORT'], ['core', -126, -14.3, 500, 'LIFE SUPPORT'], ['core', 108, 0, 500, 'LIFE SUPPORT']] },
-          { kind: 'destroy', text: 'DESTROY THE HUB CONTROL CORES', targets: [['core', -36, -16.3, 480, 'CONTROL CORE'], ['core', 36, -16.3, 480, 'CONTROL CORE'], ['core', 0, -16.3, 515, 'CONTROL CORE']] },
+          { kind: 'destroy', text: 'SHUT DOWN LIFE SUPPORT', ward: 'vent', targets: [['core', -112, -18.3, 342, 'LIFE SUPPORT'], ['core', -126, -14.3, 500, 'LIFE SUPPORT'], ['core', 108, 0, 500, 'LIFE SUPPORT']] },
+          { kind: 'destroy', text: 'DESTROY THE HUB CONTROL CORES', ward: 'ring', targets: [['core', -36, -16.3, 480, 'CONTROL CORE'], ['core', 36, -16.3, 480, 'CONTROL CORE'], ['core', 0, -16.3, 515, 'CONTROL CORE']] },
           { kind: 'reach', text: 'TAKE THE COMMAND BRIDGE', at: [0, 4, 630], radius: 18 },
-          { kind: 'destroy', text: 'DESTROY THE REACTOR STABILIZERS', targets: [['core', 60, -120, 450, 'STABILIZER'], ['core', -30, -120, 502, 'STABILIZER'], ['core', -30, -120, 398, 'STABILIZER']] },
+          { kind: 'destroy', text: 'DESTROY THE REACTOR STABILIZERS', ward: 'lance', targets: [['core', 60, -120, 450, 'STABILIZER'], ['core', -30, -120, 502, 'STABILIZER'], ['core', -30, -120, 398, 'STABILIZER']] },
           { kind: 'exit', text: 'REACH THE GATE BEFORE THE REACTOR GOES', escape: 80, start: 'THE REACTOR IS RUNNING AWAY // GET CLEAR OF THE STATION' },
         ],
         zones: [
@@ -2872,9 +2877,9 @@
           ['dunebones', -190, null, 680, 0.6, 10 * WORLD_SCALE],
         ],
         objectives: [
-          { kind: 'destroy', text: 'DESTROY THE RIM BEACONS', targets: [['core', 70, 35.7, 120, 'RIM BEACON'], ['core', -120, 35.7, 300, 'RIM BEACON'], ['core', 110, 35.7, 470, 'RIM BEACON']] },
+          { kind: 'destroy', text: 'DESTROY THE RIM BEACONS', ward: 'lance', targets: [['core', 70, 35.7, 120, 'RIM BEACON'], ['core', -120, 35.7, 300, 'RIM BEACON'], ['core', 110, 35.7, 470, 'RIM BEACON']] },
           { kind: 'reach', text: 'DIVE INTO THE RIFT', at: [-60, -55, 320], radius: 24 },
-          { kind: 'destroy', text: 'DESTROY THE BUNKER GENERATORS', targets: [['core', 12, -64.3, 442, 'GENERATOR'], ['core', 28, -64.3, 442, 'GENERATOR']] },
+          { kind: 'destroy', text: 'DESTROY THE BUNKER GENERATORS', ward: 'ring', targets: [['core', 12, -64.3, 442, 'GENERATOR'], ['core', 28, -64.3, 442, 'GENERATOR']] },
           { kind: 'chase', text: 'CATCH THE CROWN COURIER IN THE RIFT', targets: [['courier', 0, -20, 200, 'CROWN COURIER']],
             path: [[4, -26, 20], [30, -26, 80], [-40, -28, 200], [-60, -28, 320], [20, -28, 440], [60, -28, 560], [0, -30, 690]],
             start: 'A COURIER IS RUNNING FOR THE CROWN WITH THE BUNKER\'S LOG // RUN IT DOWN',
@@ -2936,9 +2941,9 @@
           gates: [[-12, 572, 12, 576, 'south', 'chain'], [180, 440, 192, 444, 'south', 'secret']],
           extras: {},
           objectives: [
-            { kind: 'destroy', text: 'BREAK THE SHIELD EMITTERS', targets: emitters.map(([x, z, h]) => ['core', x, BASE + h + 1.7, z, 'SHIELD EMITTER']) },
+            { kind: 'destroy', text: 'BREAK THE SHIELD EMITTERS', ward: 'ring', targets: emitters.map(([x, z, h]) => ['core', x, BASE + h + 1.7, z, 'SHIELD EMITTER']) },
             { kind: 'gate', text: 'FORCE THE CITADEL GATE', gate: 0 },
-            { kind: 'destroy', text: 'KILL THE CORE LOCKS', targets: [['core', -40, -3, 622, 'CORE LOCK'], ['core', 40, -3, 622, 'CORE LOCK']] },
+            { kind: 'destroy', text: 'KILL THE CORE LOCKS', ward: 'ring lance', targets: [['core', -40, -3, 622, 'CORE LOCK'], ['core', 40, -3, 622, 'CORE LOCK']] },
             { kind: 'exit', text: 'TAKE THE SHAFT DOWN TO THE CORE' },
           ],
           zones: [
@@ -3002,7 +3007,7 @@
         lasers: [[-200, 380, -184, 380, 10, 20.3, 3.2, 0]],
         extras: {},
         objectives: [
-          { kind: 'destroy', text: 'DESTROY THE CORE FEEDERS', targets: [[36, 216], [-36, 216], [0, 180], [0, 252]].map(([x, z]) => ['core', x, 4, z, 'CORE FEEDER']) },
+          { kind: 'destroy', text: 'CUT ALL FOUR CORE FEEDERS TOGETHER', chain: 14, targets: [[36, 216], [-36, 216], [0, 180], [0, 252]].map(([x, z]) => ['core', x, 4, z, 'CORE FEEDER']) },
           { kind: 'destroy', text: 'DESTROY THE SHIELD PYLONS', targets: [['pylon', -52, 1, 468], ['pylon', 52, 1, 468], ['pylon', -52, 1, 500], ['pylon', 52, 1, 500]] },
           { kind: 'destroy', text: 'DESTROY THE OMEGA SENTINEL', targets: [['sentinel', 0, 12, 484, 'OMEGA SENTINEL']], done: 'SENTINEL DOWN // THE SONG CONTINUES // IT COMES FROM INSIDE THE VOID // GET OUT' },
           { kind: 'exit', text: 'REACH THE ESCAPE GATE PAST THE THRONE' },
@@ -3063,7 +3068,7 @@
           dressing: [...forks, ...buoys.map(([x, y, z], k) => ['veilbuoy', x, y, z, k * 0.7]), ['veilshrine', 300, 0, 420, 0]].map(([name, x, y, z, yaw, size = 10]) => [name, x, y, z, yaw, size * WORLD_SCALE]),
           extras: {},
           objectives: [
-            { kind: 'destroy', text: 'DESTROY THE VEIL BUOYS', targets: buoys.map(([x, y, z]) => ['core', x, y, z, 'VEIL BUOY']) },
+            { kind: 'destroy', text: 'DESTROY THE VEIL BUOYS', ward: 'lance', targets: buoys.map(([x, y, z]) => ['core', x, y, z, 'VEIL BUOY']) },
             { kind: 'destroy', text: 'KILL THE MINELAYERS', targets: layers.map(([x, y, z]) => ['miner', x, y, z, 'MINELAYER']) },
             { kind: 'defend', text: 'GUARD THE REQUIEM THROUGH THE VEIL', from: [0, 24, 0], to: [0, 24, 670], seconds: 95,
               waves: [[8, 'drone', 4], [20, 'phantom', 2], [30, 'skimmer', 4], [42, 'hunter', 5], [54, 'lancer', 2], [62, 'drone', 5], [74, 'hunter', 5], [80, 'skimmer', 3]],
@@ -3143,7 +3148,7 @@
           { kind: 'core', at: [30, -30, 250], axis: [0.4, 0, 1], radius: 3.5, inner: 0, length: 20, speed: 2, materials: ['wallPipes', null, 'crown'] },
         ],
         objectives: [
-          { kind: 'destroy', text: 'FOLLOW THE SIGNAL DOWN // DESTROY ITS RELAYS', targets: [['core', -80, 26.7, 150, 'SIGNAL RELAY'], ['core', 76, 6.7, 200, 'SIGNAL RELAY'], ['core', 8, -13.3, 182, 'SIGNAL RELAY'], ['core', -48, -25.3, 240, 'SIGNAL RELAY']] },
+          { kind: 'destroy', text: 'FOLLOW THE SIGNAL DOWN // DESTROY ITS RELAYS', ward: 'ring', targets: [['core', -80, 26.7, 150, 'SIGNAL RELAY'], ['core', 76, 6.7, 200, 'SIGNAL RELAY'], ['core', 8, -13.3, 182, 'SIGNAL RELAY'], ['core', -48, -25.3, 240, 'SIGNAL RELAY']] },
           { kind: 'gate', text: 'SHOOT THE LOCKS ON THE DEEP TUNNEL', gate: 2 },
           { kind: 'reach', text: 'RIDE THE UPDRAFT TO THE LANDING', at: [0, 43, 442], radius: 22 },
           { kind: 'exit', text: 'REACH THE GATE ABOVE THE SKYWELL' },
@@ -3433,9 +3438,9 @@
         objectives: [
           { kind: 'destroy', text: 'DOUSE THE NEAR-SHORE LANTERNS', targets: [['core', -312, BASE + 30, 140, 'VOID LANTERN'], ['core', 276, BASE + 30, 196, 'VOID LANTERN']] },
           { kind: 'reach', text: 'CROSS THE SUNLESS SEA', at: [0, BASE + 10, 380], radius: 22 },
-          { kind: 'destroy', text: 'DOUSE THE FAR-SHORE LANTERNS', targets: [['core', -336, BASE + 36, 568, 'VOID LANTERN'], ['core', 364, BASE + 36, 624, 'VOID LANTERN']] },
+          { kind: 'destroy', text: 'DOUSE THE FAR-SHORE LANTERNS', ward: 'lance', targets: [['core', -336, BASE + 36, 568, 'VOID LANTERN'], ['core', 364, BASE + 36, 624, 'VOID LANTERN']] },
           { kind: 'gate', text: 'OPEN THE DROWNED SHRINE', gate: 0 },
-          { kind: 'destroy', text: 'SILENCE THE ECHO CORES', targets: [['core', -24, BASE + 6, 460, 'ECHO CORE'], ['core', 24, BASE + 6, 460, 'ECHO CORE'], ['core', 0, BASE + 6, 430, 'ECHO CORE']] },
+          { kind: 'destroy', text: 'SILENCE THE ECHO CORES BEFORE THEY ANSWER', chain: 9, targets: [['core', -24, BASE + 6, 460, 'ECHO CORE'], ['core', 24, BASE + 6, 460, 'ECHO CORE'], ['core', 0, BASE + 6, 430, 'ECHO CORE']] },
           { kind: 'exit', text: 'REACH THE GATE ON THE FAR SHORE' },
         ],
         zones: [
@@ -3551,10 +3556,10 @@
         return {
           name: 'VOID-2B', title: 'SUNCATCHER', music: 'canyon', music2: 'ascent', top: 140, start: [0, -4, -24], yaw: 0, exit: [0, -1, 700, true],
           since: 'episodes', moon: { radius: 900 }, roof: 'floorPlate', ceiling: 'wallTech', tint: [1.04, 0.98, 1.02],
-          brief: 'SHATTER THE FOCUS LENSES AMONG THE MIRRORS',
-          // The lenses gather the mirrors' light into the beam tower, and the emitter throws it on to the foundries.
-          feeds: [{ title: 'FOCUS LENS', to: [0, BASE + 100, 590], color: [1.3, 1.0, 0.6], width: 2 },
-            { title: 'BEAM EMITTER', to: [0, 900, 1500], color: [1.3, 1.05, 0.7], width: 5 }],
+          brief: 'TURN THE STOLEN SUNLIGHT ON THE BEAM TOWER',
+          // The great collector throws the mirrors' light on to the lenses (see its first goal), and the emitter in the beam tower
+          // throws it on to the foundries.
+          feeds: [{ title: 'BEAM EMITTER', to: [0, 900, 1500], color: [1.3, 1.05, 0.7], width: 5 }],
           sky: { zenith: [0.006, 0.0, 0.02], fog: [0.09, 0.045, 0.08], sun: [1.6, 0.95, 0.6], sunDir: [-0.12, 0.26, 0.94], fogGlow: [0.36, 0.16, 0.06], ambient: [0.32, 0.26, 0.42], bounce: [0.26, 0.16, 0.16],
             nebula: { a: [0.14, 0.06, 0.34], b: [0.8, 0.34, 0.14], glow: [1.0, 0.68, 0.36], strength: 0.45, dust: 1, cities: 1, planet: [0.44, 0.34, 0.84, 0.3] },
             range: { height: 0.08, rough: 6, haze: 0.08, rock: [0.42, 0.3, 0.34] } },
@@ -3585,7 +3590,7 @@
             [-60, 620, 3, 26], [70, 560, 3, 30], [-120, 560, 4, 34], [130, 650, 3, 24]],
           stairs: [], blocks: [], girders: [],
           spinners: [{ kind: 'ring', at: [0, BASE + 104, 590], axis: [0, 1, 0], radius: 28, inner: 24, length: 3, speed: 0.4, materials: ['crystal', 'crystal', 'crystal'] }],
-          gates: [[-6, 566, 6, 570, 'south', 'chain'], [196, 600, 204, 604, 'south', 'cracked']],
+          gates: [[-6, 566, 6, 570, 'south', 'beam'], [196, 600, 204, 604, 'south', 'cracked']],
           extras: {},
           dressing: [
             // The lenses' pylons, the beam tower's blades, the listening dish, and the great collector standing over the horizon.
@@ -3593,9 +3598,9 @@
             ['bigdish', 126, BASE, 524, 2.4, 8 * WORLD_SCALE], ['launcharch', 0, BASE + 1, 700, 0, 7.6 * WORLD_SCALE], ...clad(180, 600, 220, 636, BASE, BASE + 14, 18, [[200, 600, 9]]), ['roofplant', 200, BASE + 14, 620, 0, 6 * WORLD_SCALE],
           ],
           objectives: [
-            { kind: 'destroy', text: 'SHATTER THE FOCUS LENSES', targets: lenses.map(([x, z]) => ['core', x, BASE + 41, z, 'FOCUS LENS']) },
-            { kind: 'gate', text: 'OPEN THE BEAM TOWER', gate: 0 },
-            { kind: 'destroy', text: 'DESTROY THE BEAM EMITTER', targets: [['core', 0, BASE + 5.7, 590, 'BEAM EMITTER']] },
+            { kind: 'beam', text: 'TURN THE BEAM ON ITS OWN TOWER', from: [0, BASE + 150, 900], to: [-14, BASE + 56, 572], gate: 0, turns: [2, 1, 3, 2],
+              targets: [0, 1, 3, 2].map(k => ['core', lenses[k][0], BASE + 41, lenses[k][1], 'FOCUS LENS']), start: 'THE BEAM FALLS ON THE FIRST LENS // SHOOT IT TO TURN IT // FOLLOW THE LIGHT', done: 'THEIR OWN SUNLIGHT HAS CUT THE TOWER OPEN // FINISH THE EMITTER INSIDE' },
+            { kind: 'destroy', text: 'DESTROY THE BEAM EMITTER', ward: 'ring lance', targets: [['core', 0, BASE + 5.7, 590, 'BEAM EMITTER']] },
             { kind: 'exit', text: 'REACH THE GATE BEYOND THE TOWER' },
           ],
           zones: [
@@ -3662,8 +3667,8 @@
           [-16, 520, 16, 524, 'south', 'chain'], [104, 336, 108, 352, 'west', 'chain'], [224, 236, 240, 240, 'north', 'cracked']],
         lasers: [[-12, 256, 12, 256, 42.8, 53.2, 3, 0], [-12, 276, 12, 276, 42.8, 53.2, 3, 1.5], [122, 336, 122, 352, 10, 20.3, 3.2, 0]],
         objectives: [
-          { kind: 'destroy', text: 'WRECK THE SMELTING CORES IN THE ATRIUM', targets: [['core', -60, 10.7, 176, 'SMELTING CORE'], ['core', 60, 26.7, 160, 'SMELTING CORE'], ['core', 0, 42.7, 224, 'SMELTING CORE']] },
-          { kind: 'destroy', text: 'DESTROY THE CRUCIBLE CORES', targets: [['core', -20, 38.7, 330, 'CRUCIBLE CORE'], ['core', 20, 38.7, 358, 'CRUCIBLE CORE']] },
+          { kind: 'destroy', text: 'WRECK THE SMELTING CORES IN THE ATRIUM', ward: 'vent lob', targets: [['core', -60, 10.7, 176, 'SMELTING CORE'], ['core', 60, 26.7, 160, 'SMELTING CORE'], ['core', 0, 42.7, 224, 'SMELTING CORE']] },
+          { kind: 'destroy', text: 'DESTROY THE CRUCIBLE CORES', ward: 'ring', targets: [['core', -20, 38.7, 330, 'CRUCIBLE CORE'], ['core', 20, 38.7, 358, 'CRUCIBLE CORE']] },
           { kind: 'reach', text: 'FIND THE BERTH IN THE MEGA FORGE', at: [0, 54, 626], radius: 14, done: 'THE BERTH IS EMPTY // WHATEVER WAS BUILT HERE HAS ALREADY LEFT' },
           { kind: 'exit', text: 'PICK UP THE TRAIL AT THE LAUNCH CRADLE' },
         ],
@@ -3757,8 +3762,8 @@
         dressing: [[-30, 724], [-30, 740], [30, 724], [30, 740], [-18, 748], [18, 748]].map(([x, z]) => ['console', x, BASE + 15.7, z, x < 0 ? Math.PI / 2 : -Math.PI / 2]),
         objectives: [
           { kind: 'gate', text: 'SHOOT THE DOCKING CLAMP LOCKS', gate: 0 },
-          { kind: 'destroy', text: 'DESTROY THE GRAVITY GOVERNORS', targets: [['core', -80, BASE - 0.3, 400, 'GOVERNOR'], ['core', 80, BASE - 0.3, 400, 'GOVERNOR'], ['core', 0, BASE - 30.3, 467, 'GOVERNOR']] },
-          { kind: 'destroy', text: 'DESTROY THE REACTOR REGULATORS', targets: [['core', 0, BASE + 7.7, 660, 'REGULATOR'], ['core', -60, BASE + 7.7, 556, 'REGULATOR'], ['core', 60, BASE + 7.7, 556, 'REGULATOR']] },
+          { kind: 'destroy', text: 'DESTROY THE GRAVITY GOVERNORS', ward: 'ring lance', targets: [['core', -80, BASE - 0.3, 400, 'GOVERNOR'], ['core', 80, BASE - 0.3, 400, 'GOVERNOR'], ['core', 0, BASE - 30.3, 467, 'GOVERNOR']] },
+          { kind: 'destroy', text: 'DESTROY THE REACTOR REGULATORS', ward: 'vent lance', targets: [['core', 0, BASE + 7.7, 660, 'REGULATOR'], ['core', -60, BASE + 7.7, 556, 'REGULATOR'], ['core', 60, BASE + 7.7, 556, 'REGULATOR']] },
           { kind: 'exit', text: 'REACH THE BRIDGE GATE BEFORE THE ARK BLOWS', escape: 40, start: 'NOTHING IS HOLDING THE REACTOR BACK NOW // GET TO THE BRIDGE' },
         ],
         zones: [
@@ -3816,7 +3821,7 @@
           objectives: [
             { kind: 'scan', text: 'LISTEN FOR THE RECORDER AMONG THE WRECKS', at: [0, 30, 210], radius: 26, hold: 8,
               done: 'A RECORDER IS STILL CALLING FROM INSIDE THE GREAT WRECK // THE WARD BEACONS ARE JAMMING IT' },
-            { kind: 'destroy', text: 'DESTROY THE WARD BEACONS', targets: husks.map(([x, z]) => ['core', x, 27.7, z, 'WARD BEACON']) },
+            { kind: 'destroy', text: 'DESTROY THE WARD BEACONS', ward: 'ring', targets: husks.map(([x, z]) => ['core', x, 27.7, z, 'WARD BEACON']) },
             { kind: 'gate', text: 'FORCE THE DOCK ON THE GREAT WRECK', gate: 0 },
             { kind: 'reach', text: 'SEARCH THE GREAT WRECK\'S HOLD', at: [0, 0, 400], radius: 30,
               done: 'A FLIGHT RECORDER IN THE HOLD // ITS CREW HEARD THE CHORD TOO // THE TRAIL ENDS AT THE ARCHIVE' },
@@ -3886,7 +3891,7 @@
         ],
         extras: {},
         objectives: [
-          { kind: 'destroy', text: 'DESTROY THE DATA CORES THAT SEAL THE ARCHIVE', targets: [['core', 196, -5, 228, 'LOW EAST SEAL'], ['core', -148, 15, 300, 'WEST SEAL'], ['core', 148, 31, 160, 'HIGH EAST SEAL']] },
+          { kind: 'destroy', text: 'DESTROY THE DATA CORES THAT SEAL THE ARCHIVE', ward: 'ring lance', targets: [['core', 196, -5, 228, 'LOW EAST SEAL'], ['core', -148, 15, 300, 'WEST SEAL'], ['core', 148, 31, 160, 'HIGH EAST SEAL']] },
           { kind: 'reach', text: 'READ THE ARCHIVE IN THE ORACLE', at: [0, 30, 636], radius: 16,
             done: 'THE ARCHIVE // 312 SILENCED WORLDS // EACH FOUND WHEN THE HERALD HEARD ITS FIRST RADIO VOICES // THE LATEST: EARTH' },
           { kind: 'exit', text: 'TAKE THE GATE ON THE ORACLE\'S DAIS' },
@@ -3976,7 +3981,7 @@
           ...clad(-40, 636, 40, 708, BASE, 26, 24, [[0, 636, 60], [0, 708, 60]]),
         ],
         objectives: [
-          { kind: 'destroy', text: 'DESTROY THE TUNING CORES OF THE ARRAY', targets: [['core', 156, 52, 205, 'TUNING CORE'], ['core', -180, -3, 308, 'TUNING CORE'], ['core', 25, 8, 480, 'TUNING CORE']] },
+          { kind: 'destroy', text: 'BREAK THE ARRAY BEFORE IT RETUNES', chain: 45, targets: [['core', 156, 52, 205, 'TUNING CORE'], ['core', -180, -3, 308, 'TUNING CORE'], ['core', 25, 8, 480, 'TUNING CORE']] },
           { kind: 'exit', text: 'REACH THE GATE IN THE HANGAR' },
         ],
         zones: [
@@ -4039,7 +4044,7 @@
             ['veilfork', -430, 60, 960, 0.5, 24], ['veilfork', 460, 80, 900, -0.6, 22],
           ],
           objectives: [
-            { kind: 'destroy', text: 'SILENCE THE CHOIR TONES', targets: spires.map(([x, z, h]) => ['core', x, BASE + h + 7, z, 'CHOIR TONE']) },
+            { kind: 'destroy', text: 'SILENCE THE CHOIR TONES', ward: ['ring', 'lance', ''], targets: spires.map(([x, z, h]) => ['core', x, BASE + h + 7, z, 'CHOIR TONE']) },
             { kind: 'exit', text: 'FOLLOW THE SILENCE TO THE HEART' },
           ],
           zones: [
@@ -4831,7 +4836,7 @@
     // Arena foes toughen with the waves instead.
     // The first bosses, and the first courier, are met with the early cannons.
     const EARLY_EASE = { keeper: 0.67, overseer: 0.42, queen: 0.5 };
-    const toughness = (type) => arena ? (ENEMY_TYPES[type].boss ? 0.55 : 1) + arena.wave * 0.035 : type === 'courier' && levelIndex < 12 ? 0.6 : EARLY_EASE[type] ? EARLY_EASE[type] : ENEMY_TYPES[type].boss || ['pylon', 'node', 'relay', 'egg', 'core', 'mite', 'mine'].includes(type) ? 1 : 1 + 1.35 * levelIndex / (LEVELS.length - 1);
+    const toughness = (type) => arena ? (ENEMY_TYPES[type].boss ? 0.55 : 1) + arena.wave * 0.035 : type === 'courier' && levelIndex < 12 ? 0.6 : EARLY_EASE[type] ? EARLY_EASE[type] : type === 'core' ? 1 + 4 * levelIndex / (LEVELS.length - 1) : ENEMY_TYPES[type].boss || ['pylon', 'node', 'relay', 'egg', 'mite', 'mine'].includes(type) ? 1 : 1 + 1.35 * levelIndex / (LEVELS.length - 1);
     // The sentinel cannot be hurt while any of its shield pylons stand.
     const pylonsLeft = () => enemies.filter(e => e.type === 'pylon' && e.hp > 0).length;
     // wrecks: fuel vats and pumps left burning where they were destroyed.
@@ -4907,6 +4912,7 @@
       if (goal.kind === 'survive') { const left = enemies.filter(e => e.hp > 0); return left.length && left.length <= 3 && !arena?.queue.length ? left[0].position : null; }
       if (goal.kind === 'reach' || goal.kind === 'scan') return goal.at;
       if (goal.kind === 'defend') return requiem && requiem.at;
+      if (goal.kind === 'beam') return goal.enemies.find(lens => lens.turns > 0)?.position || goal.to;
       if (goal.kind === 'gate') { const gate = gates[goal.gate]; return [(gate.x0 + gate.x1) / 2, (gate.door.y0 + gate.door.y1) / 2, (gate.z0 + gate.z1) / 2]; }
       if (goal.kind === 'exit') return exitCenter();
       let best = null, bestGap = Infinity;
@@ -4922,7 +4928,7 @@
       if (!goal) return '';
       if (goal.kind === 'survive') return arena ? `WAVE ${Math.max(1, arena.wave)} // ${enemies.filter(e => e.hp > 0).length + arena.queue.length} HOSTILES` : '';
       const left = goal.enemies.filter(e => e.hp > 0).length, spot = objectiveSpot();
-      return `OBJECTIVE ${objectiveIndex + 1}/${objectives.length} // ${goal.text}${goal.kind === 'destroy' && goal.enemies.length > 1 ? ` (${left} LEFT)` : goal.held ? ` (${Math.round(goal.held / goal.hold * 100)}%)` : ''}` +
+      return `OBJECTIVE ${objectiveIndex + 1}/${objectives.length} // ${goal.text}${goal.kind === 'destroy' && goal.enemies.length > 1 ? ` (${left} LEFT)` : goal.kind === 'beam' && lensesLeft(goal) ? ` (${lensesLeft(goal)} LEFT)` : goal.held ? ` (${Math.round(goal.held / goal.hold * 100)}%)` : ''}` +
         (spot ? ` // ${Math.round(Math.hypot(...gapBetween(spot, ship.position)))} M` : '');
     }
     function updateObjectives() {
@@ -4931,6 +4937,7 @@
       const done = goal.kind === 'reach' ? Math.hypot(...gapBetween(goal.at, ship.position)) < goal.radius
         : goal.kind === 'scan' ? goal.held >= goal.hold
         : goal.kind === 'defend' ? !!requiem && requiem.t >= 1
+        : goal.kind === 'beam' ? !!goal.cut
         : goal.kind === 'chase' ? goal.enemies.every(e => e.hp <= 0)
         : goal.kind === 'destroy' ? goal.enemies.every(e => e.hp <= 0)
         : goal.kind === 'gate' ? gates[goal.gate].opening : false;
@@ -4969,6 +4976,287 @@
       if (goal.escape) { escapeLeft = goal.escape; escapeBlast = 1; playAlarm(); }
       if (goal.kind === 'chase' || goal.kind === 'defend' || goal.dormant || goal.escape) takeCheckpoint();
       if (goal.start) notice(goal.start, Math.max(5, goal.start.length / 12), true);
+    }
+    // ---- Machines that defend themselves -----------------------------------------------------------------------------------
+    const wardFor = (goal, k) => { const ward = Array.isArray(goal.ward) ? goal.ward[k % goal.ward.length] : goal.ward; return ward ? ward.split(' ') : null; };
+    // A stunned machine's defences are down with it.
+    const warded = (enemy, kind) => !!enemy.ward && enemy.hp > 0 && enemy.ward.includes(kind) && !(enemy.stun > 0);
+    const WARD_TIPS = {
+      ring: 'SHIELD RING // SHOOT THROUGH THE GAP AS IT COMES ROUND, OR FROM ABOVE', vent: 'SEALED MACHINE // HIT IT WHILE IT VENTS',
+      lance: 'DEFENCE GUN // KEEP MOVING WHEN ITS RED BEAM FINDS YOU', lob: 'IT THROWS THINGS // SHOOT THEM DOWN OR KEEP MOVING',
+    };
+    // The ring: a wall standing round the machine and turning, which covers `ringHalf` radians either side of its heading. It
+    // covers a little more of the way round in later sectors, and leaves the top open.
+    const RING_RADIUS = 6.2, RING_HIGH = 4.6;
+    const ringHalf = () => 1.7 + 0.45 * levelIndex / (LEVELS.length - 1);
+    const ringHeading = (enemy) => enemy.phase + time * 0.55;
+    function ringStops(enemy, a, b) {
+      const from = gapBetween(a, enemy.position), step = sub(b, a);
+      const A = step[0] * step[0] + step[2] * step[2], B = from[0] * step[0] + from[2] * step[2], C = from[0] * from[0] + from[2] * from[2] - RING_RADIUS * RING_RADIUS;
+      const root = B * B - A * C;
+      if (C <= 0 || B >= 0 || root < 0) return null;
+      const t = (-B - Math.sqrt(root)) / A;
+      if (t > 1) return null;
+      const at = add(from, mul(step, t)), round = Math.atan2(at[0], at[2]) - ringHeading(enemy);
+      if (Math.abs(at[1]) > RING_HIGH || Math.abs(Math.atan2(Math.sin(round), Math.cos(round))) > ringHalf()) return null;
+      return add(a, mul(step, t));
+    }
+    // The vents: open for a bit more than half of each round, the machines of a goal taking turns.
+    const VENT_ROUND = 6.2, VENT_OPEN = 0.58;
+    const ventTurn = (enemy) => (time / VENT_ROUND + enemy.ventAt) % 1;
+    const sealedUp = (enemy) => warded(enemy, 'vent') && ventTurn(enemy) > VENT_OPEN;
+    const LOB_DROP = 14;
+    function updateWard(enemy, dt) {
+      enemy.guardFlash = Math.max(0, (enemy.guardFlash || 0) - dt * 4);
+      if (destroyed || masked()) { enemy.wardCharge = 0; return; }
+      const to = gapBetween(ship.position, enemy.position), far = Math.hypot(...to), seen = far < 95 && canSee(enemy);
+      if (seen && far < 75) for (const kind of enemy.ward) if (!save.seen?.includes(kind)) {
+        save.seen = [...(save.seen || []), kind]; writeSave(); notice(WARD_TIPS[kind], 4.5); break;
+      }
+      enemy.wardWait -= dt;
+      if (warded(enemy, 'lance')) {
+        if (enemy.wardCharge > 0) {
+          enemy.aimPoint = add(enemy.aimPoint, mul(sub(ship.position, enemy.aimPoint), Math.min(1, dt * 1.7)));
+          if (!seen) enemy.wardCharge = 0;
+          else if ((enemy.wardCharge -= dt) <= 0) { shooter = enemy; fireBolt(enemy.position.slice(), normalize(sub(enemy.aimPoint, enemy.position)), 105, 12, { kind: 'lance', life: 2.5 }); playLance(far); }
+        } else if (seen && far > 9 && enemy.wardWait <= 0) {
+          enemy.wardCharge = 1.25; enemy.aimPoint = ship.position.slice(); enemy.wardWait = 4.2 + Math.random() * 1.6; playCharge(far);
+        }
+      } else if (warded(enemy, 'lob') && seen && far > 14 && enemy.wardWait <= 0) {
+        // Thrown in an arc at where the ship is heading, so holding a course is what gets it hit.
+        const from = [3.4, -3.4, 0].map(up => add(enemy.position, [0, up, 0])).find(p => freeAt(...p, 1)) || enemy.position.slice(), t = clamp(far / 36, 0.8, 2.6), aim = add(ship.position, mul(shipVelocity, t * 0.7));
+        const velocity = mul(sub(aim, from), 1 / t); velocity[1] += LOB_DROP * t / 2;
+        enemyMissiles.push({ position: from, velocity, life: 6, lob: true, spin: Math.random() * 6, hot: enemy.look === 'burner' || enemy.look === 'pump' });
+        enemy.wardWait = 3.1 + Math.random() * 1.2; playMissileLaunch(0.5);
+      }
+    }
+    // ---- Chains: the first machine down starts a clock, and if it runs out before the last is, they all start up again. Each
+    // time that happens the next try gets longer.
+    function updateChain(goal, dt) {
+      const down = goal.enemies.filter(e => e.hp <= 0), left = goal.enemies.length - down.length;
+      if (!down.length || !left) { goal.chainLeft = 0; return; }
+      if (!goal.chainLeft) {
+        goal.chainFull = goal.chainLeft = goal.chain + (goal.slips || 0) * 5;
+        notice(`CHAIN STARTED // DESTROY THE ${left > 1 ? `OTHER ${left}` : 'OTHER ONE'} IN ${goal.chainFull} SECONDS`, 3); playAlarm();
+      }
+      const before = goal.chainLeft;
+      goal.chainLeft = Math.max(0, goal.chainLeft - dt);
+      if (goal.chainLeft < 5 && Math.ceil(goal.chainLeft) !== Math.ceil(before)) playPower(1100, 1000, 0.12);
+      if (goal.chainLeft > 0) return;
+      goal.slips = (goal.slips || 0) + 1; kills = Math.max(0, kills - down.length);
+      const here = (e) => (o) => Math.hypot(...sub(o.position, e.position)) < 3;
+      for (const enemy of down) {
+        enemy.hp = enemy.maxHp; enemy.flash = 1; enemy.stun = 0;
+        for (const list of [husks, wrecks]) { const k = list.findIndex(here(enemy)); if (k >= 0) list.splice(k, 1); }
+        sparks(enemy.position, 26, [0.5, 1.0, 0.8], 18);
+      }
+      notice(`TOO SLOW // THEY HAVE STARTED UP AGAIN // YOU HAVE LONGER THIS TIME`, 4); playPower(300, 120, 0.6);
+    }
+    // ---- Sleepers: once the ship is among them a clock runs, and whatever is still in its pod when it stops gets up and fights.
+    function updateWaking(goal, dt) {
+      const asleep = goal.enemies.filter(e => e.hp > 0);
+      if (!asleep.length) return;
+      if (!goal.wakeLeft) {
+        if (asleep.length === goal.enemies.length && !asleep.some(e => Math.hypot(...gapBetween(e.position, ship.position)) < 80 && canSee(e))) return;
+        goal.wakeLeft = goal.wake; notice(`THEY ARE STIRRING // ${goal.wake} SECONDS BEFORE THEY WAKE`, 3); playAlarm();
+      }
+      const before = goal.wakeLeft;
+      goal.wakeLeft = Math.max(0, goal.wakeLeft - dt);
+      if (goal.wakeLeft < 5 && Math.ceil(goal.wakeLeft) !== Math.ceil(before)) playPower(1100, 1000, 0.12);
+      if (goal.wakeLeft > 0) return;
+      for (const enemy of asleep) {
+        enemy.hp = 0;
+        explosions.push({ position: enemy.position.slice(), life: 0.65, scale: 0.7 }); sparks(enemy.position, 24, [0.6, 0.95, 1.3], 18);
+        for (const x of [-2.5, 2.5]) { const spot = add(enemy.position, [x, 3, 0]); summon('drone', freeAt(...spot, 1.5) ? spot : enemy.position.slice(), null); }
+      }
+      goal.escaped = true; playExplosionSound(); playAlarm();
+    }
+    // ---- The stolen sun: light falls on the first lens, and each lens throws it on. One not yet set throws it out over the
+    // field, sweeping round a step with every hit; set right it locks, and the light goes on to the next. Whatever stands in
+    // the beam burns, the swarm's fighters first of all. When the last is set the light falls on `to` and cuts it open.
+    const LENS_STEP = 1.15;
+    const lensesLeft = (goal) => goal.enemies.filter(lens => lens.turns > 0).length;
+    function beamPath(goal) {
+      const points = [goal.from];
+      for (let k = 0; k < goal.enemies.length; k++) {
+        const lens = goal.enemies[k], off = (lens.turns + (lens.swing || 0)) * LENS_STEP;
+        points.push(lens.position);
+        if (off < 0.001) continue;
+        const next = goal.enemies[k + 1]?.position || goal.to, right = normalize(sub(next, lens.position)), c = Math.cos(off), s = Math.sin(off);
+        const way = normalize([right[0] * c + right[2] * s, -0.06, -right[0] * s + right[2] * c]);
+        let reach = 12;
+        while (reach < 420 && freeAt(...add(lens.position, mul(way, reach)))) reach += 6;
+        points.push(add(lens.position, mul(way, reach)));
+        return points;
+      }
+      points.push(goal.to);
+      return points;
+    }
+    function turnLens(enemy) {
+      const goal = objectives.find(g => g.kind === 'beam'), k = goal.enemies.indexOf(enemy);
+      if (enemy.swing > 0.15) return;
+      if (!enemy.turns) { registerHit('THIS LENS IS SET', 'block'); return; }
+      if (goal.enemies.slice(0, k).some(lens => lens.turns > 0 || lens.swing > 0.15)) { registerHit('NO LIGHT IN THIS LENS YET // FOLLOW THE BEAM', 'block'); return; }
+      enemy.turns--; enemy.swing = 1; enemy.flash = 1;
+      registerHit(enemy.turns ? 'LENS TURNED // AGAIN' : 'LENS SET // FOLLOW THE BEAM', enemy.turns ? 'hit' : 'kill');
+      sparks(enemy.position, 16, [1.0, 0.8, 0.4], 16); playPower(enemy.turns ? 500 : 700, enemy.turns ? 800 : 1500, 0.5);
+    }
+    function updateBeam(goal, dt) {
+      for (const lens of goal.enemies) lens.swing = Math.max(0, (lens.swing || 0) - dt * 0.9);
+      const points = beamPath(goal), landed = points.length === goal.enemies.length + 2 && points[points.length - 1] === goal.to;
+      const reach = (p) => { let least = Infinity; for (let k = 0; k + 1 < points.length; k++) { const leg = sub(points[k + 1], points[k]), t = clamp(dot(sub(p, points[k]), leg) / dot(leg, leg), 0, 1); least = Math.min(least, Math.hypot(...sub(p, add(points[k], mul(leg, t))))); } return least; };
+      if ((goal.scorch = (goal.scorch || 0) - dt) <= 0) {
+        goal.scorch = 0.15;
+        for (const enemy of enemies) {
+          if (enemy.hp <= 0 || enemy.type === 'core' || enemy.dormant || reach(enemy.position) > ENEMY_TYPES[enemy.type].radius + 2) continue;
+          sparks(enemy.position, 4, [1.0, 0.75, 0.3], 12);
+          if (enemy.hp > 4) { enemy.hp -= 4; enemy.flash = 1; } else hurtEnemy(enemy, 999, true);
+        }
+      }
+      if ((goal.singe = (goal.singe || 0) - dt) <= 0 && reach(ship.position) < 2.4) { goal.singe = 0.5; damage(8, 'STOLEN SUNLIGHT'); }
+      if (!landed) { goal.burn = 0; return; }
+      if (!goal.burn) { notice('THE BEAM IS ON THE TOWER // IT IS CUTTING THROUGH', 3); playAlarm(); }
+      const before = goal.burn || 0;
+      goal.burn = before + dt; trauma = Math.max(trauma, 0.12 + goal.burn * 0.07);
+      sparks(goal.to, 2, [1.0, 0.7, 0.3], 26);
+      if (Math.floor(before * 2.5) !== Math.floor(goal.burn * 2.5)) { explosions.push({ position: add(goal.to, [(Math.random() - 0.5) * 14, (Math.random() - 0.5) * 40, (Math.random() - 0.5) * 14]), life: 0.65, scale: 1 + goal.burn * 0.4 }); playExplosionSound(); }
+      if (goal.burn < 3.4) return;
+      goal.cut = true; kills += goal.enemies.length;
+      for (const lens of goal.enemies) { lens.hp = 0; explosions.push({ position: lens.position.slice(), life: 0.65, scale: 1.8 }); sparks(lens.position, 40, [1.0, 0.8, 0.45], 26); }
+      for (let k = 0; k < 4; k++) explosions.push({ position: add(goal.to, [0, -k * 14, 0]), life: 0.4 + k * 0.08, scale: 2.6 });
+      objectiveIndex++; openGate(gates[goal.gate], 'THE TOWER IS OPEN'); objectiveIndex--;
+    }
+    // ---- Side jobs: once in a sector, something turns up that is worth a detour. Nothing depends on it: it pays for being
+    // done and is forgotten if it is not. Never the same kind twice running, and never on top of something already timed.
+    const SIDE_JOBS = ['ace', 'distress', 'rings', 'haul'], SIDE_COLOR = [0.35, 0.85, 1.3];
+    const ACES = ['HOLLOW', 'NOCTURNE', 'THE CANTOR', 'VESPER', 'LAST VERSE', 'GRAVE', 'DESCANT', 'MOURNER'];
+    let side = null, sideWait = Infinity, sideLast = '';
+    const pathLength = (points) => { let long = 0; for (let k = 1; k < points.length; k++) long += Math.hypot(...gapBetween(points[k], points[k - 1])); return long; };
+    function sideSpot() {
+      if (!side || side.search !== undefined) return null;
+      if (side.kind === 'ace' || side.kind === 'haul') return side.foes.filter(e => e.hp > 0).map(e => e.position).sort((a, b) => Math.hypot(...gapBetween(a, ship.position)) - Math.hypot(...gapBetween(b, ship.position)))[0] || null;
+      return side.kind === 'rings' ? side.rings[side.next].at : side.at;
+    }
+    // A free place in one of the sector's zones, between `near` and `far` from the ship.
+    function sideCorner(near, far) {
+      for (let k = 0; k < 80; k++) {
+        const zone = level.zones[Math.floor(Math.random() * level.zones.length)], [x0, z0, x1, z1] = zone.area;
+        const x = x0 + Math.random() * (x1 - x0), z = z0 + Math.random() * (z1 - z0);
+        const y = zone.altitude ? zone.altitude[0] + Math.random() * (zone.altitude[1] - zone.altitude[0]) : floorAt(x, z) + 5, spot = [x, y, z], gap = Math.hypot(...gapBetween(spot, ship.position));
+        if (gap > near && gap < far && shipFits(spot, 3) && freeAt(...spot, 3) && !insideGirder(spot, 4) && !hazardAt(x, z)) return spot;
+      }
+      return null;
+    }
+    function startSide(kind) {
+      sideWait = Infinity; sideLast = kind;
+      if (kind === 'ace') { startAces(); return; }
+      side = { kind, search: null, tries: 0 };
+    }
+    // The other three need a route through the sector, which is looked for a couple of milliseconds a frame.
+    function planSide() {
+      if (!side.search) {
+        if (side.tries++ > 5) { startAces(); return; }
+        side.at = side.kind === 'rings' ? objectiveSpot()?.slice() : side.kind === 'distress' ? sideCorner(70, 300) : sideCorner(220, 700);
+        if (!side.at) return;
+        side.search = findWay(side.at, 7);
+      }
+      const until = performance.now() + 2;
+      let step;
+      do step = side.search.next(); while (!step.done && performance.now() < until);
+      if (!step.done) return;
+      side.search = null;
+      const points = step.value?.points, long = points ? pathLength(points) : 0;
+      if (side.kind === 'rings' ? long < 170 : !points || step.value.shut || long < (side.kind === 'haul' ? 260 : 50)) { if (side.kind === 'rings') side.tries = 9; return; }
+      delete side.search;
+      if (side.kind === 'rings') {
+        side.rings = [];
+        for (let k = 1, gone = 0; k + 1 < points.length && side.rings.length < 6; k++) {
+          gone += Math.hypot(...gapBetween(points[k], points[k - 1]));
+          if (gone < 40 + side.rings.length * 36) continue;
+          side.rings.push({ at: points[k], way: normalize(gapBetween(points[k + 1], points[k - 1])) });
+        }
+        side.next = 0; side.left = side.full = 10;
+        notice(`SLIPSTREAM AHEAD // FLY THE ${side.rings.length} BLUE RINGS`, 5, true);
+      } else if (side.kind === 'distress') {
+        side.held = 0; side.left = side.full = Math.round(35 + long / 12);
+        notice('DISTRESS CALL // A PILOT IS DOWN NEARBY // REACH THE BLUE LIGHT', 5, true);
+      } else {
+        const hauler = summon('courier', points[0].slice(), null), spans = points.slice(1).map((p, k) => Math.hypot(...sub(p, points[k]))), { health } = DIFFICULTIES[save.difficulty];
+        hauler.hp = hauler.maxHp = Math.round(16 + levelIndex * 0.9) * health; hauler.title = 'SUPPLY HAULER';
+        hauler.run = { points, spans, total: spans.reduce((sum, v) => sum + v, 0), at: 70, pace: 0.72 }; hauler.position = alongRun(hauler.run, 70); hauler.cooldown = 3;
+        side.foes = [hauler];
+        notice('SUPPLY HAULER SIGHTED // SHOOT IT DOWN FOR ITS CARGO', 5, true);
+      }
+      playPower(500, 1300, 0.5);
+    }
+    function startAces() {
+      side = { kind: 'ace', foes: [], left: 90, full: 90, name: ACES[Math.floor(Math.random() * ACES.length)] };
+      const around = Math.random() * Math.PI * 2, { health } = DIFFICULTIES[save.difficulty];
+      for (const type of ['striker', 'skimmer', 'skimmer']) for (let tries = 0; tries < 40; tries++) {
+        const a = around + (Math.random() - 0.5) * (1 + tries * 0.15), r = 70 - tries, spot = add(ship.position, [Math.sin(a) * r, 4 + Math.random() * 10, Math.cos(a) * r]);
+        if (!freeAt(...spot, 3) || !shipFits(spot, 2) || insideGirder(spot, 3)) continue;
+        const foe = summon(type, spot, null); foe.elite = true; foe.hp = foe.maxHp = Math.ceil(foe.hp / health * 1.6) * health; foe.cooldown = 2; side.foes.push(foe); break;
+      }
+      if (!side.foes.length) { side = null; return; }
+      notice(`ACE SQUADRON INBOUND // ${side.name} IS FLYING LEAD`, 5, true); playAlarm();
+    }
+    function endSide(line, reward) {
+      side = null;
+      if (line) notice(line, 5, true);
+      if (!reward) { if (line) playPower(500, 200, 0.4); return; }
+      if (reward.hull) health = Math.min(100, health + reward.hull);
+      if (reward.shield) { shield = shieldMax(); shieldGlow = 1; }
+      if (reward.missiles) missileAmmo = Math.min(MISSILE_MAX, missileAmmo + reward.missiles);
+      playPickup('weapon'); addXp(reward.xp);
+    }
+    function updateSide(dt, goal) {
+      if (teaser) return;
+      const busy = !goal || !['destroy', 'reach', 'gate', 'beam'].includes(goal.kind) || goal.dormant || goal.enemies.some(e => ENEMY_TYPES[e.type].boss || isGuard(e.type));
+      if (!side) {
+        if (sideWait === Infinity || levelIndex < 1 || debugFlags.quiet || busy || goal.chainLeft || goal.wakeLeft || goal.burn || masked() || (sideWait -= dt) > 0) return;
+        const kinds = SIDE_JOBS.filter(kind => kind !== sideLast);
+        startSide(kinds[Math.floor(Math.random() * kinds.length)]);
+        return;
+      }
+      // A fight with a boss, a chase, the crossing or the way out is no time for a detour.
+      if (busy) { if (side.kind === 'haul' && side.foes) side.foes[0].hp = 0; side = null; return; }
+      if (side.search !== undefined) { planSide(); return; }
+      if (side.kind === 'ace') {
+        for (const foe of side.foes) if (foe.hp > 0) foe.base = ship.position.slice();
+        if (side.foes.every(e => e.hp <= 0)) endSide(`${side.name} IS DOWN // MISSILES +6 // HULL +20 // +120 XP`, { xp: 120, missiles: 6, hull: 20 });
+        else if ((side.left -= dt) <= 0) { for (const foe of side.foes) foe.base = foe.position.slice(); endSide(`${side.name} HAS BROKEN OFF`); }
+        return;
+      }
+      if (side.kind === 'haul') {
+        const [hauler] = side.foes;
+        if (hauler.hp <= 0) {
+          for (const [k, type] of ['health', 'missile', 'missile'].entries()) { const spot = add(hauler.position, [(k - 1) * 4, 0, 0]); pickups.push({ type, position: freeAt(...spot, 1.5) ? spot : hauler.position.slice(), taken: false, phase: k }); }
+          endSide('HAULER DOWN // PICK UP ITS CARGO // +120 XP', { xp: 120 });
+        } else if (hauler.run.at >= hauler.run.total) { hauler.hp = 0; endSide('THE HAULER GOT AWAY'); }
+        return;
+      }
+      side.left -= dt;
+      if (side.kind === 'rings') {
+        const ring = side.rings[side.next];
+        if (Math.hypot(...gapBetween(ring.at, ship.position)) < 7) {
+          side.next++; side.left = side.full = 7; playPower(500 + side.next * 130, 900 + side.next * 220, 0.35);
+          sparks(ring.at, 24, SIDE_COLOR, 20);
+          if (side.next === side.rings.length) endSide('EVERY RING // SHIELD FULL // MISSILES +4 // +80 XP', { xp: 80, missiles: 4, shield: true });
+        } else if (side.left <= 0) endSide('THE SLIPSTREAM HAS FADED');
+        return;
+      }
+      const gap = Math.hypot(...gapBetween(side.at, ship.position));
+      if (gap < 75 && !side.sprung) {
+        side.sprung = true;
+        for (let k = 0, tries = 0; k < Math.round(4 * DIFFICULTIES[save.difficulty].enemies) && tries < 60; tries++) {
+          const a = Math.random() * Math.PI * 2, r = 18 + Math.random() * 20, spot = add(side.at, [Math.sin(a) * r, 3 + Math.random() * 12, Math.cos(a) * r]);
+          if (freeAt(...spot, 2) && shipFits(spot, 2)) { summon(k % 2 ? 'drone' : 'hunter', spot, null); k++; }
+        }
+        notice('THE SWARM HAS HEARD THE CALL TOO // HOLD BY THE POD', 3.5);
+      }
+      side.held = clamp(side.held + (gap < 14 ? dt : -dt * 0.4), 0, 3);
+      if (side.held >= 3) endSide('PILOT ABOARD // HULL +40 // MISSILES +4 // +100 XP', { xp: 100, hull: 40, missiles: 4 });
+      else if (side.left <= 0 && side.held === 0) endSide('THE DISTRESS CALL HAS GONE QUIET');
     }
     // A courier starts a little ahead of the ship, on its path through the valley, and runs the longer way out of it.
     function sendCourier(enemy, goal) {
@@ -5068,7 +5356,11 @@
       updateMask(dt);
       if (arena) return updateArena(dt);
       if (requiem) updateRequiem(dt);
+      updateSide(dt, goal);
       if (!goal) return;
+      if (goal.chain) updateChain(goal, dt);
+      if (goal.wake) updateWaking(goal, dt);
+      if (goal.kind === 'beam') updateBeam(goal, dt);
       if (goal.kind === 'scan') {
         const near = Math.hypot(...gapBetween(goal.at, ship.position)) < goal.radius, before = Math.ceil(goal.held || 0);
         goal.held = clamp((goal.held || 0) + (near ? dt : -dt * 0.4), 0, goal.hold);
@@ -5098,6 +5390,12 @@
         }
       }
     }
+    function sideBar() {
+      if (side.kind === 'ace') { const left = side.foes.filter(e => e.hp > 0); return [`ACE // ${side.name}`, left.reduce((sum, e) => sum + e.hp, 0) / side.foes.reduce((sum, e) => sum + e.maxHp, 0), `${left.length} LEFT // OPTIONAL`, '']; }
+      if (side.kind === 'haul') { const { run } = side.foes[0]; return ['SUPPLY HAULER', 1 - run.at / run.total, `${Math.round(run.total - run.at)} M FROM GETTING AWAY // OPTIONAL`, '']; }
+      if (side.kind === 'rings') return ['SLIPSTREAM', side.left / side.full, `RING ${side.next + 1} OF ${side.rings.length} // OPTIONAL`, side.left < 2.5 ? 'warn' : ''];
+      return side.held > 0 ? ['BRINGING THE PILOT ABOARD', side.held / 3, 'HOLD BY THE POD', ''] : ['DISTRESS CALL', Math.max(0, side.left / side.full), `${Math.round(Math.hypot(...gapBetween(side.at, ship.position)))} M // OPTIONAL`, side.left < 10 ? 'warn' : ''];
+    }
     // The bar at the top of the view for whatever the mission turns on, when no boss is using it.
     const missionBar = document.getElementById('missionBar'), missionName = document.getElementById('missionName'), missionMeter = document.getElementById('missionMeter'), missionState = document.getElementById('missionState');
     function showMission(fighting) {
@@ -5108,6 +5406,10 @@
       else if (escapeLeft > 0 && goal?.kind === 'exit') bar = ['GET OUT', escapeLeft / goal.escape, `${escapeLeft.toFixed(1)} SECONDS`, escapeLeft < 15 ? 'alarm' : 'warn'];
       else if (requiem && requiem.t < 1) bar = ['THE REQUIEM', requiem.hp / 100, `HULL ${Math.ceil(requiem.hp)}% // ${Math.ceil((1 - requiem.t) * requiem.seconds)} SECONDS TO THE GATE`, requiem.hp < 35 ? 'alarm' : requiem.hp < 70 ? 'warn' : ''];
       else if (goal?.kind === 'chase' && goal.enemies[0]?.run) { const { run } = goal.enemies[0]; bar = [goal.enemies[0].title, 1 - run.at / run.total, `${Math.round(run.total - run.at)} M FROM GETTING AWAY`, run.at > run.total * 0.75 ? 'alarm' : 'warn']; }
+      else if (goal?.chainLeft > 0) bar = ['CHAIN REACTION', goal.chainLeft / goal.chainFull, `${goal.chainLeft.toFixed(1)} SECONDS // ${goal.enemies.filter(e => e.hp > 0).length} LEFT`, goal.chainLeft < 5 ? 'alarm' : 'warn'];
+      else if (goal?.wakeLeft > 0) bar = ['THEY ARE WAKING', goal.wakeLeft / goal.wake, `${goal.wakeLeft.toFixed(1)} SECONDS // ${goal.enemies.filter(e => e.hp > 0).length} ASLEEP`, goal.wakeLeft < 8 ? 'alarm' : 'warn'];
+      else if (goal?.kind === 'beam' && goal.burn > 0) bar = ['BEAM TOWER', 1 - goal.burn / 3.4, 'THE BEAM IS CUTTING THROUGH', 'warn'];
+      else if (side && side.search === undefined) bar = sideBar();
       else if (goal?.kind === 'scan' && goal.held > 0) bar = ['SCANNING', goal.held / goal.hold, masked() ? 'HOLD STILL // THEY THINK YOU ARE ONE OF THEM' : 'HOLD STILL', mask.exposure > 0.4 && masked() ? 'warn' : ''];
       else if (level.mask) bar = mask.on ? ['SIGNATURE MASK', 1 - mask.exposure, mask.exposure > 0.4 ? 'THEY ARE LOOKING // BACK OFF' : 'THEY THINK YOU ARE ONE OF THEM', mask.exposure > 0.4 ? 'warn' : '']
         : ['MASK DOWN', mask.calm / MASK_CALM, mask.calm > 0 ? 'STAY OUT OF SIGHT' : 'BREAK THEIR LINE OF SIGHT', 'alarm'];
@@ -5245,6 +5547,8 @@
     }
 
     // ---- Medals and the results screen --------------------------------------------------------------------------------------
+    // What a sector's machines add to its times: a wait for a ring to turn or a vent to open, and the turning of the lenses.
+    const defenceTime = (def) => Math.round((def.objectives || []).reduce((sum, goal) => sum + (goal.kind === 'beam' ? 20 : (goal.targets || []).reduce((wait, target, k) => { const ward = wardFor(goal, k) || []; return wait + (ward.includes('ring') ? 4 : ward.includes('vent') ? 2 : 0); }, 0)), 0) / 5) * 5;
     // Gold times in seconds for each sector; silver is half as long again and bronze two and a half times as long.
     const GOLD_TIMES = { 'RELAY STATION': 140, 'LAUNCH SILOS': 400, 'TOXIN REFINERY': 130, 'GLACIER MOON': 450, 'CRYO VAULTS': 160, 'MAGMA WORKS': 160,
       'MAGMA GORGE': 370, 'SIGNAL SPIRE': 120, 'STORM REEF': 320, 'DROWNED DOCKS': 140, 'TIDE DRUM': 230, 'HIVE WARRENS': 170,
@@ -5258,7 +5562,7 @@
     const medalsOf = (record) => [0, 1, 2].map(k => clamp(Number(String(record?.medals || '000')[k]) || 0, 0, 3));
     let hullLost = 0, results = null;
     function gradeSector(secrets, found, best) {
-      const gold = GOLD_TIMES[level.title] || 300, limits = [gold, Math.round(gold * 1.5 / 5) * 5, Math.round(gold * 2.5 / 5) * 5], lost = Math.round(hullLost);
+      const gold = (GOLD_TIMES[level.title] || 300) + defenceTime(level), limits = [gold, Math.round(gold * 1.5 / 5) * 5, Math.round(gold * 2.5 / 5) * 5], lost = Math.round(hullLost);
       const timed = sectorTime <= limits[0] ? 3 : sectorTime <= limits[1] ? 2 : sectorTime <= limits[2] ? 1 : 0;
       const whole = lost <= 25 ? 3 : lost <= 75 ? 2 : lost <= 200 ? 1 : 0;
       const share = secrets ? found / secrets : hostileTotal ? kills / hostileTotal : 1;
@@ -5398,7 +5702,7 @@
       for (let i = 0; i < layer; i++) if (open[i]) lowest = Math.min(lowest, floorY[i]);
       const y0 = lowest + 2, dy = 2.5, H = Math.ceil((WALL_TOP - 2 - y0) / dy) + 1;
       const shut = new Set();
-      for (const gate of gates) if (!gate.opening && ['chain', 'boss', 'core'].includes(gate.kind)) fillCells([gate.x0, gate.z0, gate.x1, gate.z1], i => shut.add(i));
+      for (const gate of gates) if (!gate.opening && ['chain', 'boss', 'core', 'beam'].includes(gate.kind)) fillCells([gate.x0, gate.z0, gate.x1, gate.z1], i => shut.add(i));
       // A cell beside a shut gate can belong to the gate in part, where a curved wall meets the doorway.
       const byDoor = new Set([...shut].flatMap(i => [-1, 0, 1].flatMap(dz => [-1, 0, 1].map(dx => i + dz * W + dx))));
       const doorAt = (p) => {
@@ -5501,14 +5805,15 @@
       for (const [x, z] of def.extras?.barrels || []) addBarrel(x, z);
       for (const [type, x, y, z] of def.extras?.enemies || []) addEnemy(type, x, y, z);
       objectiveIndex = 0;
-      objectives = (def.objectives || []).map(goal => ({ ...goal, enemies: (goal.targets || []).map(([type, x, y, z, title, lookYaw = 0]) =>
+      objectives = (def.objectives || []).map(goal => ({ ...goal, enemies: (goal.targets || []).map(([type, x, y, z, title, lookYaw = 0], k, all) =>
         Object.assign(addEnemy(type, x, y, z), { title, target: true, dormant: !!goal.dormant || goal.kind === 'chase', look: type === 'core' ? LOOK_OF_TITLE[title] : CRAFT_OF_TITLE[title]?.look || LOOK_OF_TYPE[type],
-          lookYaw: type === 'core' ? lookYaw : undefined, craft: CRAFT_OF_TITLE[title] })) }));
+          lookYaw: type === 'core' ? lookYaw : undefined, craft: CRAFT_OF_TITLE[title], ward: wardFor(goal, k), ventAt: k / all.length, wardWait: 1.5 + k * 0.9, turns: goal.turns?.[k] })) }));
       // Sleepers lie on the ground until their goal wakes them; a courier is kept out of the sector until it runs.
       for (const goal of objectives) for (const enemy of goal.enemies) if (enemy.dormant) {
         if (goal.kind === 'chase') { enemy.position = [enemy.base[0], FLOOR - 900, enemy.base[2]]; enemy.cloaked = true; }
         else enemy.position = [enemy.base[0], floorAt(enemy.base[0], enemy.base[2]) + 5, enemy.base[2]];
       }
+      side = null; sideWait = 35 + Math.random() * 40;
       requiem = null; escapeLeft = 0; way = null; waySearch = null; goalSince = 0;
       Object.assign(mask, { on: true, exposure: 0, look: 0, calm: 0, watched: false, broken: 0 });
       sinking.length = 0;
@@ -10127,7 +10432,7 @@
       'ABYSS SHAFT': 'The Requiem is through the veil, deeper in than any survey has seen, and now you can see where the shroud came from: Void-1 has been mined hollow to its core, and its rock ground into the dust that hides Nadir\'s inner worlds. The signal runs straight down the shaft at its centre. Follow it down, destroying the relays that carry it, then ride the updraft back out.',
       'SUNLESS SEA': 'The shaft\'s updraft threw you out sideways, into the cavern where the mining stopped: a sea that has never seen a sun, under a roof hung with stalactites. The signal you followed ends at a drowned shrine on its island, where echo cores pass the song up the shaft and out through the shroud. Douse the void lanterns on the near shore, cross the water, douse those on the far shore, then open the shrine and silence the echo cores inside.',
       'CRYSTAL CANYON': 'You crossed the sunless sea and came up deeper inside the Void than anyone has been. At the end of a crystal canyon, behind a dam of Void plating, a Void Carrier is docked, one of the ships that carried the swarm to Earth. Break the dam and take the carrier apart.',
-      'SUNCATCHER': 'The carrier that burned Earth is wreckage. The shroud lets no light out because the Choir catch it: Void-2B is a moon tiled with mirrors, turned to Nadir, beaming stolen sunlight to the foundries deeper in. Shatter the focus lenses across its face, then destroy the emitter in the beam tower, and the foundries go dark.',
+      'SUNCATCHER': 'The carrier that burned Earth is wreckage. The shroud lets no light out because the Choir catch it: Void-2B is a moon tiled with mirrors, turned to Nadir, beaming stolen sunlight to the foundries deeper in. Shoot the focus lenses round until the beam falls on its own tower and cuts it open, then destroy the emitter inside, and the foundries go dark.',
       'DRIFT FOUNDRY': 'The suncatcher is dark, and the foundry its beam was feeding is down to reserve power. Void-3\'s drift foundry does not make fighters: its assembly yard holds a berth kilometres long, and the berth is empty. Whatever was built here has already left. Fight through the foundry from the intake bay to the crucible, wreck it so it never builds another, and pick up the trail.',
       'REACTOR SPINE': 'The foundry is down, and the Requiem has found what left its berth: the Choir\'s ark, a hull kilometres long, drifting deeper into the Void on its own reactor. Board it through the docking bay, kill the governors that spin its habitat drum, then the regulators that hold its reactor steady, and get off at the bridge: once they go you will have under a minute before it tears itself apart.',
       'TROPHY FIELD': 'The ark is dead and drifting. Beyond it the Void opens on a field of wrecks hung in rows: hulls of every shape and none of them built by the Choir. Whoever made them is gone. Our signature still passes for theirs here, so go in quietly and listen for whatever is still calling among the wrecks. Then destroy the ward beacons that guard the field, force the dock on the great wreck at its heart, and fly on to the archive.',
@@ -10684,7 +10989,7 @@
     }
     function resetGame(fromStart) {
       if (arena) { startArena(arena.seed, arena.daily); return; }
-      const cp = checkpoint, elapsed = sectorTime, lost = hullLost;
+      const cp = checkpoint, elapsed = sectorTime, lost = hullLost, detoured = sideWait === Infinity;
       if (finished) { newCampaign(); return; }
       // Whatever was learned before the crash is kept.
       missileAmmo = levelMissiles; launcherLevel = levelLauncher;
@@ -10699,6 +11004,7 @@
         gate.opening = true; gate.open = 1; for (const lock of gate.locks) lock.hp = 0;
         fillCells([gate.x0, gate.z0, gate.x1, gate.z1], k => { sealed[k] = 0; });
       }
+      if (detoured) sideWait = Infinity;
       kills = cp.kills; barrelsDestroyed = cp.barrelsDestroyed; sectorTime = elapsed; hullLost = lost; objectiveIndex = cp.objective || 0;
       // The map keeps what had been explored by the checkpoint.
       explored.set(cp.explored); for (const zone of cp.zones) visitedZones.add(zone);
@@ -11397,6 +11703,26 @@
         }
         if (enemy.type === 'core') {
           const look = enemy.look && TARGET_LOOKS[enemy.look];
+          if (enemy.wardCharge > 0) {
+            const due = 1 - enemy.wardCharge / 1.25, end = add(enemy.position, mul(normalize(sub(enemy.aimPoint, enemy.position)), 200));
+            streak(enemy.position, end, 0.06 + due * 0.18, [1.0, 0.15, 0.25], 0.5 + due * 1.4 + (Math.sin(time * 40) > 0 ? 0.3 : 0));
+            billboard(enemy.position, 2.5 + due * 3.5, [1.0, 0.3, 0.35], 0.6 + due);
+          }
+          if (warded(enemy, 'vent')) {
+            // Open: jets of white steam from its sides and a hot heart. Shut: dark, but for a red light that quickens before it opens.
+            const turn = ventTurn(enemy);
+            if (turn <= VENT_OPEN) {
+              const heat = Math.min(1, turn * 8, (VENT_OPEN - turn) * 8);
+              billboard(enemy.position, 6.5, [1.0, 0.55, 0.2], 0.75 * heat);
+              for (let k = 0; k < 4; k++) {
+                const a = k * Math.PI / 2 + enemy.phase, blow = (time * 2.2 + k * 0.37) % 1, from = add(enemy.position, [Math.sin(a) * 2.4, 0.6, Math.cos(a) * 2.4]), out = [Math.sin(a), 0.5, Math.cos(a)];
+                streak(add(from, mul(out, blow * 5)), add(from, mul(out, blow * 5 + 3)), 0.7 + blow, [0.9, 0.95, 1.0], 0.7 * (1 - blow) * heat);
+              }
+              plume(add(enemy.position, [0, 2.5, 0]), 4, 22, 13, 2, 5, STEAM, 0.4 * heat, Math.round(enemy.phase * 50), 260);
+            } else if (Math.sin(time * (8 + 22 * (turn - VENT_OPEN) / (1 - VENT_OPEN))) > 0) billboard(add(enemy.position, [0, 3, 0]), 1.6, [1.0, 0.25, 0.15], 1.2);
+            if (turn > VENT_OPEN) continue;
+          }
+          if (enemy.turns !== undefined) { billboard(enemy.position, 8, enemy.turns ? [1.0, 0.75, 0.3] : [0.4, 1.0, 0.6], 0.5 + enemy.flash); continue; }
           if (look) billboard(enemy.position, 7, mul(look.glow, 0.8), 0.16 + 0.08 * Math.sin(time * 3 + enemy.phase) + enemy.flash);
           else {
             billboard(enemy.position, 2.2, ENEMY_TYPES.core.eye, 1.4 + enemy.flash * 2);
@@ -11552,6 +11878,38 @@
         for (let k = 0; k < 3; k++) { const fall = (time * 0.7 + k / 3) % 1; ring(well.position, well.radius * (1 - fall), [0.65, 0.3, 1.0], 0.8 * fall); }
       }
       if (wingmanUp()) billboard(wingman.position, 1.4, [0.4, 1.0, 1.0], 0.5);
+      // Shield rings round machines: panels standing in a circle, with the gap left dark and its edges lit.
+      for (const enemy of enemies) {
+        if (!warded(enemy, 'ring') || !nearby(enemy.position, 260)) continue;
+        const half = ringHalf(), heading = ringHeading(enemy), panels = 10, wide = half / panels, hit = enemy.guardFlash || 0, gap = gapBetween(enemy.position, camera.position);
+        const close = Math.min(1, Math.max(0.35, (Math.sqrt(dot(gap, gap)) - RING_RADIUS) / 24)), tint = [0.3 + hit * 0.5, 0.7 + hit * 0.25, 1.0];
+        const post = (a, y) => add(enemy.position, [Math.sin(a) * RING_RADIUS, y, Math.cos(a) * RING_RADIUS]);
+        for (let k = 0; k < panels; k++) {
+          const a = heading - half + wide * 2 * k, b = a + wide * 2;
+          quad([post(a, -RING_HIGH), post(b, -RING_HIGH), post(b, RING_HIGH), post(a, RING_HIGH)], [[4.25, 0.25], [4.75, 0.25], [4.75, 0.75], [4.25, 0.75]], tint, (0.75 + hit * 0.7) * close);
+          for (const y of [-RING_HIGH, RING_HIGH]) streak(post(a, y), post(b, y), 0.16, tint, 1.1 * close + hit);
+        }
+        for (const a of [heading - half, heading + half]) streak(post(a, -RING_HIGH), post(a, RING_HIGH), 0.35, [0.7, 0.95, 1.0], 1.6);
+      }
+      // The Suncatcher's light, lens to lens.
+      const lit = objectives[objectiveIndex]?.kind === 'beam' ? objectives[objectiveIndex] : null;
+      if (lit) {
+        const points = beamPath(lit), beat = 0.85 + 0.15 * Math.sin(time * 11);
+        for (let k = 0; k + 1 < points.length; k++) { streak(points[k], points[k + 1], 1.3, [1.3, 1.15, 0.8], 1.5 * beat); streak(points[k], points[k + 1], 4.5, [1.3, 0.8, 0.35], 0.3 * beat); }
+        for (const p of points.slice(1)) billboard(p, 9, [1.3, 0.9, 0.45], 0.55 * beat);
+      }
+      // Side jobs: a pillar of blue light over whatever is wanted, and the slipstream's rings.
+      if (side && side.search === undefined) {
+        const spot = sideSpot(), beat = 0.75 + 0.25 * Math.sin(time * 5);
+        if (spot && side.kind !== 'rings') { const foot = side.at || spot; streak(foot, add(foot, [0, side.at ? 90 : 34, 0]), side.at ? 1.6 : 0.7, SIDE_COLOR, 0.6 * beat); billboard(spot, side.at ? 7 : 5, SIDE_COLOR, 0.4 * beat); }
+        if (side.kind === 'rings') side.rings.forEach(({ at, way: ahead }, i) => {
+          if (i < side.next) return;
+          const next = i === side.next, right = normalize(cross(Math.abs(ahead[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], ahead)), up = cross(ahead, right), r = 5.4 + (next ? Math.sin(time * 6) * 0.3 : 0);
+          let last = add(at, mul(right, r));
+          for (let k = 1; k <= 20; k++) { const a = k / 20 * Math.PI * 2, p = add(at, add(mul(right, Math.cos(a) * r), mul(up, Math.sin(a) * r))); streak(last, p, next ? 0.55 : 0.3, SIDE_COLOR, next ? 1.8 : 0.6); last = p; }
+          if (next) billboard(at, 6, SIDE_COLOR, 0.18 * beat);
+        });
+      }
       // Shield discs, brighter where they were just struck; one about to drop flickers.
       for (const enemy of enemies) {
         if (!enemy.guard || enemy.hp <= 0 || enemy.guardUp <= 0.02 || !nearby(enemy.position, 220)) continue;
@@ -11576,6 +11934,7 @@
       }
       for (const [group, body, flame] of [[missiles, [1.0, 0.9, 0.7], [1.0, 0.45, 0.15]], [enemyMissiles, [1.0, 0.55, 0.45], [1.0, 0.2, 0.1]]]) {
         for (const missile of group) {
+          if (missile.lob) { billboard(missile.position, missile.hot ? 3.4 : 2.6, [1.0, 0.5, 0.15], missile.hot ? 1.1 : 0.45); continue; }
           const back = mul(normalize(missile.velocity), -1.8);
           streak(add(missile.position, back), missile.position, 0.3, body, 1.4);
           billboard(missile.position, 0.7, body, 1.3);
@@ -11819,6 +12178,8 @@
       const liveBarrels = barrels.filter(barrel => !barrel.exploded && near(barrel.position, 300) && seen(barrel.position, 2.5))
         .map(barrel => [modelMatrix([barrel.position[0], barrel.floor, barrel.position[2]], barrel.spin),
           barrel.flash + (barrel.hp < 2 ? 0.08 + 0.06 * Math.sin(time * 10) : 0), exposureAt(barrel.position)]);
+      // Cargo thrown by a crane tumbles as it flies.
+      for (const crate of enemyMissiles) if (crate.lob && near(crate.position, 300) && seen(crate.position, 2.5)) liveBarrels.push([modelMatrix(crate.position, time * 3 + crate.spin, time * 5 + crate.spin, 1.1), 0.25, 1]);
       useMaterial(materials.barrel);
       for (const [model, flash, exposure] of liveBarrels) drawMesh(barrelMesh.side, model, flash, WHITE, exposure);
       useMaterial(materials.barrelLid);
@@ -11833,6 +12194,11 @@
         const at = [husk.position[0], husk.position[1] - 0.45 * husk.scale * settle, husk.position[2]];
         drawMesh(look.mesh, modelMatrix(at, husk.yaw, husk.lean * settle, husk.scale * (1 - 0.08 * settle)), 0, [0.2, 0.17, 0.15], exposureAt(at));
         if (look.material) useMaterial(materials.drone);
+      }
+      if (side?.kind === 'distress' && side.search === undefined && near(side.at, 400) && seen(side.at, 5)) {
+        const pod = TARGET_LOOKS.pod, model = modelMatrix(side.at, time * 0.3, 0.25, 1.3);
+        if (pod.material && materials[pod.material]) useMaterial(materials[pod.material]);
+        drawMesh(pod.mesh, model, 0, WHITE, Math.max(0.7, exposureAt(side.at))); useMaterial(materials.drone); if (pod.lit) glowing.push([pod.lit, model, [0.5, 1.1, 1.5], 0]);
       }
       for (const craft of sinking) {
         const look = TARGET_LOOKS[craft.look], at = [craft.position[0], craft.position[1] - craft.t * craft.t * 0.25, craft.position[2]];
@@ -11877,7 +12243,7 @@
           drawMesh(look.mesh, model, enemy.flash * 0.8, look.material ? [1, 1, 1] : [0.95, 0.95, 1.0], exposureAt(enemy.position));
           if (wanted) gl.uniform3f(u.uRim, 0, 0, 0);
           if (look.material) useMaterial(materials.drone);
-          if (look.lit) glowing.push([look.lit, model, look.glow, enemy.flash]);
+          if (look.lit) glowing.push([look.lit, model, sealedUp(enemy) ? mul(look.glow, 0.12) : look.glow, enemy.flash]);
           continue;
         }
         // Data cores and the herald's crown and nodes are cut from glowing crystal rather than hull plate.
@@ -12000,6 +12366,8 @@
       }
       r.stroke(); r.restore();
       if (exitOpen() && Math.sin(time * 6) > -0.3) mark(exitCenter(), '#5dffb0', 3.6, true);
+      const detour = sideSpot();
+      if (detour && Math.sin(time * 7) > -0.4) mark(detour, '#6fd6ff', 3.8, true);
       const spot = objectiveSpot();
       if (spot && !(objectives[objectiveIndex].kind === 'exit')) {
         const dx = spot[0] - sx, dz = spot[2] - sz;
@@ -12247,6 +12615,8 @@
       if (enemy.hp <= 0) return;
       if (enemy.dormant) { registerHit('FROZEN SOLID // IT IS NOT AWAKE YET', 'block'); return; }
       enemy.prey = false; // whoever is hit turns on the ship
+      if (enemy.turns !== undefined) { turnLens(enemy); return; }
+      if (sealedUp(enemy)) { enemy.guardFlash = 1; registerHit('SEALED // HIT IT WHILE IT VENTS', 'block'); pingShield(); return; }
       if (enemy.type === 'keeper') amount *= enemy.vent > 0 ? 2 : 0.6;
       if (GUARDS[enemy.type] && guardsLeft(enemy) > 0) {
         enemy.flash = 0.35; enemy.active = true; enemy.shieldHit = 1;
@@ -12605,7 +12975,7 @@
           if (!enemy.run) return;
           // It keeps just out of easy reach: it opens up when the ship closes in and eases off when it thinks it is clear.
           const run = enemy.run, before = alongRun(run, run.at);
-          run.at = Math.min(run.total, run.at + dt * (distance < 35 ? 33 : distance > 110 ? 21 : 28));
+          run.at = Math.min(run.total, run.at + dt * (run.pace || 1) * (distance < 35 ? 33 : distance > 110 ? 21 : 28));
           const on = alongRun(run, Math.min(run.total, run.at + 6)), heading = sub(on, before);
           const wanted = add(alongRun(run, run.at), [Math.sin(time * 1.3 + enemy.phase) * 5, Math.sin(time * 1.9) * 3, Math.cos(time * 1.1 + enemy.phase) * 5]);
           enemy.position = add(enemy.position, mul(sub(wanted, enemy.position), Math.min(1, dt * 4)));
@@ -12710,6 +13080,7 @@
           if (random() < dt * 5) sparks(enemy.position, 2, [0.5, 0.8, 1.0], 8);
           continue;
         }
+        if (enemy.ward) updateWard(enemy, dt);
         const kind = ENEMY_TYPES[enemy.type];
         // Whoever is after the Requiem flies and fires at the nearest part of its hull until the ship gets its attention.
         const prey = enemy.prey && requiem ? hullPoint(enemy.position) : null, quarry = prey || ship.position;
@@ -12958,6 +13329,7 @@
     const guardDisc = (enemy) => ({ center: enemy.guardCenter, radius: (ENEMY_TYPES[enemy.type].radius * 1.5 + 2.2) * enemy.guardUp });
     function shieldStop(a, b) {
       for (const enemy of enemies) {
+        if (enemy.ward && warded(enemy, 'ring')) { const point = ringStops(enemy, a, b); if (point) return { enemy, point }; }
         if (!enemy.guard || enemy.hp <= 0 || enemy.guardUp < 0.3) continue;
         const { center, radius } = guardDisc(enemy), n = enemy.guardDir;
         const da = dot(sub(a, center), n), db = dot(sub(b, center), n);
@@ -12971,7 +13343,7 @@
     function shieldBlocked({ enemy, point }) {
       enemy.guardFlash = 1;
       sparks(point, 6, [0.5, 0.85, 1.0], 10);
-      registerHit('SHIELDED // FLANK IT', 'block');
+      registerHit(enemy.ward ? 'SHIELD RING // FIND THE GAP' : 'SHIELDED // FLANK IT', 'block');
       pingShield();
     }
     function pingShield() {
@@ -13083,15 +13455,17 @@
         missile.life -= world;
         // A blink dash at rank 3 shakes off a missile's lock, and it flies on straight.
         const wanted = missile.lost ? normalize(missile.velocity) : normalize(sub(chasing, missile.position));
-        missile.velocity = mul(steer(normalize(missile.velocity), wanted, 1.5 * world), Math.min(32, Math.hypot(...missile.velocity) + 20 * world));
+        if (missile.lob) missile.velocity[1] -= LOB_DROP * world;
+        else missile.velocity = mul(steer(normalize(missile.velocity), wanted, 1.5 * world), Math.min(32, Math.hypot(...missile.velocity) + 20 * world));
         missile.position = add(missile.position, mul(missile.velocity, world));
         trailSmoke(missile, dt);
         if (Math.random() < 0.6) particles.push({ position: previous.slice(), velocity: [Math.random() - 0.5, Math.random() + 0.5, Math.random() - 0.5], life: 0.3, maxLife: 0.3, color: [1.0, 0.3, 0.15] });
-        if (Math.hypot(...sub(ship.position, missile.position)) < 70) warning = true;
-        const hit = segmentHitsSphere(previous, missile.position, chasing, 1.8);
-        if (hit) { if (chasing === wingman.position) hitWingman(2); else damage(18, 'MISSILE HIT', backAlong(missile.velocity)); }
-        if (hit || missile.life <= 0 || stopsShots(missile.position)) {
-          explosions.push({ position: missile.position.slice(), life: 0.65, scale: 0.5 });
+        if (!missile.lob && Math.hypot(...sub(ship.position, missile.position)) < 70) warning = true;
+        const hit = segmentHitsSphere(previous, missile.position, chasing, missile.lob ? 3 : 1.8);
+        if (hit) { if (chasing === wingman.position) hitWingman(2); else damage(18, missile.lob ? 'CARGO HIT' : 'MISSILE HIT', backAlong(missile.velocity)); }
+        // What a crane throws first has to clear the crane.
+        if (hit || missile.life <= 0 || (missile.lob && missile.life > 5.4 ? !freeAt(...missile.position) : stopsShots(missile.position))) {
+          explosions.push({ position: missile.position.slice(), life: 0.65, scale: missile.lob ? 0.9 : 0.5 });
           sparks(missile.position, 12, [1.0, 0.4, 0.2], 14);
           if (!hit) playExplosionSound();
           enemyMissiles.splice(i, 1);
@@ -13397,10 +13771,10 @@
           }
         }
         for (let m = enemyMissiles.length - 1; m >= 0 && !hit; m--) {
-          if (!segmentHitsSphere(previous, shot.position, enemyMissiles[m].position, 1.4)) continue;
+          if (!segmentHitsSphere(previous, shot.position, enemyMissiles[m].position, enemyMissiles[m].lob ? 2.6 : 1.4)) continue;
           explosions.push({ position: enemyMissiles[m].position.slice(), life: 0.65, scale: 0.45 });
           sparks(enemyMissiles[m].position, 12, [1.0, 0.5, 0.2], 14);
-          enemyMissiles.splice(m, 1); registerHit('MISSILE DOWN', 'kill'); hit = true;
+          registerHit(enemyMissiles[m].lob ? 'SHOT IT OUT OF THE AIR' : 'MISSILE DOWN', 'kill'); enemyMissiles.splice(m, 1); hit = true;
         }
         for (const gate of gates) for (const lock of gate.locks) {
           if (hit || lock.hp <= 0 || !segmentHitsSphere(previous, shot.position, lock.position, 1.5)) continue;
@@ -13721,6 +14095,7 @@
       }, exitCenter, exitOpen, step(seconds) { for (let t = 0; t < seconds; t += 1 / 60) update(1 / 60); }, ship, enemies, shots, enemyShots, bend, unbend, damage, ranks, timers, waits, wells, wingman, usePower, dashShip, flipShip, resetPowers, showUpgrades, enemyMissiles, barrels, pickups, gates, addEnemy, openGate, hurtEnemy, resetGame, insideGirder, startSector, render, cells: { open, floorY, ceilY, roofY, underY, cellIndex, freeAt, cutOn, cutTo, warpOn, ownerOf, ventAt }, get level() { return level; }, get health() { return health; }, set health(v) { health = v; }, get phoenixReady() { return phoenixReady; }, get dashCharges() { return dashCharges; }, get time() { return time; }, get firing() { return mouseFiring; }, set firing(v) { mouseFiring = v; }, get boosting() { return boostFrom !== null; }, get objective() { return objectiveIndex; }, get mapOpen() { return mapOpen; }, set mapOpen(v) { mapOpen = v; },
         // For the autopilot (tools/playtest): flight inputs, collision and objective state, and a way past the menus.
         startArena, enterArena, playTeaser, showResults, gradeSector, get arena() { return arena; }, get teaser() { return teaser; }, get results() { return results; }, get hullLost() { return hullLost; }, TEASER_SHOTS,
+        startSide, get side() { return side; }, get sideWait() { return sideWait; }, set sideWait(v) { sideWait = v; }, sideSpot, beamPath, ringHeading, ringHalf, ventTurn, sealedUp, enemyMissiles, takeCheckpoint, resetGame, pickups,
         showWay, mask, beginGoal, get way() { return way; }, get waySearch() { return waySearch; }, get requiem() { return requiem; }, get escapeLeft() { return escapeLeft; }, set objective(v) { objectiveIndex = v; },
         debugFlags, touch, keys, shipFits, lineOfSight, objectiveSpot, sealed, zoneAt, get objectives() { return objectives; }, get fumes() { return fumes; }, get levelIndex() { return levelIndex; },
         get grid() { return { x0: GRID_X0, z0: GRID_Z0, w: GRID_W, d: GRID_D, cell: CELL, top: WALL_TOP, spaceFloor }; }, get shield() { return shield; },

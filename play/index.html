@@ -471,6 +471,7 @@
     //     gets to the end) and 'defend' (the Requiem crosses `from` one point `to` another in `seconds`, set on by `waves` of
     //     [second, type, count]). Any goal can have a `start` line, said as it begins; a destroy goal's targets can be `dormant`,
     //     frozen where they lie until it begins; and an exit can have `escape: seconds` to get out before the place blows up
+    //     A destroy goal's boss that `hunts` warps out of its lair after a ship that fights it from afar or slips out of its sight.
     //     A destroy goal's machines can defend themselves: `ward` is 'ring' (a shield turning round it with a gap in it), 'vent'
     //     (sealed but for a few seconds at a time), 'lance' (a gun that aims a red beam before it fires) or 'lob' (throws
     //     cargo), several of them in one string, or a list that the targets take in turn. `chain: seconds` is how long after the
@@ -545,6 +546,8 @@
     //     'ring' is a hollow band you can fly through, 'core' a solid column, 'cube' a box tumbling about its axis, 'sphere'
     //     a ball and 'rock' a lumpy tumbling asteroid. Rings and columns block exactly the space they sweep; a cube blocks a
     //     sphere a little inside its corners, and a rock a sphere a little inside its bumps.
+    //   water: how the sector's water looks, any of { chop (0.3 a still pool, 1 open water, 2 a storm), deep and shallow (its
+    //     colours), foam (how much it raises), glow (light it gives off where it is stirred) }; WATER_LOOK has the defaults
     //   terrain: natural ground for rooms of MOON or GRASS floor with the terrain's `side` texture (default 'wallMoon'):
     //     { lakes: [x, z, radius, depth] basins, water (the lakes' surface height above the room floor), trees (how many),
     //     liquid: what fills the lakes ('floorWater' by default, 'floorLava' burns, 'floorIce' is frozen),
@@ -552,7 +555,9 @@
     //     depth of their own, toEdge (canyons keep their depth right up to the map's edge), terrace (cut gentle slopes into ledges this tall; steep ones stay smooth),
     //     hills (height of the rolling ground),
     //     craters: [x, z, radius, depth], ridges: [x, z0, z1, half width, height], small and boulders (how many small craters
-    //     and loose rocks to scatter), clear: areas [x0, z0, x1, z1] kept flat for buildings }. Its floors follow a smooth
+    //     and loose rocks to scatter), clear: areas [x0, z0, x1, z1] kept flat for buildings,
+    //     cavern: { reach, vault } closes an `interior` sector in with rock: walls sweep up from about `reach` in from the edges
+    //     to a roof that heaves up to `vault` above the sector's top; stalactites: [x, z, radius, height of the tip above BASE] }. Its floors follow a smooth
     //     heightfield instead of flat steps.
     //   walls: optional weighted wall-texture variants for the lower and upper bands
     //   dressing: [look, x, y, z, yaw, scale] scenery: machines from TARGET_LOOKS stood about (racks of fighters, banks of pods),
@@ -3185,12 +3190,12 @@
         // The sunless sea: a cavern under the Void's crust, its roof hung with stalactites over a black lake, with glowing crystal
         // stalagmites on the shore and a drowned shrine on an island in the middle.
         name: 'VOID-1B', title: 'SUNLESS SEA', music: 'nadir', music2: 'sunless', top: 70, width: 256, start: [0, -3, -24], yaw: 0, exit: [0, 0, 730, true], since: 'six', crowd: 3,
-        interior: true, ceiling: 'wallCave', crown: 'wallCave', posts: false, roof: 'floorVoid', tint: [1.0, 0.97, 1.05], fog: [170, 900, 0.8], haze: 0.2,
+        interior: true, ceiling: 'wallCave', crown: 'wallCave', posts: false, roof: 'floorVoid', tint: [1.0, 0.97, 1.05], fog: [170, 860, 1], haze: 0.2,
         water: { chop: 0.3, deep: [0.006, 0.01, 0.03], shallow: [0.03, 0.09, 0.16], foam: 0.25, glow: [0.1, 0.55, 0.95] },
         // The echo cores pass the song up through the shrine's roof; each beam dies with its core.
         feeds: [{ title: 'ECHO CORE', to: [0, BASE + 17, 450], color: [0.85, 0.5, 1.3], width: 1.4 }],
         sky: { zenith: [0.02, 0.01, 0.04], fog: [0.11, 0.12, 0.2], sun: [0.75, 0.7, 0.85], sunDir: [0.36, 0.86, 0.36], ambient: [0.62, 0.6, 0.78], bounce: [0.66, 0.84, 1.0] },
-        walls: { lower: [['wallBasalt', 1]], upper: [['wallBasalt', 1]] },
+        walls: { lower: [['wallCave', 1]], upper: [['wallCave', 1]] },
         rooms: [
           [-512, -48, 512, 752, CAVE, BASE, SKY, 'wallCave'],
           [-16, -40, 16, -8, PAD, BASE + 1, SKY, 'wallTech'],
@@ -3357,8 +3362,8 @@
         shards: [[100, 172, 3, 34], [100, 212, 3.5, 40], [-76, 292, 4, 46], [-56, 320, 3, 38], [-4, 304, 4, 50], [-68, 344, 5, 60], [4, 360, 4, 48], [28, 380, 3, 36], [-44, 384, 4, 44],
           [204, 164, 4, 52], [180, 144, 3, 40], [204, 404, 4, 42], [228, 444, 3.5, 36]],
         girders: [
-          // The carrier's mooring cradle: two gantries, each a pair of posts on the ledges under a crossbeam, with arms reaching in toward the hull.
-          ...[578, 606].flatMap(z => [[-66, 30, z, 66, 33, z + 4], [-66, 9, z, -62, 30, z + 4], [62, 9, z, 66, 30, z + 4], [-64, 15, z, -22, 18, z + 4], [22, 15, z, 64, 18, z + 4]])],
+          // The carrier's mooring cradle: posts on the ledges and arms reaching in toward the hull.
+          ...[578, 606].flatMap(z => [[-66, 9, z, -62, 30, z + 4], [62, 9, z, 66, 30, z + 4], [-64, 15, z, -22, 18, z + 4], [22, 15, z, 64, 18, z + 4]])],
         gates: [[-16, 448, 16, 452, 'south', 'chain'], [-124, 300, -120, 316, 'east', 'secret'], [-12, 640, 12, 644, 'south', 'boss'], [-28, -8, -24, 8, 'east', 'chain'], [148, 176, 152, 192, 'west', 'chain'], [224, 92, 240, 96, 'north', 'cracked']],
         lasers: [[-56, 480, 56, 480, 26, 44, 3.4, 0], [-56, 496, 56, 496, 26, 44, 3.4, 1.7], [-120, 120, -104, 120, -15.6, 4.3, 3, 0], [-120, 180, -104, 180, -15.6, 4.3, 3, 1.5], [120, 456, 120, 472, 26, 36.3, 3, 0]],
         extras: {},
@@ -3366,14 +3371,12 @@
           // Crystal growing up the gorge's floor, and great blades of it along the rim above.
           ['crystalblades', -72, null, 366, 0, 7 * WORLD_SCALE], ['crystalblades', 222, null, 180, 1, 8 * WORLD_SCALE], ['crystalblades', 172, null, 262, 2, 7 * WORLD_SCALE], ['crystalblades', 226, null, 400, 3, 7 * WORLD_SCALE],
           ['crystalblades', -50, 118, 178, 0, 14 * WORLD_SCALE], ['crystalblades', 0, 118, 166, 1, 12 * WORLD_SCALE], ['crystalblades', -165, 116, 372, 2, 18 * WORLD_SCALE], ['crystalblades', 82, 114, 372, 3, 13 * WORLD_SCALE], ['crystalblades', 305, 118, 300, 4, 18 * WORLD_SCALE], ['crystalblades', 92, 118, 30, 5, 13 * WORLD_SCALE],
-          // Bridges of ice left standing over the gorge where it was cut through.
-          ['icearch', 0, 20, 86, 0, 12 * WORLD_SCALE], ['icearch', -40, 20, 332, 0, 20 * WORLD_SCALE],
             // The dam's great ribs.
             ...[-104, -52, 52, 104].map(x => ['buttress', x, 1, 444, 0, 31 * WORLD_SCALE]),
         ],
         objectives: [
           { kind: 'gate', text: 'BLOW THE DAM DOOR WITH A POWER CELL', gate: 0, how: 'cell', cradles: [[48, 22, 374], [-48, -2.5, 366]] },
-          { kind: 'destroy', text: 'DESTROY THE VOID CARRIER', targets: [['carrier', 0, 21, 592, 'VOID CARRIER']] },
+          { kind: 'destroy', text: 'DESTROY THE VOID CARRIER', hunts: true, targets: [['carrier', 0, 21, 592, 'VOID CARRIER']] },
           { kind: 'exit', text: 'REACH THE GATE PAST THE BERTH' },
         ],
         zones: [
@@ -4370,6 +4373,26 @@
       if (y <= underY[i] - pad && y >= spaceFloor + pad) return true;
       return !sealed[i] && y >= floorY[i] + pad && y <= ceilY[i] - pad;
     };
+    // How high the ground stands at a place where the terrain has no cliffs, only slopes: the drawn surface rather than its cell's
+    // average, which on a canyon wall can be many units lower. -Infinity where there is no such slope.
+    const cornerHeight = (ix, iz) => {
+      let sum = 0, count = 0;
+      for (let k = 0; k < 4; k++) {
+        const gx = wrapGX(ix - (k & 1)), gz = iz - (k >> 1);
+        if (gx < 0 || gz < 0 || gx >= GRID_W || gz >= GRID_D) continue;
+        const i = gz * GRID_W + gx; if (natural[i] && !capped[i]) { sum += bedY[i]; count++; }
+      }
+      return count ? sum / count : -Infinity;
+    };
+    function slopeAt(x, z) {
+      if (!(level.terrain?.cliff > 100)) return -Infinity;
+      const i = cellIndex(x, z);
+      if (i < 0 || !natural[i] || capped[i]) return -Infinity;
+      const fx = (x - GRID_X0) / CELL, fz = (z - GRID_Z0) / CELL, ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz;
+      return (cornerHeight(ix, iz) * (1 - u) + cornerHeight(ix + 1, iz) * u) * (1 - v) + (cornerHeight(ix, iz + 1) * (1 - u) + cornerHeight(ix + 1, iz + 1) * u) * v;
+    }
+    // The room between a ball and the slopes round it; below zero it is sunk into them.
+    const slopeRoom = ([x, y, z], pad) => y - Math.max(slopeAt(x, z) + pad, slopeAt(x - pad, z), slopeAt(x + pad, z), slopeAt(x, z - pad), slopeAt(x, z + pad));
     function walkable(x, z, margin = 0) {
       if (!isOpen(x, z)) return false;
       return margin === 0 || (isOpen(x - margin, z - margin) && isOpen(x + margin, z - margin) &&
@@ -4481,7 +4504,7 @@
           const x = GRID_X0 + ix * CELL, z = GRID_Z0 + iz * CELL, d = edge(x, z);
           let room = 1;
           for (const rect of t.clear) room = Math.min(room, smoothstep(0, 14, outside(x, z, rect)));
-          const foot = reach * (0.3 + 1.0 * noiseAt(x, z, 105, 61) + 0.42 * (noiseAt(x, z, 34, 62) - 0.5)), climb = clamp((foot - d) / (reach * 0.62), 0, 1);
+          const foot = reach * Math.max(0.68, 0.36 + 1.0 * noiseAt(x, z, 105, 61) + 0.42 * (noiseAt(x, z, 34, 62) - 0.5)), climb = clamp((foot - d) / (reach * 0.62), 0, 1);
           const craggy = 1 + 0.35 * (noiseAt(x, z, 17, 63) - 0.5) * (1 - climb);
           t.heights[iz * row + ix] += tall * room * Math.min(1, (0.35 * climb + 0.65 * climb ** 2.2) * craggy);
           const rib = 1 - Math.abs(2 * noiseAt(x, z, 120, 64) - 1), knob = noiseAt(x, z, 31, 65);
@@ -5918,7 +5941,7 @@
       for (const [type, x, y, z] of def.extras?.enemies || []) addEnemy(type, x, y, z);
       objectiveIndex = 0;
       objectives = (def.objectives || []).map(goal => ({ ...goal, enemies: (goal.targets || []).map(([type, x, y, z, title, lookYaw = 0], k, all) =>
-        Object.assign(addEnemy(type, x, y, z), { title, target: true, dormant: !!goal.dormant || goal.kind === 'chase', look: type === 'core' ? LOOK_OF_TITLE[title] : CRAFT_OF_TITLE[title]?.look || LOOK_OF_TYPE[type],
+        Object.assign(addEnemy(type, x, y, z), { title, target: true, hunts: !!goal.hunts, dormant: !!goal.dormant || goal.kind === 'chase', look: type === 'core' ? LOOK_OF_TITLE[title] : CRAFT_OF_TITLE[title]?.look || LOOK_OF_TYPE[type],
           lookYaw: type === 'core' ? lookYaw : undefined, craft: CRAFT_OF_TITLE[title], ward: wardFor(goal, k), ventAt: k / all.length, wardWait: 1.5 + k * 0.9, turns: goal.turns?.[k] })) }));
       // Sleepers lie on the ground until their goal wakes them; a courier is kept out of the sector until it runs.
       for (const goal of objectives) for (const enemy of goal.enemies) if (enemy.dormant) {
@@ -5997,6 +6020,12 @@
           pickups.push({ type, position: [x, floorAt(x, z) + 3, z], taken: false, phase: range(0, Math.PI * 2) });
           return true;
         });
+      }
+      // Whatever hovers starts clear of the slopes, with room for its idle sway.
+      for (const enemy of enemies) {
+        if (!['hunter', 'mite', 'drone', 'phantom', 'warden', 'skimmer', 'brood', 'striker', 'miner', 'aegis', 'lancer'].includes(enemy.type) || enemy.craft || enemy.rails) continue;
+        const pad = ENEMY_TYPES[enemy.type].radius + 3, room = slopeRoom(enemy.base, pad), up = add(enemy.base, [0, -room, 0]);
+        if (room < 0 && freeAt(...up, 1.5)) { enemy.base = up; enemy.position = up.slice(); }
       }
       // From sector 2 on, some wardens, sentries, strikers, lancers and drones carry a shield, more of them in later sectors.
       // Objective targets and escorts never do.
@@ -6872,13 +6901,13 @@
       make('wallMoonC', 512, 512, '#202428', p => {
         relief(p, 'cliffcrag', { d: '#1d1e20', h: '#5c5e62', r: '#54565a' }, 64, 24);
       }, { grime: 0.25, rust: 0, wear: 0, roughness: 0.06, crag: 1.2, crags: 5 });
-      // Cave rock, wet and glowless: flowstone underfoot, cracked beds up the walls and across the roof.
+      // Cave rock, wet and glowless: rounded stone underfoot, flowstone down the walls and across the roof.
       make('floorCave', 512, 512, '#202428', p => {
         relief(p, 'pillowlava', { d: '#17161c', g: '#1c1b22', h: '#57555f', r: '#46444e' }, 64, 20);
         for (let i = 0; i < 24; i++) stain(p, rnd() * 512, rnd() * 512, between(30, 120), between(20, 80), rnd() > 0.5 ? '120,112,128' : '24,22,32', between(0.12, 0.28));
       }, { grime: 0.25, rust: 0, wear: 0, roughness: 0.03, crag: 0.6, crags: 5 });
       make('wallCave', 512, 512, '#202428', p => {
-        relief(p, 'cliffcrag', { d: '#16151b', h: '#5d5a66', r: '#4a4752' }, 64, 26);
+        relief(p, 'flutes', { d: '#17161b', h: '#5d5a66', r: '#4a4752', g: '#1c1b22' }, 128, 26);
         for (let i = 0; i < 16; i++) stain(p, rnd() * 512, rnd() * 512, between(12, 40), between(60, 180), rnd() > 0.5 ? '128,118,132' : '20,20,30', between(0.12, 0.3));
       }, { grime: 0.25, rust: 0, wear: 0, roughness: 0.05, crag: 1.1, crags: 5 });
       // Meadow grass: green blades over patches of earth and clover.
@@ -7026,7 +7055,7 @@
       uniform sampler2D uAlbedo;
       uniform sampler2D uDetail;
       uniform vec3 uCamera, uSunDir, uSunColor, uSkyLight, uGroundLight, uOpenSky, uOpenGround, uFogColor, uHeadPos, uHeadDir, uTint, uAverage;
-      uniform float uFlash, uSpecular, uBump, uEmissive, uExposure, uHaze, uTime, uShine, uGrime, uLinear, uGlowVary, uContrast, uCrust, uDim, uCoverAmount, uCoverGrain;
+      uniform float uFlash, uSpecular, uBump, uEmissive, uExposure, uHaze, uTime, uShine, uGrime, uLinear, uGlowVary, uVeil, uContrast, uCrust, uDim, uCoverAmount, uCoverGrain;
       uniform sampler2D uCover, uCoverDetail;
       uniform vec4 uCoverLook;
       uniform vec3 uFog, uRim, uFogGlow;
@@ -7042,6 +7071,8 @@
       }
       ${PATCH_NOISE}
       void main() {
+        // Under a phantom's cloak all but a crawling static of it is gone.
+        if (uVeil > 0.0) { vec2 q = floor(gl_FragCoord.xy * 0.5) + floor(uTime * 14.0) * vec2(7.0, 3.0); if (fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453) < uVeil) discard; }
         vec3 albedo = texture(uAlbedo, vUv).rgb * uTint;
         // Grime: slow blotches of dirt and a faint warm-cool drift laid over the level in world space, so no two
         // stretches of the same panel or rock look stamped from one block.
@@ -7257,12 +7288,12 @@
         // The far side of a wave is hidden at a low angle, so distant water shows less slope than it has.
         float flatten = mix(1.0, 0.45, smoothstep(30.0, 260.0, dist));
         vec3 W = normalize(up - (east * slope.x + north * -slope.y) * flatten);
-        float facing = clamp(dot(W, V), 0.02, 1.0), fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0) / (1.0 + 5.0 * rough);
+        float facing = clamp(dot(W, V), 0.02, 1.0), fresnel = 0.05 + 0.95 * pow(1.0 - facing, 4.0) / (1.0 + 4.0 * rough);
         vec3 R = reflect(-V, W); float lift = max(dot(R, up), 0.02);
         float open = uExposure * (1.0 - 0.75 * uShut);
         // What the water mirrors: the sky by its height, or the level itself where a mirrored view of it was drawn for this sheet.
         vec3 air = uFogColor + uFogGlow * pow(max(dot(R, uSunDir), 0.0), 5.0);
-        vec3 mirror = mix(air, mix(uZenith, uSky, 0.35), smoothstep(0.0, 0.7, lift)) * mix(0.4, 1.0, uExposure);
+        vec3 mirror = mix(air, mix(uZenith, uSky, 0.35), smoothstep(0.0, 0.7, lift));
         if (uCurve < 0.0) mirror = mix(uFogColor * 0.7, uSky * 0.4, smoothstep(0.1, 0.9, lift));
         float level = uMirrorOn * (1.0 - smoothstep(0.6, 1.2, abs(vPos.y - uMirrorY)));
         if (level > 0.0) {
@@ -7277,11 +7308,11 @@
         float path = max(deep, 0.0) / mix(facing, 1.0, 0.45);
         vec3 through = vShore.x > 0.5 ? vec3(0.0) : exp(-path * vec3(0.42, 0.2, 0.17));
         float day = max(uSunDir.y, 0.0) * 0.6 + 0.4;
-        vec3 lamp = uSky * mix(0.45, 1.0, uExposure) + uSunColor * day * open * 0.8;
+        vec3 lamp = uSky * 0.85 + uSunColor * day * open * 0.8;
         vec3 body = mix(uDeep, uShallow, exp(-max(deep, 0.0) * 0.16) * 0.8 + 0.1) * lamp;
         // Sun through the thin tops of the waves.
         body += uShallow * uSunColor * open * smoothstep(0.1, 1.3, roll.x) * (0.25 + pow(max(dot(-V, uSunDir), 0.0), 3.0)) * 1.4;
-        vec3 shine = uSunColor * open * (pow(max(dot(R, uSunDir), 0.0), mix(420.0, 60.0, clamp(rough * 6.0, 0.0, 1.0))) * mix(5.0, 1.1, clamp(rough * 6.0, 0.0, 1.0)) + pow(max(dot(R, uSunDir), 0.0), 18.0) * 0.12);
+        vec3 shine = uSunColor * open * (pow(max(dot(R, uSunDir), 0.0), mix(260.0, 60.0, clamp(rough * 6.0, 0.0, 1.0))) * mix(3.0, 1.1, clamp(rough * 6.0, 0.0, 1.0)) + pow(max(dot(R, uSunDir), 0.0), 18.0) * 0.12);
         float beam = smoothstep(0.78, 0.97, dot(-V, uHeadDir)) * pow(clamp(1.0 - dist / 95.0, 0.0, 1.0), 2.0);
         body += (uShallow * 0.8 + 0.01) * beam;
         for (int i = 0; i < 16; i++) {
@@ -7297,7 +7328,7 @@
         float edge = vShore.x > 0.5 ? smoothstep(1.5, 0.0, vShore.y + (froth - 0.5) * 1.6) * 0.5 : smoothstep(1.35, 0.1, deep + (froth - 0.45) * 1.7) * 0.9 + smoothstep(0.12, 0.0, abs(deep - 2.1 - 0.5 * sin(uTime * 0.7 + p.x * 0.05)) - 0.12) * 0.3 * froth;
         float caps = smoothstep(0.75, 1.5, uChop) * smoothstep(0.55, 1.5, roll.x / max(uChop, 0.1) + (froth - 0.5) * 1.1 + gust * 0.25 - 0.1) * smoothstep(0.4, 0.62, froth);
         float foam = clamp((edge * smoothstep(0.34, 0.6, froth) * 1.3 + caps * 0.75 + stirred * 0.35 * smoothstep(0.45, 0.65, froth)) * uFoam, 0.0, 0.9);
-        vec3 white = (uSky * mix(0.4, 0.8, uExposure) + uSunColor * day * open * 0.8) * 0.8;
+        vec3 white = (uSky * 0.7 + uSunColor * day * open * 0.8) * 0.8;
         vec3 color = body * (1.0 - through) * (1.0 - fresnel) + mirror * fresnel + shine * (0.15 + 0.85 * smoothstep(0.02, 0.4, fresnel));
         color = mix(color, white, foam);
         // Living light: some waters glow where they are stirred, at the shore and round every ring.
@@ -8139,7 +8170,7 @@
         // In a cylinder nothing rises past the axis, so walls stop there.
         const i = gz * GRID_W + gx, floor = floorY[i], covered = ceilY[i] < WALL_TOP, ceil = def.cylinder ? Math.min(ceilY[i], FLOOR + AXIS) : ceilY[i];
         // Ground wholly above the sector's top, away from any edge of it, can never be seen.
-        if (natural[i] && floor >= WALL_TOP && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dz]) => { if (outsideGrid(gx + dx, gz + dz)) return true; const k = (gz + dz) * GRID_W + wrapGX(gx + dx); return !groundCell(k) || (floorY[k] >= WALL_TOP && Math.abs(floorY[k] - floor) < CELL); })) continue;
+        if (natural[i] && floor >= (def.terrain?.vault ? WALL_TOP + 90 : WALL_TOP) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dz]) => { if (outsideGrid(gx + dx, gz + dz)) return true; const k = (gz + dz) * GRID_W + wrapGX(gx + dx); return !groundCell(k) || (floorY[k] >= WALL_TOP && Math.abs(floorY[k] - floor) < CELL); })) continue;
         const x0 = GRID_X0 + gx * CELL, z0 = GRID_Z0 + gz * CELL, x1 = x0 + CELL, z1 = z0 + CELL;
         const corners = [ao(gx, gz), ao(gx + 1, gz), ao(gx + 1, gz + 1), ao(gx, gz + 1)];
         const outline = bent[i] ? [vertex(gx, gz), vertex(gx + 1, gz), vertex(gx + 1, gz + 1), vertex(gx, gz + 1)] : [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], under = [outline[3], outline[2], outline[1], outline[0]];
@@ -8175,7 +8206,7 @@
         const roof = roofY[i];
         if (def.terrain?.vault) {
           // The cavern's roof, a heightfield like the ground. Where the walls have climbed past it there is nothing to see.
-          if (floor < Math.max(ceil, WALL_TOP) + 12) {
+          if (floor < Math.max(ceil, WALL_TOP) + 60) {
             const spots = [[gx, gz + 1], [gx + 1, gz + 1], [gx + 1, gz], [gx, gz]], points = spots.map(([ix, iz]) => { const [x, z] = vertex(ix, iz); return [x, WALL_TOP + def.terrain.vault[iz * row + ix], z]; });
             quad(def.ceiling, false, points, [0, -1, 0], points.map(([x, , z]) => [x / 20, z / 20]), spots.map(([ix, iz]) => tone(GRID_X0 + ix * CELL, GRID_Z0 + iz * CELL)), spots.map(([ix, iz]) => vaultNormal(ix, iz)));
           }
@@ -8232,6 +8263,7 @@
           const bulkhead = (kind, bottom, top) => {
             if (kind === REACTOR) return band('reactor', bottom, top, WALL_TOP, 8);
             if (kind === CRYSTAL) return band('crystal', bottom, top, WALL_TOP, 10);
+            if (def.terrain?.vault) return band(def.terrain.side, bottom, top + CELL, WALL_TOP, 16); // bare rock, on up into the roof
             const crown = Math.max(bottom, top - 4);
             if (kind === COLUMN) band('column', bottom, crown, WALL_TOP, 8);
             else {
@@ -11639,7 +11671,7 @@
       return gunSet().flatMap(([, slot, long]) => places[slot].map(at => { const [x, y, z] = mountAt(at, slot); return { slot, at: inFrame(frame, [x, y, z + long]) }; }));
     }
     // The side gun's place on the hull, its size, and where its bolts leave it.
-    const SIDE_MOUNT = { chase: [-1.0, 0.34, -0.2], nose: [-2.35, -0.62, 2.3], cockpit: [-2.35, -0.62, 2.4] }, SIDE_SIZE = 0.62, SIDE_TINT = [0.45, 1.0, 0.75];
+    const SIDE_MOUNT = { chase: [-1.62, -0.02, -0.25], nose: [-2.35, -0.62, 2.3], cockpit: [-2.35, -0.62, 2.4] }, SIDE_SIZE = 0.62, SIDE_TINT = [0.45, 1.0, 0.75];
     const sidePlace = () => { const [x, y, z] = SIDE_MOUNT[viewMode()], sway = viewMode() === 'chase' ? 0 : 1, back = sideGun.kick * 0.16; return [x - rig.swing * 0.22 * sway - sideGun.aim[0] * back, y - rig.nod * 0.2 * sway - sideGun.aim[1] * back, z - sideGun.aim[2] * back]; };
     const sideMuzzle = (frame) => inFrame(frame, add(sidePlace(), mul(sideGun.aim, 1.44 * SIDE_SIZE)));
     const sideMatrix = (frame) => {
@@ -12067,7 +12099,7 @@
       }
       const sentinel = enemies.find(e => e.type === 'sentinel' && e.hp > 0), herald = enemies.find(e => e.type === 'herald' && e.hp > 0);
       for (const enemy of enemies) {
-        if (enemy.hp <= 0 || !nearby(enemy.position, 320)) continue;
+        if (enemy.hp <= 0 || !nearby(enemy.position, 500)) continue;
         if (enemy.dormant) continue;
         if (enemy.vent > 0) {
           // Open vents glow like a furnace door.
@@ -12531,8 +12563,10 @@
     // Everything solid and the sky behind it, as `camera` sees it. For the view mirrored in water, `mirrored` leaves out fine
     // surface detail, small things far off and the ship's own cockpit.
     function drawSolids(camera, viewProj, strike, fog, haze, mirrored = false) {
-      const focal = focalLength(), sky = level.sky;
-      gl.clear(gl.DEPTH_BUFFER_BIT);
+      const focal = focalLength(), sky = level.sky, cave = !!level.terrain?.vault;
+      // Nothing shows past a cavern's rock but the murk.
+      if (cave) gl.clearColor(...sky.fog, 1);
+      gl.clear(gl.DEPTH_BUFFER_BIT | (cave ? gl.COLOR_BUFFER_BIT : 0));
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
       gl.useProgram(surfaceProgram.program);
       const u = surfaceProgram.uniforms, lights = gatherLights(camera);
@@ -12658,7 +12692,7 @@
       }
       const currentGoal = objectives[objectiveIndex], targetsNow = new Set(['destroy', 'convoy'].includes(currentGoal?.kind) ? currentGoal.enemies.filter(e => !e.plated) : []);
       for (const enemy of enemies) {
-        if (enemy.hp <= 0 || enemy.cloaked || !near(enemy.position, 400)) continue;
+        if (enemy.hp <= 0 || (enemy.cloaked && enemy.type !== 'phantom') || !near(enemy.position, 650)) continue;
         const kind = ENEMY_TYPES[enemy.type];
         if (!seen(enemy.position, kind.radius * 2 + 4)) continue;
         if (enemy.type === 'sentry') { useMaterial(materials.hazard); drawMesh(pylonMesh, modelMatrix([enemy.base[0], enemy.base[1] - 1.8, enemy.base[2]]), 0, WHITE, exposureAt(enemy.position)); useMaterial(materials.drone); }
@@ -12682,8 +12716,11 @@
           continue;
         }
         const model = modelMatrix(enemy.position, enemy.yaw, enemy.type === 'sentry' || enemy.type === 'pylon' ? 0 : Math.sin(time * 1.7 + enemy.phase) * 0.25, kind.scale);
-        drawMesh(enemyMeshes[enemy.type], model, enemy.flash * (kind.boss ? 0.22 : 0.6), enemy.hacked ? [0.5, 1.5, 0.6] : enemy.elite ? [kind.tint[0] * 1.35, kind.tint[1] * 1.1, kind.tint[2] * 0.55] : kind.tint, exposureAt(enemy.position));
-        if (enemyGlows[enemy.type]) glowing.push([enemyGlows[enemy.type], model, enemy.hacked ? [0.4, 1.0, 0.5] : enemy.elite ? ELITE_EYE : kind.eye, enemy.flash]);
+        const veil = enemy.type === 'phantom' && !enemy.hacked ? enemy.veil ?? 1 : 0;
+        if (veil) gl.uniform1f(u.uVeil, veil * 0.86);
+        drawMesh(enemyMeshes[enemy.type], model, enemy.flash * (kind.boss ? 0.22 : 0.6), veil ? add(mul(kind.tint, 1 - veil), mul([0.7, 0.95, 1.7], veil)) : enemy.hacked ? [0.5, 1.5, 0.6] : enemy.elite ? [kind.tint[0] * 1.35, kind.tint[1] * 1.1, kind.tint[2] * 0.55] : kind.tint, exposureAt(enemy.position));
+        if (veil) gl.uniform1f(u.uVeil, 0);
+        if (enemyGlows[enemy.type] && veil < 0.5) glowing.push([enemyGlows[enemy.type], model, enemy.hacked ? [0.4, 1.0, 0.5] : enemy.elite ? ELITE_EYE : kind.eye, enemy.flash]);
       }
       if (requiem && requiem.t < 1 && requiem.hp > 0) {
         const { along } = requiem, flat = Math.hypot(along[0], along[2]) || 1, s = REQUIEM_HALF / 6.5;
@@ -12707,6 +12744,7 @@
           pickup.type === 'missile' ? [1.3, 0.5, 0.85] : pickup.type === 'launcher' ? [0.8, 0.55, 1.6] : WHITE, exposureAt(pickup.position));
       }
 
+      if (cave) return;
       // The sky goes in last among the solid things, on the far plane, so it is only worked out where it shows.
       gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
       gl.useProgram(skyProgram.program);
@@ -13105,6 +13143,30 @@
       ctx.textAlign = 'left'; ctx.fillStyle = '#65e9ff'; ctx.fillText(arena ? `MAP // ${level.title}` : `MAP // SECTOR ${levelIndex + 1} // ${level.name} ${level.title}`, left + 14, top + 20);
       ctx.textAlign = 'right'; ctx.fillStyle = '#8a9ca6'; ctx.fillText(`${objectives.length ? 'YELLOW: OBJECTIVE   ' : ''}ORANGE: CLOSED GATE   GREEN: EXIT${exitOpen() ? '' : ' (LOCKED)'}${cores.length ? `   TEAL: DATA CORE (${cores.length} LEFT)` : ''}   TAB: CLOSE`, right - 14, top + 20);
     }
+    // A boss that `hunts` won't sit still to be picked off. Hit from afar, or once it has watched the ship hang back for a while or
+    // lost sight of it, it warps out of its lair to open air near the ship, in plain view, and carries on the fight from there.
+    const HUNT_RANGE = 75;
+    function huntShip(enemy) {
+      const pad = ENEMY_TYPES[enemy.type].radius + 1, drift = enemy.position.map((v, k) => v - enemy.base[k]), ahead = ship.yaw;
+      for (let k = 0; k < 90; k++) {
+        // Ahead of the ship first, then anywhere round it.
+        const a = ahead + (Math.random() - 0.5) * (k < 45 ? 2.2 : 6.28), r = 42 + Math.random() * 24;
+        const spot = add(ship.position, [Math.sin(a) * r, 2 + Math.random() * 14, Math.cos(a) * r]), base = sub(spot, drift);
+        const clear = [0, 1, 2, 3, 4, 5, 6, 7].every(j => { const t = j * Math.PI / 4, p = add(base, [Math.sin(t) * 24, j % 2 ? 3 : -3, Math.cos(t) * 8]); return freeAt(...p, pad) && slopeRoom(p, pad) >= 0 && !insideGirder(p, pad) && lineOfSight(base, p, 0, false); });
+        if (!clear || !lineOfSight(spot, ship.position, 0, false)) continue;
+        sparks(enemy.position, 50, [0.6, 1.0, 0.5], 30);
+        enemy.blinkFrom = enemy.position.slice(); enemy.blinkFlash = 0.6; enemy.phased = 0.9;
+        enemy.base = base; enemy.home = base.slice(); enemy.position = spot; enemy.velocity = [0, 0, 0];
+        sparks(spot, 60, [0.6, 1.0, 0.5], 32); playBlink(); playAlarm();
+        enemy.active = true; enemy.watched = 0; enemy.lost = 0; enemy.cooldown = Math.max(enemy.cooldown, 1.4); enemy.blinkAt = Math.max(enemy.blinkAt || 0, time + 4);
+        enemy.huntAt = time + 6 / DIFFICULTIES[save.difficulty].evade;
+        notice(`${enemy.title || ENEMY_TYPES[enemy.type].name} WARPED OUT // IT IS COMING FOR YOU`, 3);
+        return true;
+      }
+      enemy.huntAt = time + 1;
+      return false;
+    }
+    const canHunt = (enemy) => enemy.hunts && time >= (enemy.huntAt || 0) && !destroyed && Math.hypot(...sub(ship.position, enemy.position)) > HUNT_RANGE;
     // A boss under fire blinks: it vanishes in a flash and comes back somewhere else in its arena, at least 18 units from
     // where it was and clear of the ship, with room for its usual drift round the new spot and in sight of where it began.
     // It is out of phase for a moment after, and its blink takes seven seconds to recharge (four and a half once it is
@@ -13149,6 +13211,7 @@
         // Fresh from a blink a boss is out of phase, and shots pass through it. Otherwise, once its blink has recharged,
         // the hit that finds it sets it off instead of landing. The first blink comes a few seconds into the fight.
         if (enemy.phased > 0) { enemy.flash = 0.3; registerHit(`${ENEMY_TYPES[enemy.type].name} OUT OF PHASE`, 'block'); return; }
+        if (canHunt(enemy) && enemy.hp > amount && huntShip(enemy)) { registerHit(`${ENEMY_TYPES[enemy.type].name} WARPED`, 'block'); return; }
         if (enemy.blinkAt === undefined) enemy.blinkAt = time + 3;
         if (!ENEMY_TYPES[enemy.type].steady && time >= enemy.blinkAt && enemy.hp > amount && blinkBoss(enemy)) { registerHit(`${ENEMY_TYPES[enemy.type].name} BLINKED`, 'block'); return; }
       }
@@ -13324,11 +13387,16 @@
     }
     // Move an enemy by its velocity one axis at a time, bouncing off walls, floors, ceilings and girders.
     function moveEnemy(enemy, dt, pad) {
+      const sloped = level.terrain?.cliff > 100 && Math.abs(enemy.position[0] - ship.position[0]) < 350 && Math.abs(enemy.position[2] - ship.position[2]) < 350;
+      let room = sloped ? slopeRoom(enemy.position, pad) : 0;
       for (let axis = 0; axis < 3; axis++) {
         const next = enemy.position.slice(); next[axis] += enemy.velocity[axis] * dt;
-        if (freeAt(next[0], next[1], next[2], pad) && walkable(next[0], next[2], pad) && !insideGirder(next, pad - 0.2)) enemy.position = next;
+        // Never into a slope, but always out of one.
+        const left = sloped ? slopeRoom(next, pad) : 0;
+        if ((left >= 0 || left > room) && freeAt(next[0], next[1], next[2], pad) && walkable(next[0], next[2], pad) && !insideGirder(next, pad - 0.2)) { enemy.position = next; room = left; }
         else enemy.velocity[axis] *= -0.3;
       }
+      if (room < 0) { const up = add(enemy.position, [0, Math.min(-room, dt * 14), 0]); if (freeAt(...up, pad)) enemy.position = up; }
     }
     // Ease an enemy's velocity toward the one it wants, then move it.
     function drive(enemy, wanted, dt, response, pad) {
@@ -13608,6 +13676,10 @@
         if (fooled && enemy.type !== 'core') suspect(distance);
         const visible = inView && !fooled;
         if (visible && !enemy.active) alert(enemy);
+        if (enemy.hunts && enemy.active) {
+          enemy.watched = visible && distance > HUNT_RANGE ? (enemy.watched || 0) + dt : 0; enemy.lost = visible ? 0 : (enemy.lost || 0) + dt;
+          if ((enemy.watched > 2.5 || enemy.lost > 6) && canHunt(enemy) && huntShip(enemy)) continue;
+        }
         if (visible && kind.sight) mask.watched = true;
         if (!enemy.rails && !enemy.siege) moveByType(enemy, toPlayer, distance, visible, dt, sight);
         if (enemy.craft?.hug === 'surface') { enemy.position[1] = enemy.base[1] + Math.sin(time * 1.3 + enemy.phase) * 0.25; enemy.velocity[1] = 0; }
@@ -13619,7 +13691,9 @@
         enemy.yaw += clamp(Math.atan2(Math.sin(facing), Math.cos(facing)), -dt * 2.5, dt * 2.5);
         if (SPINNERS[enemy.type]) enemy.yaw = time * SPINNERS[enemy.type] + enemy.phase;
         if (enemy.heading !== undefined) enemy.yaw = enemy.heading;
-        if (enemy.type === 'phantom') { enemy.reveal = Math.max(0, (enemy.reveal || 0) - dt); enemy.cloaked = enemy.reveal <= 0 && distance > 18; }
+        if (enemy.type === 'phantom') { enemy.reveal = Math.max(0, (enemy.reveal || 0) - dt); enemy.cloaked = enemy.reveal <= 0 && distance > (enemy.cloaked ? 18 : 24);
+          // The cloak closes over it in half a second and drops faster; `veil` is how far it has closed.
+          enemy.veil = clamp((enemy.veil ?? 1) + (enemy.cloaked ? dt * 2 : -dt * 5), 0, 1); }
         enemy.cooldown -= dt;
         if (visible && distance < 70) hostilesNear++;
         shooter = enemy; aimTarget = prey || null;
@@ -14607,7 +14681,7 @@
         let peak = 0, sum = 0;
         for (const v of data) { peak = Math.max(peak, Math.abs(v)); sum += v * v; }
         return { peak: +peak.toFixed(3), rms: +Math.sqrt(sum / data.length).toFixed(3) };
-      }, exitCenter, exitOpen, step(seconds) { for (let t = 0; t < seconds; t += 1 / 60) update(1 / 60); }, ship, enemies, shots, enemyShots, bend, unbend, damage, ranks, timers, waits, wells, sideGun, usePower, dashShip, flipShip, resetPowers, showUpgrades, enemyMissiles, barrels, pickups, gates, addEnemy, openGate, hurtEnemy, resetGame, insideGirder, startSector, render, cells: { open, floorY, ceilY, roofY, underY, cellIndex, freeAt, cutOn, cutTo, warpOn, ownerOf, ventAt }, get level() { return level; }, get health() { return health; }, set health(v) { health = v; }, get phoenixReady() { return phoenixReady; }, get dashCharges() { return dashCharges; }, get time() { return time; }, get firing() { return mouseFiring; }, set firing(v) { mouseFiring = v; }, get boosting() { return boostFrom !== null; }, get objective() { return objectiveIndex; }, get mapOpen() { return mapOpen; }, set mapOpen(v) { mapOpen = v; },
+      }, exitCenter, exitOpen, step(seconds) { for (let t = 0; t < seconds; t += 1 / 60) update(1 / 60); }, ship, enemies, shots, enemyShots, bend, unbend, damage, ranks, timers, waits, wells, sideGun, usePower, dashShip, flipShip, resetPowers, showUpgrades, enemyMissiles, barrels, pickups, gates, addEnemy, openGate, hurtEnemy, resetGame, insideGirder, startSector, render, cells: { open, floorY, ceilY, roofY, underY, cellIndex, freeAt, cutOn, cutTo, warpOn, ownerOf, ventAt, slopeAt }, get level() { return level; }, get health() { return health; }, set health(v) { health = v; }, get phoenixReady() { return phoenixReady; }, get dashCharges() { return dashCharges; }, get time() { return time; }, get firing() { return mouseFiring; }, set firing(v) { mouseFiring = v; }, get boosting() { return boostFrom !== null; }, get objective() { return objectiveIndex; }, get mapOpen() { return mapOpen; }, set mapOpen(v) { mapOpen = v; },
         // For the autopilot (tools/playtest): flight inputs, collision and objective state, and a way past the menus.
         startArena, enterArena, playTeaser, showResults, gradeSector, get arena() { return arena; }, get teaser() { return teaser; }, get results() { return results; }, get hullLost() { return hullLost; }, TEASER_SHOTS,
         startSide, doorMid, doorFront, doorFace, doorGap, heldCell, throwCell, alongRun, updateConvoy, get side() { return side; }, get sideWait() { return sideWait; }, set sideWait(v) { sideWait = v; }, sideSpot, beamPath, ringHeading, ringHalf, ventTurn, sealedUp, enemyMissiles, takeCheckpoint, resetGame, pickups,

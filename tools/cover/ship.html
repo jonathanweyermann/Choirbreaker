@@ -1,0 +1,80 @@
+<!doctype html><html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:transparent;overflow:hidden}</style></head><body>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const W=1260,H=1000;
+const r=new THREE.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});
+r.setSize(W,H);r.setClearColor(0,0);r.outputEncoding=THREE.sRGBEncoding;
+document.body.appendChild(r.domElement);
+const s=new THREE.Scene();
+const cam=new THREE.PerspectiveCamera(32,W/H,0.1,100);
+cam.position.set(1.5,4.2,9.2);cam.lookAt(0.3,0.15,0);
+
+// geometry helper: triangles from point list
+function mesh(pts,tris,mat){const g=new THREE.BufferGeometry();const a=[];
+ tris.forEach(t=>t.forEach(i=>a.push(...pts[i])));
+ g.setAttribute('position',new THREE.Float32BufferAttribute(a,3));g.computeVertexNormals();
+ return new THREE.Mesh(g,mat);}
+const swarm=new THREE.MeshStandardMaterial({color:0x1a1024,metalness:.7,roughness:.35,flatShading:true});
+const plate=new THREE.MeshStandardMaterial({color:0x5a6068,metalness:.6,roughness:.5,flatShading:true});
+const vein=new THREE.MeshBasicMaterial({color:0xb050ff});
+const cyan=new THREE.MeshBasicMaterial({color:0x40fff0});
+const hazard=new THREE.MeshStandardMaterial({color:0xffa020,emissive:0x402000,roughness:.6,flatShading:true});
+const ship=new THREE.Group();s.add(ship);
+
+// fuselage: long faceted spine, nose toward -z
+const P=[[0,0,-3.2],[0,.42,-.6],[.38,0,-.6],[0,-.32,-.6],[-.38,0,-.6],
+ [0,.5,1.4],[.55,0,1.4],[0,-.36,1.4],[-.55,0,1.4],[0,.1,2.1]];
+ship.add(mesh(P,[[0,2,1],[0,3,2],[0,4,3],[0,1,4],
+ [1,2,6],[1,6,5],[2,3,7],[2,7,6],[3,4,8],[3,8,7],[4,1,5],[4,5,8],
+ [5,6,9],[6,7,9],[7,8,9],[8,5,9]],swarm));
+
+// forward-swept crystalline wings (mirrored)
+[1,-1].forEach(sd=>{
+ const w=[[.35*sd,0,-.2],[.5*sd,.05,1.3],[3.1*sd,-.15,-1.4],[2.4*sd,-.1,.2],[.5*sd,.16,.5],[1.9*sd,.02,-.6]];
+ ship.add(mesh(w,sd>0?[[0,4,5],[4,1,3],[4,3,5],[5,3,2],[0,5,2],[0,2,3],[0,3,1]]:
+                     [[0,5,4],[4,3,1],[4,5,3],[5,2,3],[0,2,5],[0,3,2],[0,1,3]],swarm));
+ // glowing vein along wing leading edge
+ const v=new THREE.Mesh(new THREE.BoxGeometry(.035,.035,1),vein);
+ const a=new THREE.Vector3(.4*sd,.07,-.15),b=new THREE.Vector3(3.05*sd,-.1,-1.35);
+ v.position.copy(a.clone().add(b).multiplyScalar(.5));v.scale.z=a.distanceTo(b);v.lookAt(b);ship.add(v);
+ // dorsal shard fin
+ ship.add(mesh([[.7*sd,.1,.2],[1.6*sd,.1,-.4],[1.1*sd,.75,.6]],sd>0?[[0,1,2],[0,2,1]]:[[0,2,1],[0,1,2]],swarm));
+ // human weld plate + hazard stripe on wing root
+ const pl=new THREE.Mesh(new THREE.BoxGeometry(.7,.06,.55),plate);
+ pl.position.set(.95*sd,.14,.55);pl.rotation.y=.25*sd;ship.add(pl);
+ for(let i=0;i<3;i++){const h=new THREE.Mesh(new THREE.BoxGeometry(.08,.07,.5),i%2?swarm:hazard);
+  h.position.set((.75+i*.1)*sd,.16,.55);h.rotation.y=.25*sd;ship.add(h);}
+ // human engine pod
+ const pod=new THREE.Mesh(new THREE.CylinderGeometry(.2,.24,1.3,10),plate);
+ pod.rotation.x=Math.PI/2;pod.position.set(.62*sd,-.05,1.4);ship.add(pod);
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.2,.035,8,20),cyan);ring.position.set(.62*sd,-.05,2.06);ship.add(ring);
+ const core=new THREE.Mesh(new THREE.CircleGeometry(.17,20),new THREE.MeshBasicMaterial({color:0xd8fffb}));
+ core.position.set(.62*sd,-.05,2.07);ship.add(core);
+});
+// human cockpit canopy bolted on top
+const can=new THREE.Mesh(new THREE.SphereGeometry(.3,12,8,0,Math.PI*2,0,Math.PI/2),
+ new THREE.MeshStandardMaterial({color:0x60e8ff,emissive:0x0a4a55,metalness:.9,roughness:.1}));
+can.scale.set(.8,.7,2.2);can.position.set(0,.36,-.35);ship.add(can);
+// purple vein down the spine
+const sp=new THREE.Mesh(new THREE.BoxGeometry(.04,.04,3.4),vein);sp.position.set(0,.43,0);sp.rotation.x=-.06;ship.add(sp);
+
+// engine glow sprites
+function glowTex(c){const cv=document.createElement('canvas');cv.width=cv.height=128;const g=cv.getContext('2d');
+ const gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,255,255,1)');gr.addColorStop(.25,c);gr.addColorStop(1,'rgba(0,0,0,0)');
+ g.fillStyle=gr;g.fillRect(0,0,128,128);return new THREE.CanvasTexture(cv);}
+[1,-1].forEach(sd=>{
+ const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex('rgba(60,255,240,.9)'),blending:THREE.AdditiveBlending,depthWrite:false}));
+ sp.position.set(.62*sd,-.05,2.35);sp.scale.set(1.6,1.6,1);ship.add(sp);
+ const tr=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex('rgba(60,200,255,.5)'),blending:THREE.AdditiveBlending,depthWrite:false}));
+ tr.position.set(.62*sd,-.05,3.4);tr.scale.set(1.1,1.1,1);ship.add(tr);
+});
+
+ship.rotation.set(.1,Math.PI+.95,.28);ship.position.set(.3,0,0); // bank into a turn
+
+s.add(new THREE.AmbientLight(0x303060,.9));
+const key=new THREE.DirectionalLight(0xffa060,1.9);key.position.set(-4,5,-3);s.add(key);
+const rim=new THREE.DirectionalLight(0x40fff0,1.5);rim.position.set(5,1,4);s.add(rim);
+const under=new THREE.DirectionalLight(0xa040ff,.8);under.position.set(0,-4,1);s.add(under);
+r.render(s,cam);
+</script></body></html>

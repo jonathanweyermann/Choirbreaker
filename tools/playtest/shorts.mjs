@@ -3,6 +3,7 @@
 // the game is stepped one frame at a time and every frame saved, so the video is smooth however slow the machine is.
 //   node shorts.mjs --sectors 1-12                         up to 2 clips per sector, 30 s each
 //   node shorts.mjs --sectors 8 --clips 3 --seconds 45 --out out/shorts
+//   --snappy flies with the raw autopilot stick (fast, but the camera snaps between targets)
 import { chromium } from 'playwright-core';
 import { createServer } from 'node:http';
 import { readFile, writeFile, mkdir, readdir, rm } from 'node:fs/promises';
@@ -19,6 +20,9 @@ const out = resolve(here, arg('out', 'out/shorts'));
 const clipsPer = Number(arg('clips', 2)), seconds = Number(arg('seconds', 30)), FPS = 30;
 const scale = Number(arg('scale', 2)); // CSS 540x960 at 2x = 1080x1920
 const maxFlight = Number(arg('limit', 600));
+// Skip a random stretch of each sector first (or --skip seconds), so clips don't all open at the start.
+const skipArg = arg('skip', null);
+const smooth = !process.argv.includes('--snappy'); // smooth, human-like stick by default; --snappy for the old pilot
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg' };
 const server = createServer(async (req, res) => {
@@ -55,10 +59,13 @@ const action = () => page.evaluate(() => {
 
 await mkdir(out, { recursive: true });
 for (let sector = from; sector <= to; sector++) {
-  const info = await page.evaluate(i => { const r = window.autopilot.begin(i, 'combat'); window.radix.debugFlags.god = true; return r; }, sector - 1);
+  const info = await page.evaluate(([i, smooth]) => { const r = window.autopilot.begin(i, 'combat', { smooth }); window.radix.debugFlags.god = true; return r; }, [sector - 1, smooth]);
   const slug = `${String(sector).padStart(2, '0')}-${info.title.toLowerCase().replace(/\W+/g, '-')}`;
   console.log(`\nSector ${sector} ${info.title}`);
-  let clip = 0, lastClipEnd = -99;
+  let clip = 0;
+  const skip = skipArg != null ? Number(skipArg) : 30 + Math.random() * 90;
+  let lastClipEnd = skip - 10;
+  console.log(`  skipping the first ${Math.round(skip)} s, missiles ${await page.evaluate(() => window.radix.missileAmmo)}`);
   while (clip < clipsPer) {
     // Fast-forward to the next fight, at least 10 s after the last clip.
     let a;
@@ -87,7 +94,7 @@ for (let sector = from; sector <= to; sector++) {
     spawnSync('ffmpeg', ['-y', '-loglevel', 'error', '-framerate', String(FPS), '-i', join(dir, 'f%05d.jpg'), '-i', wav, '-c:v', 'libx264', '-preset', 'slow', '-crf', '23',
       '-pix_fmt', 'yuv420p', '-vf', 'scale=1080:1920:flags=lanczos', '-c:a', 'aac', '-b:a', '192k', '-af', 'loudnorm=I=-14:TP=-1', '-shortest', '-movflags', '+faststart', mp4], { stdio: 'inherit' });
     await rm(dir, { recursive: true, force: true });
-    console.log(`  clip ${clip}: ${(n / FPS).toFixed(1)}s, fighting ${busy}/${Math.ceil(n / FPS)} s -> ${mp4}`);
+    console.log(`  clip ${clip}: ${(n / FPS).toFixed(1)}s, flanks so far ${await page.evaluate(() => { const S = window.autopilot.state(), R = window.radix; return (S.flanks || 0) + '/' + (S.flankTries || 0) + ' (guard max ' + (S.guardSeen || 0).toFixed(2) + ', bearers ' + R.enemies.filter(e => e.guard).length + ')'; })}, fighting ${busy}/${Math.ceil(n / FPS)} s -> ${mp4}`);
   }
 }
 await browser.close(); server.close();

@@ -472,6 +472,7 @@
     //     gets to the end) and 'defend' (the Requiem crosses `from` one point `to` another in `seconds`, set on by `waves` of
     //     [second, type, count]). Any goal can have a `start` line, said as it begins; a destroy goal's targets can be `dormant`,
     //     frozen where they lie until it begins; and an exit can have `escape: seconds` to get out before the place blows up
+    //     A destroy goal's boss that `hunts` warps out of its lair after a ship that fights it from afar or slips out of its sight.
     //     A destroy goal's machines can defend themselves: `ward` is 'ring' (a shield turning round it with a gap in it), 'vent'
     //     (sealed but for a few seconds at a time), 'lance' (a gun that aims a red beam before it fires) or 'lob' (throws
     //     cargo), several of them in one string, or a list that the targets take in turn. `chain: seconds` is how long after the
@@ -546,6 +547,8 @@
     //     'ring' is a hollow band you can fly through, 'core' a solid column, 'cube' a box tumbling about its axis, 'sphere'
     //     a ball and 'rock' a lumpy tumbling asteroid. Rings and columns block exactly the space they sweep; a cube blocks a
     //     sphere a little inside its corners, and a rock a sphere a little inside its bumps.
+    //   water: how the sector's water looks, any of { chop (0.3 a still pool, 1 open water, 2 a storm), deep and shallow (its
+    //     colours), foam (how much it raises), glow (light it gives off where it is stirred) }; WATER_LOOK has the defaults
     //   terrain: natural ground for rooms of MOON or GRASS floor with the terrain's `side` texture (default 'wallMoon'):
     //     { lakes: [x, z, radius, depth] basins, water (the lakes' surface height above the room floor), trees (how many),
     //     liquid: what fills the lakes ('floorWater' by default, 'floorLava' burns, 'floorIce' is frozen),
@@ -553,7 +556,9 @@
     //     depth of their own, toEdge (canyons keep their depth right up to the map's edge), terrace (cut gentle slopes into ledges this tall; steep ones stay smooth),
     //     hills (height of the rolling ground),
     //     craters: [x, z, radius, depth], ridges: [x, z0, z1, half width, height], small and boulders (how many small craters
-    //     and loose rocks to scatter), clear: areas [x0, z0, x1, z1] kept flat for buildings }. Its floors follow a smooth
+    //     and loose rocks to scatter), clear: areas [x0, z0, x1, z1] kept flat for buildings,
+    //     cavern: { reach, vault } closes an `interior` sector in with rock: walls sweep up from about `reach` in from the edges
+    //     to a roof that heaves up to `vault` above the sector's top; stalactites: [x, z, radius, height of the tip above BASE] }. Its floors follow a smooth
     //     heightfield instead of flat steps.
     //   walls: optional weighted wall-texture variants for the lower and upper bands
     //   dressing: [look, x, y, z, yaw, scale] scenery: machines from TARGET_LOOKS stood about (racks of fighters, banks of pods),
@@ -561,8 +566,8 @@
     //     STRUCTURES, solid part by part. A height of null stands it on the ground there; clad() lines a block's walls with ribs
     //   vents: floor material whose updraft lifts the ship; lasers: timed beam grids [x0, z0, x1, z1, bottom, top, period, offset]
     //   music: the sector's track
-    const FLOOR_MATERIALS = ['floorPlate', 'floorGrate', 'floorPad', 'floorFoundry', 'floorSludge', 'floorLava', 'floorIce', 'floorHive', 'floorWater', 'floorVent', 'floorVoid', 'floorMoon', 'floorGrass', 'floorSand'];
-    const PLATE = 0, GRATE = 1, PAD = 2, SLAG = 3, SLUDGE = 4, LAVA = 5, ICE = 6, HIVE = 7, WATER = 8, VENT = 9, VOID = 10, MOON = 11, GRASS = 12, SAND = 13;
+    const FLOOR_MATERIALS = ['floorPlate', 'floorGrate', 'floorPad', 'floorFoundry', 'floorSludge', 'floorLava', 'floorIce', 'floorHive', 'floorWater', 'floorVent', 'floorVoid', 'floorMoon', 'floorGrass', 'floorSand', 'floorCave'];
+    const PLATE = 0, GRATE = 1, PAD = 2, SLAG = 3, SLUDGE = 4, LAVA = 5, ICE = 6, HIVE = 7, WATER = 8, VENT = 9, VOID = 10, MOON = 11, GRASS = 12, SAND = 13, CAVE = 14;
     const BULKHEAD = 1, COLUMN = 2, REACTOR = 3, CRYSTAL = 4, SKY = undefined;
     // A floating module for open space: walls `wall` thick, solid from `under` to `roof`, around a deck open from `floor` to
     // `ceil`; each door [x0, z0, x1, z1, top] cuts a doorway through the walls up to `top`.
@@ -1299,7 +1304,7 @@
         return {
           name: 'TAU-3', title: 'STORM REEF', music: 'tide', music2: 'docks', top: 100, width: 256, start: [0, 10, -24], yaw: 0, exit: [0, 4, 724, true],
           since: 'episodes', canyon: true, crowd: 3, fog: [110, 640, 0.93], haze: 0.55, tint: [0.94, 1.0, 1.04],
-          weather: { rain: true, lightning: true },
+          weather: { rain: true, lightning: true }, water: { chop: 2, deep: [0.012, 0.045, 0.05], shallow: [0.06, 0.17, 0.15] },
           brief: 'DESTROY THE LISTENING MASTS ON THE FOUR ISLANDS',
           sky: { zenith: [0.06, 0.1, 0.13], fog: [0.29, 0.38, 0.42], sun: [0.8, 0.9, 0.92], sunDir: [-0.3, 0.3, 0.85], fogGlow: [0.36, 0.4, 0.34], ambient: [0.4, 0.52, 0.6], bounce: [0.12, 0.2, 0.22], veil: 0.75,
             nebula: { a: [0.05, 0.1, 0.12], b: [0.1, 0.16, 0.16], glow: [0.95, 1.0, 0.85], strength: 0.05, dust: 0, planet: [0.45, 0.4, 0.8, 0.2] },
@@ -3186,235 +3191,82 @@
         // The sunless sea: a cavern under the Void's crust, its roof hung with stalactites over a black lake, with glowing crystal
         // stalagmites on the shore and a drowned shrine on an island in the middle.
         name: 'VOID-1B', title: 'SUNLESS SEA', music: 'nadir', music2: 'sunless', top: 70, width: 256, start: [0, -3, -24], yaw: 0, exit: [0, 0, 730, true], since: 'six', crowd: 3,
-        interior: true, ceiling: 'wallBasalt', crown: 'wallBasalt', posts: false, roof: 'floorVoid', tint: [0.95, 0.85, 1.1], fog: [140, 900, 0.8], haze: 0.25,
+        interior: true, ceiling: 'wallCave', crown: 'wallCave', posts: false, roof: 'floorVoid', tint: [1.0, 0.97, 1.05], fog: [170, 860, 1], haze: 0.2,
+        water: { chop: 0.3, deep: [0.006, 0.01, 0.03], shallow: [0.03, 0.09, 0.16], foam: 0.25, glow: [0.1, 0.55, 0.95] },
         // The echo cores pass the song up through the shrine's roof; each beam dies with its core.
         feeds: [{ title: 'ECHO CORE', to: [0, BASE + 17, 450], color: [0.85, 0.5, 1.3], width: 1.4 }],
-        sky: { zenith: [0.02, 0.01, 0.04], fog: [0.1, 0.06, 0.16], sun: [0.8, 0.62, 1.05], sunDir: [0.3, 1, 0.25] },
-        walls: { lower: [['wallBasalt', 1]], upper: [['wallBasalt', 1]] },
+        sky: { zenith: [0.02, 0.01, 0.04], fog: [0.11, 0.12, 0.2], sun: [0.75, 0.7, 0.85], sunDir: [0.36, 0.86, 0.36], ambient: [0.62, 0.6, 0.78], bounce: [0.66, 0.84, 1.0] },
+        walls: { lower: [['wallCave', 1]], upper: [['wallCave', 1]] },
         rooms: [
-          [-512, -48, 512, 752, MOON, BASE, SKY, 'wallBasalt'],
+          [-512, -48, 512, 752, CAVE, BASE, SKY, 'wallCave'],
           [-16, -40, 16, -8, PAD, BASE + 1, SKY, 'wallTech'],
           [-24, 712, 24, 748, PAD, BASE + 2, SKY, 'wallTech'],
           [-52, 400, 52, 484, PLATE, BASE + 22, SKY, 'wallVoid'],
           [-44, 408, 44, 476, GRATE, BASE, BASE + 18, null, BASE + 22, 'floorVoid'],
           [-12, 400, 12, 408, GRATE, BASE, BASE + 12, 'wallVoid', BASE + 22, 'floorVoid'],
-          [64, 640, 72, 648, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [-484, 560, -468, 576, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [-480, 564, -472, 572, MOON, BASE, BASE + 67, 'wallBasalt'],
-          [-264, 636, -248, 652, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [-260, 640, -252, 648, MOON, BASE, BASE + 51, 'wallBasalt'],
-          [-280, 500, -272, 508, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [-404, 688, -388, 704, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [-400, 692, -392, 700, MOON, BASE, BASE + 51, 'wallBasalt'],
-          [428, 204, 444, 220, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [432, 208, 440, 216, MOON, BASE, BASE + 63, 'wallBasalt'],
-          [320, 124, 336, 140, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [324, 128, 332, 136, MOON, BASE, BASE + 63, 'wallBasalt'],
-          [-88, 200, -80, 208, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [252, 644, 260, 652, MOON, BASE, BASE + 69, 'wallBasalt'],
-          [-228, 224, -212, 240, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [-224, 228, -216, 236, MOON, BASE, BASE + 67, 'wallBasalt'],
-          [-336, 656, -320, 672, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [-332, 660, -324, 668, MOON, BASE, BASE + 51, 'wallBasalt'],
-          [100, 272, 108, 280, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [-212, 360, -196, 376, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [-208, 364, -200, 372, MOON, BASE, BASE + 51, 'wallBasalt'],
-          [360, 80, 372, 92, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [364, 84, 368, 88, MOON, BASE, BASE + 67, 'wallBasalt'],
-          [368, 468, 384, 484, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [372, 472, 380, 480, MOON, BASE, BASE + 63, 'wallBasalt'],
-          [-16, 324, -4, 336, MOON, BASE, BASE + 69, 'wallBasalt'],
-          [-12, 328, -8, 332, MOON, BASE, BASE + 57, 'wallBasalt'],
-          [136, 500, 144, 508, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [404, 140, 416, 152, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [408, 144, 412, 148, MOON, BASE, BASE + 67, 'wallBasalt'],
-          [-464, 504, -448, 520, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [-460, 508, -452, 516, MOON, BASE, BASE + 51, 'wallBasalt'],
-          [-80, 676, -72, 684, MOON, BASE, BASE + 69, 'wallBasalt'],
-          [24, 288, 36, 300, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [28, 292, 32, 296, MOON, BASE, BASE + 67, 'wallBasalt'],
-          [300, 456, 316, 472, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [304, 460, 312, 468, MOON, BASE, BASE + 63, 'wallBasalt'],
-          [96, 572, 104, 580, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [-208, 52, -200, 60, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [268, 360, 276, 368, MOON, BASE, BASE + 69, 'wallBasalt'],
-          [4, 176, 20, 192, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [8, 180, 16, 188, MOON, BASE, BASE + 51, 'wallBasalt'],
-          [308, 188, 320, 200, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [312, 192, 316, 196, MOON, BASE, BASE + 51, 'wallBasalt'],
-          [452, 336, 468, 352, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [456, 340, 464, 348, MOON, BASE, BASE + 63, 'wallBasalt'],
-          [236, 220, 244, 228, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [-88, 632, -72, 648, MOON, BASE, BASE + 69, 'wallBasalt'],
-          [-84, 636, -76, 644, MOON, BASE, BASE + 57, 'wallBasalt'],
-          [-344, 84, -328, 100, MOON, BASE, BASE + 69, 'wallBasalt'],
-          [-340, 88, -332, 96, MOON, BASE, BASE + 57, 'wallBasalt'],
-          [36, 528, 44, 536, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [-396, 252, -380, 268, MOON, BASE, BASE + 69, 'wallBasalt'],
-          [-392, 256, -384, 264, MOON, BASE, BASE + 57, 'wallBasalt'],
-          [-372, 196, -356, 212, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [-368, 200, -360, 208, MOON, BASE, BASE + 51, 'wallBasalt'],
-          [176, 636, 188, 648, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [180, 640, 184, 644, MOON, BASE, BASE + 63, 'wallBasalt'],
-          [-424, 96, -412, 108, MOON, BASE, BASE + 69, 'wallBasalt'],
-          [-420, 100, -416, 104, MOON, BASE, BASE + 57, 'wallBasalt'],
-          [308, 320, 324, 336, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [312, 324, 320, 332, MOON, BASE, BASE + 67, 'wallBasalt'],
-          [244, 600, 260, 616, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [248, 604, 256, 612, MOON, BASE, BASE + 63, 'wallBasalt'],
-          [-164, 48, -152, 60, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [-160, 52, -156, 56, MOON, BASE, BASE + 63, 'wallBasalt'],
-          [272, 336, 288, 352, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [276, 340, 284, 348, MOON, BASE, BASE + 51, 'wallBasalt'],
-          [116, 352, 128, 364, MOON, BASE, BASE + 69, 'wallBasalt'],
-          [120, 356, 124, 360, MOON, BASE, BASE + 57, 'wallBasalt'],
-          [-276, 368, -264, 380, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [-272, 372, -268, 376, MOON, BASE, BASE + 51, 'wallBasalt'],
-          [12, 508, 20, 516, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [120, 132, 128, 140, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [-360, 680, -352, 688, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [-388, 316, -376, 328, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [-384, 320, -380, 324, MOON, BASE, BASE + 51, 'wallBasalt'],
-          [348, 576, 356, 584, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [-32, 152, -24, 160, MOON, BASE, BASE + 69, 'wallBasalt'],
-          [-264, 264, -256, 272, MOON, BASE, BASE + 69, 'wallBasalt'],
-          [228, 504, 244, 520, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [232, 508, 240, 516, MOON, BASE, BASE + 67, 'wallBasalt'],
-          [-332, 136, -320, 148, MOON, BASE, BASE + 69, 'wallBasalt'],
-          [-328, 140, -324, 144, MOON, BASE, BASE + 57, 'wallBasalt'],
-          [-100, 216, -84, 232, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [-96, 220, -88, 228, MOON, BASE, BASE + 67, 'wallBasalt'],
-          [88, 72, 104, 88, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [92, 76, 100, 84, MOON, BASE, BASE + 63, 'wallBasalt'],
-          [-236, 92, -224, 104, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [-232, 96, -228, 100, MOON, BASE, BASE + 67, 'wallBasalt'],
-          [-20, 56, -8, 68, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [-16, 60, -12, 64, MOON, BASE, BASE + 63, 'wallBasalt'],
-          [-164, 400, -156, 408, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [-284, 632, -272, 644, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [-280, 636, -276, 640, MOON, BASE, BASE + 67, 'wallBasalt'],
-          [364, 112, 380, 128, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [368, 116, 376, 124, MOON, BASE, BASE + 51, 'wallBasalt'],
-          [468, 68, 480, 80, MOON, BASE, BASE + 69, 'wallBasalt'],
-          [472, 72, 476, 76, MOON, BASE, BASE + 57, 'wallBasalt'],
-          [396, 288, 408, 300, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [400, 292, 404, 296, MOON, BASE, BASE + 63, 'wallBasalt'],
-          [-388, 452, -380, 460, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [-488, 100, -476, 112, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [-484, 104, -480, 108, MOON, BASE, BASE + 67, 'wallBasalt'],
-          [176, 124, 188, 136, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [180, 128, 184, 132, MOON, BASE, BASE + 63, 'wallBasalt'],
-          [124, 272, 132, 280, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [-208, 336, -192, 352, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [-204, 340, -196, 348, MOON, BASE, BASE + 51, 'wallBasalt'],
-          [-440, 276, -428, 288, MOON, BASE, BASE + 69, 'wallBasalt'],
-          [-436, 280, -432, 284, MOON, BASE, BASE + 57, 'wallBasalt'],
-          [292, 536, 308, 552, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [296, 540, 304, 548, MOON, BASE, BASE + 51, 'wallBasalt'],
-          [260, 684, 268, 692, MOON, BASE, BASE + 69, 'wallBasalt'],
-          [-336, 680, -324, 692, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [-332, 684, -328, 688, MOON, BASE, BASE + 51, 'wallBasalt'],
-          [260, 536, 272, 548, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [264, 540, 268, 544, MOON, BASE, BASE + 63, 'wallBasalt'],
-          [52, 564, 68, 580, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [56, 568, 64, 576, MOON, BASE, BASE + 63, 'wallBasalt'],
-          [-56, 244, -48, 252, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [-100, 480, -92, 488, MOON, BASE, BASE + 69, 'wallBasalt'],
-          [400, 244, 408, 252, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [-400, 128, -392, 136, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [404, 684, 412, 692, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [-372, 584, -356, 600, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [-368, 588, -360, 596, MOON, BASE, BASE + 67, 'wallBasalt'],
-          [-448, 224, -432, 240, MOON, BASE, BASE + 69, 'wallBasalt'],
-          [-444, 228, -436, 236, MOON, BASE, BASE + 57, 'wallBasalt'],
-          [-280, 476, -272, 484, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [-284, 288, -272, 300, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [-280, 292, -276, 296, MOON, BASE, BASE + 63, 'wallBasalt'],
-          [76, 336, 88, 348, MOON, BASE, BASE + 69, 'wallBasalt'],
-          [80, 340, 84, 344, MOON, BASE, BASE + 57, 'wallBasalt'],
-          [164, 148, 180, 164, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [168, 152, 176, 160, MOON, BASE, BASE + 51, 'wallBasalt'],
-          [-40, 304, -24, 320, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [-36, 308, -28, 316, MOON, BASE, BASE + 67, 'wallBasalt'],
-          [-104, 300, -88, 316, MOON, BASE, BASE + 69, 'wallBasalt'],
-          [-100, 304, -92, 312, MOON, BASE, BASE + 57, 'wallBasalt'],
-          [188, 568, 200, 580, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [192, 572, 196, 576, MOON, BASE, BASE + 63, 'wallBasalt'],
-          [244, 188, 252, 196, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [292, 384, 308, 400, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [296, 388, 304, 396, MOON, BASE, BASE + 67, 'wallBasalt'],
-          [244, 4, 252, 12, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [456, 656, 464, 664, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [-492, 248, -480, 260, MOON, BASE, BASE + 69, 'wallBasalt'],
-          [-488, 252, -484, 256, MOON, BASE, BASE + 57, 'wallBasalt'],
-          [-48, 260, -32, 276, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [-44, 264, -36, 272, MOON, BASE, BASE + 51, 'wallBasalt'],
-          [176, 440, 188, 452, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [180, 444, 184, 448, MOON, BASE, BASE + 67, 'wallBasalt'],
-          [-108, 16, -92, 32, MOON, BASE, BASE + 69, 'wallBasalt'],
-          [-104, 20, -96, 28, MOON, BASE, BASE + 57, 'wallBasalt'],
-          [304, 616, 316, 628, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [308, 620, 312, 624, MOON, BASE, BASE + 51, 'wallBasalt'],
-          [344, 236, 352, 244, MOON, BASE, BASE + 74, 'wallBasalt'],
-          [96, 228, 104, 236, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [208, 380, 216, 388, MOON, BASE, BASE + 69, 'wallBasalt'],
-          [72, 220, 84, 232, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [76, 224, 80, 228, MOON, BASE, BASE + 51, 'wallBasalt'],
-          [288, 148, 304, 164, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [292, 152, 300, 160, MOON, BASE, BASE + 63, 'wallBasalt'],
-          [0, 84, 16, 100, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [4, 88, 12, 96, MOON, BASE, BASE + 51, 'wallBasalt'],
-          [-56, 188, -48, 196, MOON, BASE, BASE + 66, 'wallBasalt'],
-          [-44, 648, -28, 664, MOON, BASE, BASE + 72, 'wallBasalt'],
-          [-40, 652, -32, 660, MOON, BASE, BASE + 63, 'wallBasalt'],
-          [-452, 300, -436, 316, MOON, BASE, BASE + 69, 'wallBasalt'],
-          [-448, 304, -440, 312, MOON, BASE, BASE + 57, 'wallBasalt'],
-          [-296, 108, -292, 112, MOON, BASE + 18, SKY, 'crystal'],
-          [-320, 136, -316, 140, MOON, BASE + 10, SKY, 'crystal'],
-          [-304, 136, -300, 140, MOON, BASE + 10, SKY, 'crystal'],
-          [-316, 136, -308, 144, MOON, BASE + 24, SKY, 'crystal'],
-          [-300, 112, -292, 120, MOON, BASE + 10, SKY, 'crystal'],
-          [264, 200, 268, 204, MOON, BASE + 24, SKY, 'crystal'],
-          [244, 208, 252, 216, MOON, BASE + 14, SKY, 'crystal'],
-          [256, 208, 260, 212, MOON, BASE + 24, SKY, 'crystal'],
-          [272, 208, 276, 212, MOON, BASE + 30, SKY, 'crystal'],
-          [248, 212, 252, 216, MOON, BASE + 18, SKY, 'crystal'],
-          [272, 192, 280, 200, MOON, BASE + 24, SKY, 'crystal'],
-          [276, 220, 280, 224, MOON, BASE + 14, SKY, 'crystal'],
-          [-344, 536, -340, 540, MOON, BASE + 24, SKY, 'crystal'],
-          [-364, 552, -356, 560, MOON, BASE + 10, SKY, 'crystal'],
-          [-348, 576, -340, 584, MOON, BASE + 10, SKY, 'crystal'],
-          [-340, 564, -332, 572, MOON, BASE + 30, SKY, 'crystal'],
-          [-368, 552, -364, 556, MOON, BASE + 10, SKY, 'crystal'],
-          [-344, 548, -336, 556, MOON, BASE + 14, SKY, 'crystal'],
-          [-376, 576, -368, 584, MOON, BASE + 14, SKY, 'crystal'],
-          [360, 600, 364, 604, MOON, BASE + 30, SKY, 'crystal'],
-          [320, 596, 324, 600, MOON, BASE + 24, SKY, 'crystal'],
-          [328, 604, 336, 612, MOON, BASE + 14, SKY, 'crystal'],
-          [360, 620, 368, 628, MOON, BASE + 30, SKY, 'crystal'],
-          [348, 576, 356, 584, MOON, BASE + 30, SKY, 'crystal'],
-          [336, 588, 340, 592, MOON, BASE + 10, SKY, 'crystal'],
-          [-100, 236, -96, 240, MOON, BASE + 24, SKY, 'crystal'],
-          [-112, 240, -104, 248, MOON, BASE + 10, SKY, 'crystal'],
-          [-120, 244, -116, 248, MOON, BASE + 14, SKY, 'crystal'],
-          [-104, 252, -100, 256, MOON, BASE + 30, SKY, 'crystal'],
-          [-104, 244, -96, 252, MOON, BASE + 14, SKY, 'crystal'],
-          [-116, 248, -112, 252, MOON, BASE + 18, SKY, 'crystal'],
-          [-100, 236, -92, 244, MOON, BASE + 18, SKY, 'crystal'],
-          [116, 648, 124, 656, MOON, BASE + 10, SKY, 'crystal'],
-          [136, 624, 140, 628, MOON, BASE + 24, SKY, 'crystal'],
-          [124, 640, 128, 644, MOON, BASE + 24, SKY, 'crystal'],
-          [148, 644, 152, 648, MOON, BASE + 30, SKY, 'crystal'],
-          [124, 656, 132, 664, MOON, BASE + 14, SKY, 'crystal'],
-          [140, 640, 148, 648, MOON, BASE + 14, SKY, 'crystal'],
-          [120, 624, 128, 632, MOON, BASE + 10, SKY, 'crystal'],
+          [-296, 108, -292, 112, CAVE, BASE + 18, SKY, 'crystal'],
+          [-320, 136, -316, 140, CAVE, BASE + 10, SKY, 'crystal'],
+          [-304, 136, -300, 140, CAVE, BASE + 10, SKY, 'crystal'],
+          [-316, 136, -308, 144, CAVE, BASE + 24, SKY, 'crystal'],
+          [-300, 112, -292, 120, CAVE, BASE + 10, SKY, 'crystal'],
+          [264, 200, 268, 204, CAVE, BASE + 24, SKY, 'crystal'],
+          [244, 208, 252, 216, CAVE, BASE + 14, SKY, 'crystal'],
+          [256, 208, 260, 212, CAVE, BASE + 24, SKY, 'crystal'],
+          [272, 208, 276, 212, CAVE, BASE + 30, SKY, 'crystal'],
+          [248, 212, 252, 216, CAVE, BASE + 18, SKY, 'crystal'],
+          [272, 192, 280, 200, CAVE, BASE + 24, SKY, 'crystal'],
+          [276, 220, 280, 224, CAVE, BASE + 14, SKY, 'crystal'],
+          [-344, 536, -340, 540, CAVE, BASE + 24, SKY, 'crystal'],
+          [-364, 552, -356, 560, CAVE, BASE + 10, SKY, 'crystal'],
+          [-348, 576, -340, 584, CAVE, BASE + 10, SKY, 'crystal'],
+          [-340, 564, -332, 572, CAVE, BASE + 30, SKY, 'crystal'],
+          [-368, 552, -364, 556, CAVE, BASE + 10, SKY, 'crystal'],
+          [-344, 548, -336, 556, CAVE, BASE + 14, SKY, 'crystal'],
+          [-376, 576, -368, 584, CAVE, BASE + 14, SKY, 'crystal'],
+          [360, 600, 364, 604, CAVE, BASE + 30, SKY, 'crystal'],
+          [320, 596, 324, 600, CAVE, BASE + 24, SKY, 'crystal'],
+          [328, 604, 336, 612, CAVE, BASE + 14, SKY, 'crystal'],
+          [360, 620, 368, 628, CAVE, BASE + 30, SKY, 'crystal'],
+          [348, 576, 356, 584, CAVE, BASE + 30, SKY, 'crystal'],
+          [336, 588, 340, 592, CAVE, BASE + 10, SKY, 'crystal'],
+          [-100, 236, -96, 240, CAVE, BASE + 24, SKY, 'crystal'],
+          [-112, 240, -104, 248, CAVE, BASE + 10, SKY, 'crystal'],
+          [-120, 244, -116, 248, CAVE, BASE + 14, SKY, 'crystal'],
+          [-104, 252, -100, 256, CAVE, BASE + 30, SKY, 'crystal'],
+          [-104, 244, -96, 252, CAVE, BASE + 14, SKY, 'crystal'],
+          [-116, 248, -112, 252, CAVE, BASE + 18, SKY, 'crystal'],
+          [-100, 236, -92, 244, CAVE, BASE + 18, SKY, 'crystal'],
+          [116, 648, 124, 656, CAVE, BASE + 10, SKY, 'crystal'],
+          [136, 624, 140, 628, CAVE, BASE + 24, SKY, 'crystal'],
+          [124, 640, 128, 644, CAVE, BASE + 24, SKY, 'crystal'],
+          [148, 644, 152, 648, CAVE, BASE + 30, SKY, 'crystal'],
+          [124, 656, 132, 664, CAVE, BASE + 14, SKY, 'crystal'],
+          [140, 640, 148, 648, CAVE, BASE + 14, SKY, 'crystal'],
+          [120, 624, 128, 632, CAVE, BASE + 10, SKY, 'crystal'],
         ],
         terrain: {
-          side: 'wallBasalt', hills: 14, boulders: 110, water: -4,
+          side: 'wallCave', hills: 14, boulders: 110, water: -4, cliff: 400,
+          // The rock closes in all round and arches overhead.
+          cavern: { reach: 44, vault: 26 },
+          stalactites: [
+            [68, 644, 4, 74], [-476, 568, 8, 67], [-256, 644, 8, 51], [-276, 504, 4, 72], [-396, 696, 8, 51], [436, 212, 8, 63], [328, 132, 8, 63], [-84, 204, 4, 74],
+            [256, 648, 4, 69], [-220, 232, 8, 67], [-328, 664, 8, 51], [104, 276, 4, 66], [-204, 368, 8, 51], [366, 86, 6, 67], [376, 476, 8, 63], [-10, 330, 6, 57],
+            [140, 504, 4, 72], [410, 146, 6, 67], [-456, 512, 8, 51], [-76, 680, 4, 69], [30, 294, 6, 67], [308, 464, 8, 63], [100, 576, 4, 74], [-204, 56, 4, 74],
+            [272, 364, 4, 69], [12, 184, 8, 51], [314, 194, 6, 51], [460, 344, 8, 63], [240, 224, 4, 72], [-80, 640, 8, 57], [-336, 92, 8, 57], [40, 532, 4, 72],
+            [-388, 260, 8, 57], [-364, 204, 8, 51], [182, 642, 6, 63], [-418, 102, 6, 57], [316, 328, 8, 67], [252, 608, 8, 63], [-158, 54, 6, 63], [280, 344, 8, 51],
+            [122, 358, 6, 57], [-270, 374, 6, 51], [16, 512, 4, 66], [124, 136, 4, 66], [-356, 684, 4, 66], [-382, 322, 6, 51], [352, 580, 4, 72], [-28, 156, 4, 69],
+            [-260, 268, 4, 69], [236, 512, 8, 67], [-326, 142, 6, 57], [-92, 224, 8, 67], [96, 80, 8, 63], [-230, 98, 6, 67], [-14, 62, 6, 63], [-160, 404, 4, 66],
+            [-278, 638, 6, 67], [372, 120, 8, 51], [474, 74, 6, 57], [402, 294, 6, 63], [-384, 456, 4, 74], [-482, 106, 6, 67], [182, 130, 6, 63], [128, 276, 4, 74],
+            [-200, 344, 8, 51], [-434, 282, 6, 57], [300, 544, 8, 51], [264, 688, 4, 69], [-330, 686, 6, 51], [266, 542, 6, 63], [60, 572, 8, 63], [-52, 248, 4, 66],
+            [-96, 484, 4, 69], [404, 248, 4, 74], [-396, 132, 4, 74], [408, 688, 4, 72], [-364, 592, 8, 67], [-440, 232, 8, 57], [-276, 480, 4, 74], [-278, 294, 6, 63],
+            [82, 342, 6, 57], [172, 156, 8, 51], [-32, 312, 8, 67], [-96, 308, 8, 57], [194, 574, 6, 63], [248, 192, 4, 72], [300, 392, 8, 67], [248, 8, 4, 74],
+            [460, 660, 4, 74], [-486, 254, 6, 57], [-40, 268, 8, 51], [182, 446, 6, 67], [-100, 24, 8, 57], [310, 622, 6, 51], [348, 240, 4, 74], [100, 232, 4, 66],
+            [212, 384, 4, 69], [78, 226, 6, 51], [296, 156, 8, 63], [8, 92, 8, 51], [-52, 192, 4, 66], [-36, 656, 8, 63], [-444, 308, 8, 57],
+          ],
           craters: [],
           lakes: [[0, 440, 260, 20], [-340, 380, 110, 12], [360, 380, 120, 12], [0, 140, 80, 10]],
           ridges: [[-460, 40, 700, 40, 26], [470, 40, 700, 40, 24], [-200, 620, 740, 50, 18], [200, 40, 160, 40, 16]],
-          clear: [[-48, -48, 48, 24], [-48, 696, 48, 752], [-80, 380, 80, 500], [-334, 86, -266, 154], [226, 166, 294, 234], [-394, 526, -326, 594], [306, 566, 374, 634], [-154, 226, -86, 294], [106, 606, 174, 674]],
+          clear: [[-48, -40, 48, 24], [-48, 696, 48, 744], [-80, 380, 80, 500], [-334, 86, -266, 154], [226, 166, 294, 234], [-394, 526, -326, 594], [306, 566, 374, 634], [-154, 226, -86, 294], [106, 606, 174, 674]],
         },
         stairs: [], blocks: [],
         girders: [],
@@ -3510,7 +3362,7 @@
         ],
         shards: [[100, 172, 3, 34], [100, 212, 3.5, 40], [-76, 292, 4, 46], [-56, 320, 3, 38], [-4, 304, 4, 50], [-68, 344, 5, 60], [4, 360, 4, 48], [28, 380, 3, 36], [-44, 384, 4, 44],
           [204, 164, 4, 52], [180, 144, 3, 40], [204, 404, 4, 42], [228, 444, 3.5, 36]],
-        girders: [[-30, 20, 84, 30, 23, 88], [16, 23, 112, 120, 26, 116], [-120, 31, 330, 40, 34, 334], [-64, 31, 560, 64, 34, 564],
+        girders: [
           // The carrier's mooring cradle: posts on the ledges and arms reaching in toward the hull.
           ...[578, 606].flatMap(z => [[-66, 9, z, -62, 30, z + 4], [62, 9, z, 66, 30, z + 4], [-64, 15, z, -22, 18, z + 4], [22, 15, z, 64, 18, z + 4]])],
         gates: [[-16, 448, 16, 452, 'south', 'chain'], [-124, 300, -120, 316, 'east', 'secret'], [-12, 640, 12, 644, 'south', 'boss'], [-28, -8, -24, 8, 'east', 'chain'], [148, 176, 152, 192, 'west', 'chain'], [224, 92, 240, 96, 'north', 'cracked']],
@@ -3525,7 +3377,7 @@
         ],
         objectives: [
           { kind: 'gate', text: 'BLOW THE DAM DOOR WITH A POWER CELL', gate: 0, how: 'cell', cradles: [[48, 22, 374], [-48, -2.5, 366]] },
-          { kind: 'destroy', text: 'DESTROY THE VOID CARRIER', targets: [['carrier', 0, 21, 592, 'VOID CARRIER']] },
+          { kind: 'destroy', text: 'DESTROY THE VOID CARRIER', hunts: true, targets: [['carrier', 0, 21, 592, 'VOID CARRIER']] },
           { kind: 'exit', text: 'REACH THE GATE PAST THE BERTH' },
         ],
         zones: [
@@ -4216,6 +4068,8 @@
         t.canyons = (t.canyons || []).map(([depth, half, ...path]) => [depth * WORLD_SCALE, half * WORLD_SCALE, ...path.map(point => point.map(v => v * WORLD_SCALE))]);
         if (t.terrace) t.terrace *= WORLD_SCALE;
         if (t.water !== undefined) t.water *= WORLD_SCALE;
+        if (t.cavern) { t.cavern.reach *= WORLD_SCALE; t.cavern.vault *= WORLD_SCALE; }
+        t.stalactites = (t.stalactites || []).map(([x, z, radius, tip]) => [x * WORLD_SCALE, z * WORLD_SCALE, radius * WORLD_SCALE, (BASE + tip) * WORLD_SCALE]);
       }
       def.rocks = (def.rocks || []).map(([x, y, z, size, variant]) => [x * WORLD_SCALE, y * WORLD_SCALE, z * WORLD_SCALE, size * WORLD_SCALE, variant]);
       for (const spinner of def.spinners || []) {
@@ -4520,6 +4374,26 @@
       if (y <= underY[i] - pad && y >= spaceFloor + pad) return true;
       return !sealed[i] && y >= floorY[i] + pad && y <= ceilY[i] - pad;
     };
+    // How high the ground stands at a place where the terrain has no cliffs, only slopes: the drawn surface rather than its cell's
+    // average, which on a canyon wall can be many units lower. -Infinity where there is no such slope.
+    const cornerHeight = (ix, iz) => {
+      let sum = 0, count = 0;
+      for (let k = 0; k < 4; k++) {
+        const gx = wrapGX(ix - (k & 1)), gz = iz - (k >> 1);
+        if (gx < 0 || gz < 0 || gx >= GRID_W || gz >= GRID_D) continue;
+        const i = gz * GRID_W + gx; if (natural[i] && !capped[i]) { sum += bedY[i]; count++; }
+      }
+      return count ? sum / count : -Infinity;
+    };
+    function slopeAt(x, z) {
+      if (!(level.terrain?.cliff > 100)) return -Infinity;
+      const i = cellIndex(x, z);
+      if (i < 0 || !natural[i] || capped[i]) return -Infinity;
+      const fx = (x - GRID_X0) / CELL, fz = (z - GRID_Z0) / CELL, ix = Math.floor(fx), iz = Math.floor(fz), u = fx - ix, v = fz - iz;
+      return (cornerHeight(ix, iz) * (1 - u) + cornerHeight(ix + 1, iz) * u) * (1 - v) + (cornerHeight(ix, iz + 1) * (1 - u) + cornerHeight(ix + 1, iz + 1) * u) * v;
+    }
+    // The room between a ball and the slopes round it; below zero it is sunk into them.
+    const slopeRoom = ([x, y, z], pad) => y - Math.max(slopeAt(x, z) + pad, slopeAt(x - pad, z), slopeAt(x + pad, z), slopeAt(x, z - pad), slopeAt(x, z + pad));
     function walkable(x, z, margin = 0) {
       if (!isOpen(x, z)) return false;
       return margin === 0 || (isOpen(x - margin, z - margin) && isOpen(x + margin, z - margin) &&
@@ -4532,7 +4406,8 @@
     // Natural ground: a heightfield sampled at every cell corner from rolling hills, round craters with raised rims and
     // long ridges. Cells take the average of their corners as their floor, so collisions follow it in 5-unit steps while
     // the ground itself is drawn smooth. Hills and small craters fade out near buildings and the map's edge.
-    const natural = new Uint8Array(GRID_MAX_W * GRID_D), wet = new Uint8Array(GRID_MAX_W * GRID_D);
+    // A wet cell's floor is its lake's surface; bedY keeps the ground under it.
+    const natural = new Uint8Array(GRID_MAX_W * GRID_D), wet = new Uint8Array(GRID_MAX_W * GRID_D), bedY = new Float32Array(GRID_MAX_W * GRID_D);
     // Value noise; with `period` set it repeats every `period` cells along x, so a cylinder's ground meets at its seam.
     const valueNoise = (x, z, salt, period = 0) => {
       const xi = Math.floor(x), zi = Math.floor(z), tx = x - xi, tz = z - zi, sx = tx * tx * (3 - 2 * tx), sz = tz * tz * (3 - 2 * tz);
@@ -4621,17 +4496,35 @@
           t.heights[iz * row + ix] = h + (ledged - h) * smoothstep(step * 0.5, step * 0.2, climb);
         }
       }
+      if (t.cavern) {
+        // The rock wanders in and out along the edges in bays and buttresses, sweeping up from the floor until it passes the
+        // roof; the roof heaves in vaults and ribs above the sector's top, and comes down to meet the walls.
+        const { reach, vault } = t.cavern, row = GRID_W + 1, tall = def.top - FLOOR + vault * 1.6;
+        t.vault = new Float32Array(row * (GRID_D + 1));
+        for (let iz = 0; iz <= GRID_D; iz++) for (let ix = 0; ix <= GRID_W; ix++) {
+          const x = GRID_X0 + ix * CELL, z = GRID_Z0 + iz * CELL, d = edge(x, z);
+          let room = 1;
+          for (const rect of t.clear) room = Math.min(room, smoothstep(0, 14, outside(x, z, rect)));
+          const foot = reach * Math.max(0.68, 0.36 + 1.0 * noiseAt(x, z, 105, 61) + 0.42 * (noiseAt(x, z, 34, 62) - 0.5)), climb = clamp((foot - d) / (reach * 0.62), 0, 1);
+          const craggy = 1 + 0.35 * (noiseAt(x, z, 17, 63) - 0.5) * (1 - climb);
+          t.heights[iz * row + ix] += tall * room * Math.min(1, (0.35 * climb + 0.65 * climb ** 2.2) * craggy);
+          const rib = 1 - Math.abs(2 * noiseAt(x, z, 120, 64) - 1), knob = noiseAt(x, z, 31, 65);
+          t.vault[iz * row + ix] = 1.5 + vault * (0.85 * (1 - rib ** 1.7) + 0.3 * knob) * smoothstep(0, reach * 1.8, d);
+        }
+      }
     }
-    const NATURAL_FLOORS = [MOON, GRASS, SAND, ICE, SLAG];
+    const NATURAL_FLOORS = [MOON, GRASS, SAND, ICE, SLAG, CAVE];
     // After carving, natural cells take the heightfield as an offset from their room's floor; any that would sit below the
     // terrain's water level fill with water instead, flat at that level.
     function applyTerrain(def) {
-      natural.fill(0); wet.fill(0);
+      natural.fill(0); wet.fill(0); bedY.fill(0);
       if (!def.terrain) return;
       prepareTerrain(def);
       const t = def.terrain, h = t.heights, row = GRID_W + 1, side = t.side || 'wallMoon';
       for (let gz = 0; gz < GRID_D; gz++) for (let gx = 0; gx < GRID_W; gx++) {
         const i = gz * GRID_W + gx;
+        // Under a vault an open cell runs up to the rock over it. The vault never dips below the sector's top, so such a cell still counts as open.
+        if (t.vault && open[i] && ceilY[i] >= WALL_TOP) ceilY[i] = WALL_TOP + (t.vault[gz * row + gx] + t.vault[gz * row + gx + 1] + t.vault[(gz + 1) * row + gx] + t.vault[(gz + 1) * row + gx + 1]) / 4;
         if (capped[i]) {
           // A cave stays under the hill while rock lies over it; where the hillside falls away it's open to the sky.
           const surface = def.rooms[0][5] + (h[gz * row + gx] + h[gz * row + wrapGX(gx + 1)] + h[(gz + 1) * row + gx] + h[(gz + 1) * row + wrapGX(gx + 1)]) / 4;
@@ -4645,6 +4538,7 @@
         natural[i] = 1;
         const base = floorY[i];
         floorY[i] += (h[gz * row + gx] + h[gz * row + wrapGX(gx + 1)] + h[(gz + 1) * row + gx] + h[(gz + 1) * row + wrapGX(gx + 1)]) / 4;
+        bedY[i] = floorY[i];
         if (t.water !== undefined && floorY[i] < base + t.water) { floorY[i] = base + t.water; wet[i] = 1; }
       }
     }
@@ -4751,7 +4645,7 @@
       (dressBoxes.length > 0 && insideDressing(p, pad)) || level.girders.some(([x0, y0, z0, x1, y1, z1]) =>
       p[0] > x0 - pad && p[0] < x1 + pad && p[1] > y0 - pad && p[1] < y1 + pad && p[2] > z0 - pad && p[2] < z1 + pad);
     // What the ship ran into, for the hit report: a beam, stone, or something built.
-    const STONE = ['wallSandstone', 'wallGlacier', 'wallBasalt', 'wallMoon', 'wallCliff', 'crystal'];
+    const STONE = ['wallCave', 'wallSandstone', 'wallGlacier', 'wallBasalt', 'wallMoon', 'wallCliff', 'crystal'];
     function structureLabel(p, pad) {
       if (level.girders.some(([x0, y0, z0, x1, y1, z1]) => p[0] > x0 - pad && p[0] < x1 + pad && p[1] > y0 - pad && p[1] < y1 + pad && p[2] > z0 - pad && p[2] < z1 + pad)) return 'GIRDER IMPACT';
       if (rocks.length > 0 && insideRock(p, pad)) return 'ROCK IMPACT';
@@ -6048,7 +5942,7 @@
       for (const [type, x, y, z] of def.extras?.enemies || []) addEnemy(type, x, y, z);
       objectiveIndex = 0;
       objectives = (def.objectives || []).map(goal => ({ ...goal, enemies: (goal.targets || []).map(([type, x, y, z, title, lookYaw = 0], k, all) =>
-        Object.assign(addEnemy(type, x, y, z), { title, target: true, dormant: !!goal.dormant || goal.kind === 'chase', look: type === 'core' ? LOOK_OF_TITLE[title] : CRAFT_OF_TITLE[title]?.look || LOOK_OF_TYPE[type],
+        Object.assign(addEnemy(type, x, y, z), { title, target: true, hunts: !!goal.hunts, dormant: !!goal.dormant || goal.kind === 'chase', look: type === 'core' ? LOOK_OF_TITLE[title] : CRAFT_OF_TITLE[title]?.look || LOOK_OF_TYPE[type],
           lookYaw: type === 'core' ? lookYaw : undefined, craft: CRAFT_OF_TITLE[title], ward: wardFor(goal, k), ventAt: k / all.length, wardWait: 1.5 + k * 0.9, turns: goal.turns?.[k] })) }));
       // Sleepers lie on the ground until their goal wakes them; a courier is kept out of the sector until it runs.
       for (const goal of objectives) for (const enemy of goal.enemies) if (enemy.dormant) {
@@ -6127,6 +6021,12 @@
           pickups.push({ type, position: [x, floorAt(x, z) + 3, z], taken: false, phase: range(0, Math.PI * 2) });
           return true;
         });
+      }
+      // Whatever hovers starts clear of the slopes, with room for its idle sway.
+      for (const enemy of enemies) {
+        if (!['hunter', 'mite', 'drone', 'phantom', 'warden', 'skimmer', 'brood', 'striker', 'miner', 'aegis', 'lancer'].includes(enemy.type) || enemy.craft || enemy.rails) continue;
+        const pad = ENEMY_TYPES[enemy.type].radius + 3, room = slopeRoom(enemy.base, pad), up = add(enemy.base, [0, -room, 0]);
+        if (room < 0 && freeAt(...up, 1.5)) { enemy.base = up; enemy.position = up.slice(); }
       }
       // From sector 2 on, some wardens, sentries, strikers, lancers and drones carry a shield, more of them in later sectors.
       // Objective targets and escorts never do.
@@ -7002,6 +6902,15 @@
       make('wallMoonC', 512, 512, '#202428', p => {
         relief(p, 'cliffcrag', { d: '#1d1e20', h: '#5c5e62', r: '#54565a' }, 64, 24);
       }, { grime: 0.25, rust: 0, wear: 0, roughness: 0.06, crag: 1.2, crags: 5 });
+      // Cave rock, wet and glowless: rounded stone underfoot, flowstone down the walls and across the roof.
+      make('floorCave', 512, 512, '#202428', p => {
+        relief(p, 'pillowlava', { d: '#17161c', g: '#1c1b22', h: '#57555f', r: '#46444e' }, 64, 20);
+        for (let i = 0; i < 24; i++) stain(p, rnd() * 512, rnd() * 512, between(30, 120), between(20, 80), rnd() > 0.5 ? '120,112,128' : '24,22,32', between(0.12, 0.28));
+      }, { grime: 0.25, rust: 0, wear: 0, roughness: 0.03, crag: 0.6, crags: 5 });
+      make('wallCave', 512, 512, '#202428', p => {
+        relief(p, 'flutes', { d: '#17161b', h: '#5d5a66', r: '#4a4752', g: '#1c1b22' }, 128, 26);
+        for (let i = 0; i < 16; i++) stain(p, rnd() * 512, rnd() * 512, between(12, 40), between(60, 180), rnd() > 0.5 ? '128,118,132' : '20,20,30', between(0.12, 0.3));
+      }, { grime: 0.25, rust: 0, wear: 0, roughness: 0.05, crag: 1.1, crags: 5 });
       // Meadow grass: green blades over patches of earth and clover.
       make('floorGrass', 512, 512, '#202428', p => {
         relief(p, 'meadow', { d: '#2b3a1a', h: '#55792f', l: '#8a9a48', c: '#4a8a3c', w: '#e9e4d6', y: '#e2b93c' });
@@ -7147,7 +7056,7 @@
       uniform sampler2D uAlbedo;
       uniform sampler2D uDetail;
       uniform vec3 uCamera, uSunDir, uSunColor, uSkyLight, uGroundLight, uOpenSky, uOpenGround, uFogColor, uHeadPos, uHeadDir, uTint, uAverage;
-      uniform float uFlash, uSpecular, uBump, uEmissive, uExposure, uHaze, uWater, uTime, uShine, uGrime, uLinear, uGlowVary, uContrast, uCrust, uDim, uCoverAmount, uCoverGrain;
+      uniform float uFlash, uSpecular, uBump, uEmissive, uExposure, uHaze, uTime, uShine, uGrime, uLinear, uGlowVary, uVeil, uContrast, uCrust, uDim, uCoverAmount, uCoverGrain;
       uniform sampler2D uCover, uCoverDetail;
       uniform vec4 uCoverLook;
       uniform vec3 uFog, uRim, uFogGlow;
@@ -7163,6 +7072,8 @@
       }
       ${PATCH_NOISE}
       void main() {
+        // Under a phantom's cloak all but a crawling static of it is gone.
+        if (uVeil > 0.0) { vec2 q = floor(gl_FragCoord.xy * 0.5) + floor(uTime * 14.0) * vec2(7.0, 3.0); if (fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453) < uVeil) discard; }
         vec3 albedo = texture(uAlbedo, vUv).rgb * uTint;
         // Grime: slow blotches of dirt and a faint warm-cool drift laid over the level in world space, so no two
         // stretches of the same panel or rock look stamped from one block.
@@ -7260,24 +7171,6 @@
         }
         // Objective targets carry a rim of light round their silhouette, so they read against busy walls.
         color += uRim * pow(1.0 - max(dot(n, V), 0.0), 2.5);
-        if (uWater > 0.5) {
-          // Water: a few crossing swells tilt the surface, which then mirrors the sky at grazing angles (Fresnel), shows
-          // its deep colour looking down, and throws a hard glint of sun.
-          // A slow warp keeps the crossing swells from lining up into stripes across a wide sea.
-          vec2 p = vPos.xz + vec2(vnoise(vPos.xz * 0.021), vnoise(vPos.xz * 0.021 + 7.7)) * 26.0;
-          float t = uTime;
-          vec2 slope = vec2(cos(p.x * 0.45 + p.y * 0.2 + t * 1.3) * 0.5 + cos(p.x * 1.3 - p.y * 0.9 + t * 2.1) * 0.25 + cos(p.x * 3.1 + p.y * 2.3 - t * 3.4) * 0.1,
-                            cos(p.y * 0.5 - p.x * 0.15 + t * 1.1) * 0.5 + cos(p.y * 1.4 + p.x * 0.8 - t * 1.9) * 0.25 + cos(p.y * 2.9 - p.x * 2.6 + t * 3.0) * 0.1);
-          // Far off the swell flattens, or its small waves alias into bands of sky and deep water.
-          float calm = (0.6 + 0.8 * vnoise(vPos.xz * 0.013 + 3.3)) * mix(1.0, 0.2, smoothstep(25.0, 160.0, length(uCamera - vPos)));
-          vec3 W = normalize(vec3(-slope.x * 0.12 * calm, 1.0, -slope.y * 0.12 * calm));
-          float facing = max(dot(W, V), 0.0), fresnel = 0.03 + 0.97 * pow(1.0 - facing, 5.0);
-          vec3 R = reflect(-V, W);
-          vec3 sky = mix(uFogColor, uSkyLight * 1.3 + vec3(0.05, 0.1, 0.2), smoothstep(0.0, 0.5, R.y));
-          vec3 deep = mix(vec3(0.02, 0.07, 0.09), albedo * 0.35, 0.3) * (0.4 + 0.6 * diffuse);
-          color = mix(deep, sky, fresnel) + uSunColor * pow(max(dot(R, uSunDir), 0.0), 220.0) * 3.0 * uExposure;
-          color += uFlash * vec3(1.0, 0.82, 0.65);
-        }
         float dist = length(uCamera - vPos);
         float haze = (1.0 - smoothstep(${FLOOR.toFixed(1)}, ${(FLOOR + 9).toFixed(1)}, vPos.y)) * smoothstep(25.0, 180.0, dist) * uHaze;
         color = mix(color, uFogColor + uFogGlow * pow(max(-dot(V, uSunDir), 0.0), 5.0), clamp(smoothstep(uFog.x, uFog.y, dist) * uFog.z + haze, 0.0, 1.0));
@@ -7285,6 +7178,170 @@
         if (uLinear > 0.5) { outColor = vec4(color, 1.0); return; }
         vec3 over = max(color - 0.82, 0.0);
         outColor = vec4(min(color, 0.82) + over / (1.0 + over * 2.2), 1.0);
+      }`;
+    // Water is drawn by a program of its own, after everything solid, as a sheet laid over the ground. Its corners carry the depth
+    // (aShade) and, for pools with no bed, the distance to their edge (aUv.y). Long swells move the sheet itself; the wind's chop,
+    // rings from whatever touches it and rain are worked out at each pixel as slopes.
+    const WATER_WAVES = `
+      uniform float uTime, uChop;
+      // Height and slope of the swell: four trains of waves crossing at odd angles, their crests drawn up a little sharper than sines.
+      vec3 swell(vec2 p) {
+        vec3 sum = vec3(0.0);
+        vec2 way = vec2(0.86, 0.51); float k = 0.115, a = 0.52;
+        for (int i = 0; i < 4; i++) {
+          float speed = sqrt(9.8 * k) * 0.62, f = dot(p, way) * k + uTime * speed + float(i) * 2.1, s = sin(f), e = exp(s - 1.0);
+          sum += vec3(a * (e * 2.0 - 0.93), a * 2.0 * e * cos(f) * k * way);
+          way = vec2(way.x * -0.35 - way.y * 0.937, way.x * 0.937 - way.y * 0.35); k *= 1.57; a *= 0.6;
+        }
+        return sum * uChop;
+      }`;
+    const WATER_VS = `#version 300 es
+      layout(location = 0) in vec3 aPos;
+      layout(location = 2) in vec2 aUv;
+      layout(location = 3) in float aShade;
+      uniform mat4 uViewProj;
+      uniform vec3 uCamera;
+      uniform float uCurve, uDatum;
+      ${WATER_WAVES}
+      out vec3 vPos, vSeen, vUp;
+      out vec2 vShore;
+      out float vDepth, vDamp;
+      void main() {
+        vShore = aUv; vDepth = aShade;
+        // The swell dies away in the shallows and against walls, so it never tears loose from them.
+        vDamp = aUv.x > 0.5 ? smoothstep(0.0, 22.0, aUv.y) * 0.6 : smoothstep(0.0, 9.0, aShade);
+        vPos = aPos; vUp = vec3(0.0, 1.0, 0.0);
+        vec3 p = vec3(aPos.x, aPos.y + swell(aPos.xz).x * vDamp, aPos.z);
+        if (uCurve < 0.0) {
+          float radius = -1.0 / uCurve, around = 6.2831853 * radius, dx = p.x - uCamera.x;
+          dx -= around * floor(dx / around + 0.5);
+          float a = dx / radius, r = radius - (p.y - uDatum);
+          p = vec3(uCamera.x + r * sin(a), uDatum + radius - r * cos(a), p.z); vUp = vec3(-sin(a), cos(a), 0.0);
+        } else if (uCurve > 0.0) {
+          vec2 d = p.xz - uCamera.xz; float dist = max(length(d), 0.001), radius = 1.0 / uCurve, r = radius + p.y - uDatum, a = min(dist * uCurve, 3.1);
+          vec2 along = d / dist * sin(a);
+          p = vec3(uCamera.x + along.x * r, uDatum - radius + r * cos(a), uCamera.z + along.y * r); vUp = vec3(along.x, cos(a), along.y);
+        }
+        vSeen = p;
+        gl_Position = uViewProj * vec4(p, 1.0);
+      }`;
+    const WATER_FS = `#version 300 es
+      precision highp float;
+      in vec3 vPos, vSeen, vUp;
+      in vec2 vShore;
+      in float vDepth, vDamp;
+      ${WATER_WAVES}
+      uniform sampler2D uMirror;
+      uniform vec3 uCamera, uForward, uRight, uSunDir, uSunColor, uSky, uZenith, uFogColor, uFogGlow, uHeadDir, uDeep, uShallow, uGlow, uTint, uFog;
+      uniform vec2 uScreen;
+      uniform highp float uCurve;
+      uniform float uExposure, uHaze, uLinear, uFoam, uRain, uMirrorY, uMirrorOn, uShut;
+      uniform highp int uQuality;
+      uniform vec4 uRipples[16];
+      uniform int uRippleCount;
+      uniform vec4 uLights[16];
+      uniform vec3 uLightColors[16];
+      uniform int uLightCount;
+      out vec4 outColor;
+      float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+      // Smooth noise with its slope: (value, d/dx, d/dy).
+      vec3 noiseD(vec2 p) {
+        vec2 i = floor(p), f = fract(p), u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0), du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
+        float a = hash(i), b = hash(i + vec2(1.0, 0.0)), c = hash(i + vec2(0.0, 1.0)), d = hash(i + vec2(1.0, 1.0)), k = a - b - c + d;
+        return vec3(a + (b - a) * u.x + (c - a) * u.y + k * u.x * u.y, du * (vec2(b - a, c - a) + k * u.yx));
+      }
+      void main() {
+        vec2 p = vPos.xz;
+        vec3 toEye = uCamera - vSeen; float dist = length(toEye); vec3 V = toEye / dist, up = normalize(vUp);
+        vec3 east = normalize(vec3(up.y, -up.x, 0.0)), north = cross(east, up);
+        vec3 roll = swell(p) * vDamp;
+        vec2 slope = roll.yz;
+        // How much of the world one pixel takes in; waves finer than that are left out, and roughen the surface instead.
+        float grain = max(length(dFdx(p)), length(dFdy(p))), rough = 0.0;
+        // Gusts wander over the water, leaving glassy lanes between ruffled ones.
+        float gust = 0.35 + 1.15 * smoothstep(0.3, 0.72, noiseD(p * 0.011 + uTime * vec2(0.03, 0.017)).x * 0.65 + noiseD(p * 0.031 - uTime * 0.02).x * 0.35);
+        float chop = (0.22 + 0.5 * min(uChop, 1.6)) * gust * (0.35 + 0.65 * max(vDamp, vShore.x * 0.8));
+        vec2 q = p, drift = vec2(0.55, 0.33); float wave = 0.21, tall = 0.42;
+        for (int i = 0; i < (uQuality > 0 ? 5 : 3); i++) {
+          float keep = 1.0 - smoothstep(0.22, 0.7, grain * wave);
+          if (keep > 0.0) {
+            vec3 one = noiseD(q * wave + uTime * drift), two = noiseD(q * wave * 1.13 - uTime * drift.yx * 0.8 + 9.7);
+            slope += (one.yz + two.yz) * tall * wave * chop * keep;
+          }
+          rough += (1.0 - keep) * tall * wave * chop;
+          q = mat2(0.8, 0.6, -0.6, 0.8) * q; wave *= 1.93; tall *= 0.56; drift = drift.yx * -1.18;
+        }
+        // Rings spreading from whatever has struck the water or passed low over it.
+        float stirred = 0.0;
+        for (int i = 0; i < 16; i++) {
+          if (i >= uRippleCount) break;
+          vec2 d = p - uRipples[i].xy; float far = length(d), age = uRipples[i].z, front = far - age * 11.0;
+          if (far > 60.0 || front > 4.0) continue;
+          float ring = exp(-abs(front) * 0.38) * uRipples[i].w * exp(-age * 1.25) / (1.0 + far * 0.05);
+          slope += d / max(far, 0.4) * cos(front * 1.5) * ring * 0.55; stirred += ring;
+        }
+        if (uRain > 0.0 && dist < 90.0) for (int i = 0; i < 2; i++) {
+          // Rain: every patch of water a drop now and then, each a small quick ring.
+          vec2 g = p * (0.42 + float(i) * 0.17) + float(i) * 5.3, cell = floor(g); float seed = hash(cell), beat = uTime * 1.7 + seed * 7.0, t = fract(beat);
+          vec2 d = fract(g) - 0.3 - 0.4 * vec2(hash(cell + floor(beat)), hash(cell + floor(beat) + 3.7)); float far = length(d);
+          slope += d / max(far, 0.05) * sin((far - t * 0.45) * 42.0) * smoothstep(0.09, 0.0, abs(far - t * 0.45)) * (1.0 - t) * 0.3 * uRain * smoothstep(90.0, 30.0, dist);
+        }
+        // The far side of a wave is hidden at a low angle, so distant water shows less slope than it has.
+        float flatten = mix(1.0, 0.45, smoothstep(30.0, 260.0, dist));
+        vec3 W = normalize(up - (east * slope.x + north * -slope.y) * flatten);
+        float facing = clamp(dot(W, V), 0.02, 1.0), fresnel = 0.05 + 0.95 * pow(1.0 - facing, 4.0) / (1.0 + 4.0 * rough);
+        vec3 R = reflect(-V, W); float lift = max(dot(R, up), 0.02);
+        float open = uExposure * (1.0 - 0.75 * uShut);
+        // What the water mirrors: the sky by its height, or the level itself where a mirrored view of it was drawn for this sheet.
+        vec3 air = uFogColor + uFogGlow * pow(max(dot(R, uSunDir), 0.0), 5.0);
+        vec3 mirror = mix(air, mix(uZenith, uSky, 0.35), smoothstep(0.0, 0.7, lift));
+        if (uCurve < 0.0) mirror = mix(uFogColor * 0.7, uSky * 0.4, smoothstep(0.1, 0.9, lift));
+        float level = uMirrorOn * (1.0 - smoothstep(0.6, 1.2, abs(vPos.y - uMirrorY)));
+        if (level > 0.0) {
+          vec2 at = gl_FragCoord.xy / uScreen, lean = vec2(dot(W - up, uRight), dot(W - up, normalize(vec3(uForward.x, 0.0, uForward.z) + 0.0001)));
+          vec2 push = vec2(lean.x * 0.55, lean.y * 0.75) * (0.35 + 0.65 * smoothstep(4.0, 60.0, dist)), smear = vec2(0.0, 0.006 + rough * 0.09 + 0.01 * gust * min(uChop, 1.0));
+          vec3 seen = texture(uMirror, clamp(at + push, 0.002, 0.998)).rgb * 0.4 + texture(uMirror, clamp(at + push * 1.25 + smear, 0.002, 0.998)).rgb * 0.3 + texture(uMirror, clamp(at + push * 0.75 - smear, 0.002, 0.998)).rgb * 0.3;
+          mirror = mix(mirror, min(seen, vec3(6.0)), level);
+        }
+        // Light going down is swallowed, red first, so the shallows are clear and tinted and the deep is dark.
+        float deep = vDepth + roll.x + 0.22 * sin(uTime * 0.9 + noiseD(p * 0.05).x * 9.0) * step(vShore.x, 0.5);
+        if (vShore.x < 0.5 && deep < 0.0) discard;
+        float path = max(deep, 0.0) / mix(facing, 1.0, 0.45);
+        vec3 through = vShore.x > 0.5 ? vec3(0.0) : exp(-path * vec3(0.42, 0.2, 0.17));
+        float day = max(uSunDir.y, 0.0) * 0.6 + 0.4;
+        vec3 lamp = uSky * 0.85 + uSunColor * day * open * 0.8;
+        vec3 body = mix(uDeep, uShallow, exp(-max(deep, 0.0) * 0.16) * 0.8 + 0.1) * lamp;
+        // Sun through the thin tops of the waves.
+        body += uShallow * uSunColor * open * smoothstep(0.1, 1.3, roll.x) * (0.25 + pow(max(dot(-V, uSunDir), 0.0), 3.0)) * 1.4;
+        vec3 shine = uSunColor * open * (pow(max(dot(R, uSunDir), 0.0), mix(260.0, 60.0, clamp(rough * 6.0, 0.0, 1.0))) * mix(3.0, 1.1, clamp(rough * 6.0, 0.0, 1.0)) + pow(max(dot(R, uSunDir), 0.0), 18.0) * 0.12);
+        float beam = smoothstep(0.78, 0.97, dot(-V, uHeadDir)) * pow(clamp(1.0 - dist / 95.0, 0.0, 1.0), 2.0);
+        body += (uShallow * 0.8 + 0.01) * beam;
+        for (int i = 0; i < 16; i++) {
+          if (i >= uLightCount) break;
+          vec3 L = uLights[i].xyz - vPos; float d = length(L), fall = clamp(1.0 - d / (uLights[i].w * 1.7), 0.0, 1.0);
+          if (fall <= 0.0) continue;
+          fall *= fall; L /= max(d, 0.001);
+          vec3 Vf = normalize(uCamera - vPos), Rf = reflect(-Vf, normalize(vec3(-slope.x, 1.0, -slope.y)));
+          shine += uLightColors[i] * pow(max(dot(Rf, L), 0.0), 70.0) * fall * 2.2; body += uLightColors[i] * uShallow * fall * max(L.y, 0.0) * 1.6;
+        }
+        // Foam: a broken line where the water laps the land, a thin one against walls, and white water on the steepest crests.
+        float froth = noiseD(p * 0.75 + slope * 1.5 + uTime * vec2(0.12, -0.07)).x * 0.6 + noiseD(p * 1.9 - uTime * vec2(0.1, 0.16)).x * 0.4;
+        float edge = vShore.x > 0.5 ? smoothstep(1.5, 0.0, vShore.y + (froth - 0.5) * 1.6) * 0.5 : smoothstep(1.35, 0.1, deep + (froth - 0.45) * 1.7) * 0.9 + smoothstep(0.12, 0.0, abs(deep - 2.1 - 0.5 * sin(uTime * 0.7 + p.x * 0.05)) - 0.12) * 0.3 * froth;
+        float caps = smoothstep(0.75, 1.5, uChop) * smoothstep(0.55, 1.5, roll.x / max(uChop, 0.1) + (froth - 0.5) * 1.1 + gust * 0.25 - 0.1) * smoothstep(0.4, 0.62, froth);
+        float foam = clamp((edge * smoothstep(0.34, 0.6, froth) * 1.3 + caps * 0.75 + stirred * 0.35 * smoothstep(0.45, 0.65, froth)) * uFoam, 0.0, 0.9);
+        vec3 white = (uSky * 0.7 + uSunColor * day * open * 0.8) * 0.8;
+        vec3 color = body * (1.0 - through) * (1.0 - fresnel) + mirror * fresnel + shine * (0.15 + 0.85 * smoothstep(0.02, 0.4, fresnel));
+        color = mix(color, white, foam);
+        // Living light: some waters glow where they are stirred, at the shore and round every ring.
+        color += uGlow * (edge * (0.35 + 0.65 * froth) * 0.55 + min(stirred, 1.5) * 0.9 + smoothstep(0.8, 0.95, froth) * 0.12);
+        color *= uTint;
+        float alpha = 1.0 - dot(through, vec3(0.333)) * (1.0 - fresnel) * (1.0 - foam);
+        alpha *= vShore.x > 0.5 ? 1.0 : smoothstep(0.0, 0.25, deep);
+        float haze = (1.0 - smoothstep(${FLOOR.toFixed(1)}, ${(FLOOR + 9).toFixed(1)}, vPos.y)) * smoothstep(25.0, 180.0, dist) * uHaze * 0.55;
+        float veil = clamp(smoothstep(uFog.x, uFog.y, dist) * uFog.z + haze, 0.0, 1.0);
+        color = mix(color, uFogColor + uFogGlow * pow(max(-dot(V, uSunDir), 0.0), 5.0), veil); alpha = max(alpha, veil);
+        if (uLinear < 0.5) { vec3 over = max(color - 0.82, 0.0); color = min(color, 0.82) + over / (1.0 + over * 2.2); }
+        outColor = vec4(color * (vShore.x > 0.5 ? 1.0 : smoothstep(0.0, 0.25, deep)), alpha);
       }`;
     const SKY_VS = `#version 300 es
       layout(location = 0) in vec2 aPos;
@@ -7633,12 +7690,13 @@
     }
 
     const surfaceProgram = createProgram(SURFACE_VS, SURFACE_FS);
+    const waterProgram = createProgram(WATER_VS, WATER_FS);
     const skyProgram = createProgram(SKY_VS, SKY_FS);
     const spriteProgram = createProgram(SPRITE_VS, SPRITE_FS);
     // Highlight sharpness: sand, grass and chitin take broad, weak highlights; wet, icy and glassy things tight ones.
     // Anything not listed is painted metal.
     const MATERIAL_SHINE = {
-      floorSand: 6, wallSandstone: 8, floorGrass: 5, treeLeaves: 6, treeBark: 6, wallCliff: 8, floorMoon: 7, wallMoon: 8,
+      floorSand: 6, wallSandstone: 8, floorGrass: 5, treeLeaves: 6, treeBark: 6, wallCliff: 8, floorMoon: 7, wallMoon: 8, floorCave: 34, wallCave: 30,
       wallHive: 14, wallChitin: 18, floorHive: 14, wallRust: 16, wallBasalt: 14, hazard: 18, floorFoundry: 14,
       floorSludge: 60, floorWater: 90, floorIce: 70, wallIce: 60, wallGlacier: 50, crystal: 80, wallVoid: 70, floorVoid: 64,
       coverRubble: 8, coverScree: 7, coverCinder: 12, coverGrass: 5, coverScrub: 5, coverFrost: 40, coverRoots: 14, coverVines: 12, coverTendrils: 40, coverSand: 6,
@@ -7665,7 +7723,7 @@
       secretPanel: [0.4, 1, 1.6], crackedWall: [0.4, 1, 2.4], lock: [0.6, 1, 2.6], chain: [0.9, 1, 0.5], floorLava: [0.6, 0.8, 2.1],
       wallIce: [0.8, 1, 1.6], wallGlacier: [0.7, 1, 1.4], wallHive: [0.5, 1, 2.2], wallChitin: [0.5, 1, 1.8], wallBasalt: [0.35, 1, 2.6], wallContainer: [0.45, 1, 1.2], wallContainerB: [0.45, 1, 1.2], wallTech: [0.6, 1, 2.2],
       wallVoid: [0.9, 1, 2.6], crystal: [1.1, 1, 1.5], floorIce: [1.1, 0.8, 1.4], floorHive: [0.5, 1, 2], floorWater: [1.5, 0.5, 1.6],
-      floorVent: [0.5, 1, 2.6], floorVoid: [0.9, 1, 2.4], floorMoon: [0.2, 1, 1], wallMoon: [0.25, 1, 1],
+      floorVent: [0.5, 1, 2.6], floorVoid: [0.9, 1, 2.4], floorMoon: [0.2, 1, 1], wallMoon: [0.25, 1, 1], floorCave: [0.75, 1, 1], wallCave: [0.7, 1, 1],
       floorGrass: [0.15, 1, 1], wallCliff: [0.2, 1, 1], treeLeaves: [0.25, 1, 1], treeBark: [0.15, 1, 1],
       floorPlateB: [0.5, 1, 1], floorPlateC: [0.5, 1, 1], ceilingB: [0.4, 1, 1.5], crownB: [0.45, 1, 2.4], wallTechB: [0.6, 1, 2.2],
       wallVoidB: [0.9, 1, 2.6], wallIceB: [0.8, 1, 1.6], columnB: [0.4, 1, 1.3], floorPadB: [0.35, 1, 3], wallComputerB: [0.5, 1, 2.2], wallWindowsB: [0.6, 1, 1.4],
@@ -7712,7 +7770,7 @@
       'ORBITAL GARDEN': { wallCliff: ['coverGrass', 0.75], floorGrass: ['coverGrass', 0.46], floorPlate: ['coverGrass', 0.35] }, 'DUNE WELLS': { wallSandstone: ['coverSand', 0.6], wallRust: ['coverSand', 0.7], floorSand: ['coverScree', 0.35], floorPlate: ['coverSand', 0.5], floorPad: ['coverSand', 0.45] },
       'REFINERY TERRACES': { wallSandstone: ['coverSand', 0.6], wallContainer: ['coverSand', 0.7], wallContainerB: ['coverSand', 0.7], wallRust: ['coverSand', 0.7], floorSand: ['coverScree', 0.4], floorPlate: ['coverSand', 0.42], floorPad: ['coverSand', 0.4], floorGrate: ['coverSand', 0.3] }, 'SHEPHERD MOON': { floorMoon: ['coverRubble', 0.42], floorPlate: ['coverRubble', 0.25] },
       'RIFT LANDS': { wallSandstone: ['coverScrub', 0.5], floorSand: ['coverScrub', 0.45] }, 'CORE BREACH': { floorPlate: ['coverTendrils', 0.46], floorVoid: ['coverTendrils', 0.55] }, 'ABYSS SHAFT': { floorPlate: ['coverTendrils', 0.5], floorVoid: ['coverTendrils', 0.55] },
-      'SUNLESS SEA': { wallBasalt: ['coverRubble', 0.5], floorMoon: ['coverRubble', 0.5] }, 'CRYSTAL CANYON': { wallGlacier: ['coverFrost', 0.75], floorIce: ['coverFrost', 0.45], floorPlate: ['coverFrost', 0.4] }, 'SUNCATCHER': { wallBasalt: ['coverFrost', 0.6], floorMoon: ['coverFrost', 0.4] },
+      'SUNLESS SEA': { wallCave: ['coverRubble', 0.3], floorCave: ['coverRubble', 0.42] }, 'CRYSTAL CANYON': { wallGlacier: ['coverFrost', 0.75], floorIce: ['coverFrost', 0.45], floorPlate: ['coverFrost', 0.4] }, 'SUNCATCHER': { wallBasalt: ['coverFrost', 0.6], floorMoon: ['coverFrost', 0.4] },
       'DRIFT FOUNDRY': { floorPlate: ['coverCinder', 0.45] }, 'ASH MESAS': { wallBasalt: ['coverCinder', 0.55], floorFoundry: ['coverCinder', 0.55] }, 'CHOIR SPIRES': { wallBasalt: ['coverTendrils', 0.45], floorFoundry: ['coverTendrils', 0.4] }, 'HEART OF THE VOID': { floorVoid: ['coverTendrils', 0.58] },
     };
     const COVER_GRAIN = { coverGrass: 1 / 9, coverScrub: 1 / 9, coverSand: 1 / 12 };
@@ -7887,7 +7945,7 @@
     // Surfaces inside tunnels go in their own groups so the sun and sky can be dimmed there.
     const LOWER_VARIANTS = [['wallLower', 0.6], ['wallVent', 0.14], ['wallDoor', 0.12], ['wallPipes', 0.14]];
     const UPPER_VARIANTS = [['wallUpper', 0.68], ['wallWindows', 0.22], ['wallSign', 0.1]];
-    const TEXTURE_HEIGHT = { wallMoon: 16, wallCliff: 12, wallSandstone: 14, wallRust: 8, wallIce: 10, wallGlacier: 18, wallHive: 10, wallChitin: 14, wallBasalt: 14, wallContainer: 7, wallContainerB: 7, wallTech: 10, wallVoid: 10 };
+    const TEXTURE_HEIGHT = { wallMoon: 16, wallCave: 16, wallCliff: 12, wallSandstone: 14, wallRust: 8, wallIce: 10, wallGlacier: 18, wallHive: 10, wallChitin: 14, wallBasalt: 14, wallContainer: 7, wallContainerB: 7, wallTech: 10, wallVoid: 10 };
     const pickVariant = (options, value) => { for (const [name, weight] of options) if ((value -= weight) < 0) return name; return options[0][0]; };
     const radarEdges = [], beacons = [];
     let levelMeshes = [];
@@ -7908,11 +7966,11 @@
       const rocky = (k) => !!def.terrain && sideOf[k] === (def.terrain.side || 'wallMoon');
       const ceilingOf = (k) => rocky(k) ? sideOf[k] : def.ceiling || 'ceiling';
       // The ground over a buried cave is its roof, and joins the ground round it.
-      const groundCell = (k) => natural[k] || capped[k] === 1, surface = (k) => capped[k] === 1 ? roofY[k] : floorY[k];
+      const groundCell = (k) => natural[k] || capped[k] === 1, surface = (k) => capped[k] === 1 ? roofY[k] : natural[k] ? bedY[k] : floorY[k];
       const cornerOf = (i, ix, iz) => {
         let sum = 0, count = 0;
         for (const [cx, cz] of [[ix - 1, iz - 1], [ix, iz - 1], [ix - 1, iz], [ix, iz]]) {
-          if (outsideGrid(cx, cz)) { if (Math.abs(FLOOR - surface(i)) < CLIFF) { sum += FLOOR; count++; } continue; }
+          if (outsideGrid(cx, cz)) { if (!def.terrain?.cavern && Math.abs(FLOOR - surface(i)) < CLIFF) { sum += FLOOR; count++; } continue; }
           const k = cz * GRID_W + wrapGX(cx);
           if (capped[k] === 2) continue;
           if (!groundCell(k)) { if (open[k] && (roofY[k] < Infinity ? roofY[k] : ceilY[k] < WALL_TOP ? Infinity : floorY[k]) < surface(i)) continue; return surface(i); }
@@ -7924,6 +7982,10 @@
         const at = (x, z) => terrain[clamp(z, 0, GRID_D) * row + (wrapCells ? ((x % GRID_W) + GRID_W) % GRID_W : clamp(x, 0, GRID_W))];
         const n = [(at(ix - 1, iz) - at(ix + 1, iz)) / (2 * CELL), 1, (at(ix, iz - 1) - at(ix, iz + 1)) / (2 * CELL)], l = Math.hypot(...n);
         return [n[0] / l, n[1] / l, n[2] / l];
+      };
+      const vaultNormal = (ix, iz) => {
+        const at = (x, z) => def.terrain.vault[clamp(z, 0, GRID_D) * row + clamp(x, 0, GRID_W)];
+        return normalize([(at(ix + 1, iz) - at(ix - 1, iz)) / (2 * CELL), -1, (at(ix, iz + 1) - at(ix, iz - 1)) / (2 * CELL)]);
       };
       // Broad light and dark patches across the dust, like a moon's seas and highlands.
       const tone = (x, z) => 0.74 + 0.36 * noiseAt(x, z, 110, 21) + 0.12 * (noiseAt(x, z, 17, 22) - 0.5);
@@ -7959,6 +8021,24 @@
         const corners = groundY.subarray(i * 4, i * 4 + 4);
         past[i] = Math.max(...corners) - Math.min(...corners) - STEEP;
       }
+      // Water is a grid of its own for the water shader: each corner carries how deep it is there (all of 30 in a pool, which has no
+      // bed) and how far it stands from the pool's edge.
+      const shoreGap = new Float32Array(row * (GRID_D + 1)).fill(40), isPool = (gx, gz) => cellAt(gx, gz) === 1 + WATER;
+      for (let iz = 0; iz <= GRID_D; iz++) for (let ix = 0; ix <= GRID_W; ix++) if (![[ix - 1, iz - 1], [ix, iz - 1], [ix - 1, iz], [ix, iz]].every(([gx, gz]) => isPool(gx, gz))) shoreGap[iz * row + ix] = 0;
+      for (const [from, to, by] of [[0, GRID_D + 1, 1], [GRID_D, -1, -1]]) for (let iz = from; iz !== to; iz += by) for (let k = 0; k <= GRID_W; k++) {
+        const ix = by > 0 ? k : GRID_W - k, v = iz * row + ix;
+        for (const [dx, dz] of [[-1, 0], [0, -1], [-1, -1], [1, -1]]) {
+          const x = ix + dx * by, z = iz + dz * by;
+          if (x >= 0 && x <= GRID_W && z >= 0 && z <= GRID_D) shoreGap[v] = Math.min(shoreGap[v], shoreGap[z * row + x] + CELL * Math.hypot(dx, dz));
+        }
+      }
+      const bedAt = (ix, iz) => {
+        let sum = 0, count = 0;
+        for (const [gx, gz] of [[ix - 1, iz - 1], [ix, iz - 1], [ix - 1, iz], [ix, iz]]) { if (outsideGrid(gx, gz)) continue; const k = gz * GRID_W + wrapGX(gx); if (natural[k]) { sum += bedY[k]; count++; } }
+        return count ? sum / count : -Infinity;
+      };
+      const sheet = (outline, y, ids, covered, lake) => quad('floorWater', covered, at(outline, y), [0, 1, 0], ids.map(([ix, iz]) => lake === undefined ? [1, shoreGap[iz * row + ix]] : [0, 40]),
+        ids.map(([ix, iz]) => lake === undefined ? 30 : clamp(lake - bedAt(ix, iz), -20, 30)));
       const pastAt = (ix, iz) => {
         let sum = 0, count = 0;
         for (const [cx, cz] of [[ix - 1, iz - 1], [ix, iz - 1], [ix - 1, iz], [ix, iz]]) {
@@ -8001,7 +8081,7 @@
       const PATCH = 4, merged = new Uint8Array(GRID_MAX_W * GRID_D);
       for (let pz = 0; pz + PATCH <= GRID_D; pz += PATCH) for (let px = 0; px + PATCH <= GRID_W; px += PATCH) {
         const first = pz * GRID_W + px;
-        let same = !!open[first] && !sealed[first] && (def.cylinder || ceilY[first] >= WALL_TOP);
+        let same = !!open[first] && open[first] !== 1 + WATER && !sealed[first] && (def.cylinder || ceilY[first] >= WALL_TOP);
         for (let dz = -1; dz <= PATCH && same; dz++) for (let dx = -1; dx <= PATCH && same; dx++) {
           const gx = px + dx, gz = pz + dz, inside = gx >= 0 && gz >= 0 && gx < GRID_W && gz < GRID_D, k = gz * GRID_W + gx;
           if (!inside) continue;
@@ -8091,18 +8171,23 @@
         // In a cylinder nothing rises past the axis, so walls stop there.
         const i = gz * GRID_W + gx, floor = floorY[i], covered = ceilY[i] < WALL_TOP, ceil = def.cylinder ? Math.min(ceilY[i], FLOOR + AXIS) : ceilY[i];
         // Ground wholly above the sector's top, away from any edge of it, can never be seen.
-        if (natural[i] && floor >= WALL_TOP && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dz]) => { if (outsideGrid(gx + dx, gz + dz)) return true; const k = (gz + dz) * GRID_W + wrapGX(gx + dx); return !groundCell(k) || (floorY[k] >= WALL_TOP && Math.abs(floorY[k] - floor) < CELL); })) continue;
+        if (natural[i] && floor >= (def.terrain?.vault ? WALL_TOP + 90 : WALL_TOP) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dz]) => { if (outsideGrid(gx + dx, gz + dz)) return true; const k = (gz + dz) * GRID_W + wrapGX(gx + dx); return !groundCell(k) || (floorY[k] >= WALL_TOP && Math.abs(floorY[k] - floor) < CELL); })) continue;
         const x0 = GRID_X0 + gx * CELL, z0 = GRID_Z0 + gz * CELL, x1 = x0 + CELL, z1 = z0 + CELL;
         const corners = [ao(gx, gz), ao(gx + 1, gz), ao(gx + 1, gz + 1), ao(gx, gz + 1)];
         const outline = bent[i] ? [vertex(gx, gz), vertex(gx + 1, gz), vertex(gx + 1, gz + 1), vertex(gx, gz + 1)] : [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], under = [outline[3], outline[2], outline[1], outline[0]];
         const floorShape = floorOf[i] ? shapes[floorOf[i] - 1] : null, ceilShape = ceilOf[i] ? shapes[ceilOf[i] - 1] : null;
         if (groundCell(i)) {
           const ids = [[gx, gz], [gx + 1, gz], [gx + 1, gz + 1], [gx, gz + 1]], heights = ids.map((id, k) => groundY[i * 4 + k]);
-          // A cell wholly under the lake shows only the water; along the shore the ground pokes up through it.
-          if (wet[i]) quad(def.terrain.liquid || 'floorWater', false, at(outline, floor + 0.3), [0, 1, 0], outline.map(([x, z]) => [x / 16, z / 16]), [1, 1, 1, 1]);
+          // Any cell the lake reaches gets a piece of its surface, so the shore is where ground and water really meet. The bed is
+          // drawn down to where the water is too deep to see through.
+          const lake = def.terrain.water !== undefined && natural[i] ? def.rooms[0][5] + def.terrain.water : -Infinity, clear = def.terrain.liquid ? 0.05 : 16;
+          if (heights.some(y => y < lake)) {
+            if (def.terrain.liquid) quad(def.terrain.liquid, false, at(outline, lake + 0.3), [0, 1, 0], outline.map(([x, z]) => [x / 16, z / 16]), [1, 1, 1, 1]);
+            else sheet(outline, lake + 0.3, ids, false, lake);
+          }
           // Steep ground shows the bank texture, mapped up the slope, instead of the floor stretched down it. Each cell folds
           // along its flatter diagonal, so a slope running across the grid doesn't crease into teeth.
-          if (!wet[i] || heights.some(y => y > floor + 0.05)) {
+          if (heights.some(y => y > lake - clear)) {
             const flatName = FLOOR_MATERIALS[capped[i] === 1 ? def.rooms[0][4] : material - 1], bank = def.terrain.side || 'wallMoon';
             const points = ids.map(([ix, iz], k) => [outline[k][0], heights[k], outline[k][1], ...slope(ix, iz), tone(GRID_X0 + ix * CELL, GRID_Z0 + iz * CELL), pastAt(ix, iz)]);
             const [p, q, r, u] = Math.abs(heights[0] - heights[2]) <= Math.abs(heights[1] - heights[3]) ? points : [points[1], points[2], points[3], points[0]];
@@ -8115,18 +8200,27 @@
           quad(FLOOR_MATERIALS[material - 1], covered, [[x0, floor, z0], [mx, floor, z0], [mx, floor, mz], [x0, floor, mz]], [0, 1, 0], uv, [1, 1, 1, 1]);
           if (covered) quad(ceilingOf(i), true, [[x0, ceil, mz], [mx, ceil, mz], [mx, ceil, z0], [x0, ceil, z0]], [0, -1, 0], [uv[3], uv[2], uv[1], uv[0]], [1, 1, 1, 1]);
           if (roofY[i] < WALL_TOP) quad(roofOf[i] || def.roof || 'floorPad', false, [[x0, roofY[i], z0], [mx, roofY[i], z0], [mx, roofY[i], mz], [x0, roofY[i], mz]], [0, 1, 0], uv, [1, 1, 1, 1]);
-        } else if (!merged[i] && !natural[i]) quad(FLOOR_MATERIALS[material - 1], covered, floorShape ? outline.map(([x, z]) => [x, floorShape.floorAt(x, z), z]) : at(outline, floor), [0, 1, 0], flatUv(outline), corners, floorShape && outline.map(([x, z]) => floorShape.floorNormal(x, z)));
+        } else if (material === 1 + WATER && !natural[i]) sheet(outline, floor, [[gx, gz], [gx + 1, gz], [gx + 1, gz + 1], [gx, gz + 1]], covered);
+        else if (!merged[i] && !natural[i]) quad(FLOOR_MATERIALS[material - 1], covered, floorShape ? outline.map(([x, z]) => [x, floorShape.floorAt(x, z), z]) : at(outline, floor), [0, 1, 0], flatUv(outline), corners, floorShape && outline.map(([x, z]) => floorShape.floorNormal(x, z)));
         if (covered && !merged[i]) quad(ceilingOf(i), true, ceilShape ? under.map(([x, z]) => [x, ceilShape.ceilAt(x, z), z]) : at(under, ceil), [0, -1, 0], flatUv(under),
           [corners[3], corners[2], corners[1], corners[0]], ceilShape && under.map(([x, z]) => ceilShape.ceilNormal(x, z)));
         const roof = roofY[i];
-        if (def.interior && (ceil >= WALL_TOP || roof < WALL_TOP)) quad(def.ceiling || 'ceiling', false, at(under, WALL_TOP), [0, -1, 0], flatUv(under), [0.9, 0.9, 0.9, 0.9]);
+        if (def.terrain?.vault) {
+          // The cavern's roof, a heightfield like the ground. Where the walls have climbed past it there is nothing to see.
+          if (floor < Math.max(ceil, WALL_TOP) + 60) {
+            const spots = [[gx, gz + 1], [gx + 1, gz + 1], [gx + 1, gz], [gx, gz]], points = spots.map(([ix, iz]) => { const [x, z] = vertex(ix, iz); return [x, WALL_TOP + def.terrain.vault[iz * row + ix], z]; });
+            quad(def.ceiling, false, points, [0, -1, 0], points.map(([x, , z]) => [x / 20, z / 20]), spots.map(([ix, iz]) => tone(GRID_X0 + ix * CELL, GRID_Z0 + iz * CELL)), spots.map(([ix, iz]) => vaultNormal(ix, iz)));
+          }
+        } else if (def.interior && (ceil >= WALL_TOP || roof < WALL_TOP)) quad(def.ceiling || 'ceiling', false, at(under, WALL_TOP), [0, -1, 0], flatUv(under), [0.9, 0.9, 0.9, 0.9]);
         const shell = ceilShape?.shell;
         // A shell starts from the next corner, so its quads fold along the same diagonal as the ceiling under it and never cross it.
         const top = shell ? [outline[1], outline[2], outline[3], outline[0]] : outline;
         if (roof < WALL_TOP && !merged[i] && capped[i] !== 1) quad(roofOf[i] || def.roof || 'floorPad', false, shell ? top.map(([x, z]) => [x, ceilShape.ceilAt(x, z) + shell, z]) : at(top, roof), [0, 1, 0], flatUv(top), [1, 1, 1, 1],
           shell && top.map(([x, z]) => mul(ceilShape.ceilNormal(x, z), -1)));
+        const footing = wet[i] ? bedY[i] : floor;
         for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
-          const nx = gx + dx, nz = gz + dz, solid = closed(nx, nz), n = nz * GRID_W + wrapGX(nx);
+          // Walls standing in a lake go down to its bed.
+          const floor = footing, nx = gx + dx, nz = gz + dz, solid = closed(nx, nz), n = nz * GRID_W + wrapGX(nx);
           // An open level has no wall at its edge: the ground runs on and the edge only stops the ship.
           if (openEdge && outsideGrid(nx, nz)) continue;
           const normal = [-dx, 0, -dz], right = [dz, 0, -dx];
@@ -8170,6 +8264,7 @@
           const bulkhead = (kind, bottom, top) => {
             if (kind === REACTOR) return band('reactor', bottom, top, WALL_TOP, 8);
             if (kind === CRYSTAL) return band('crystal', bottom, top, WALL_TOP, 10);
+            if (def.terrain?.vault) return band(def.terrain.side, bottom, top + CELL, WALL_TOP, 16); // bare rock, on up into the roof
             const crown = Math.max(bottom, top - 4);
             if (kind === COLUMN) band('column', bottom, crown, WALL_TOP, 8);
             else {
@@ -8211,7 +8306,7 @@
             else band(lower, floor, top, floor + lowerSize, lowerSize, ends);
             if (neighborFloor - floor > 3) radarEdges.push([a[0], a[1], b[0], b[1]]);
           }
-          if (neighborCeil < ceil - 0.01 && !(ceilOf[i] && ceilOf[i] === ceilOf[n]) && !(capped[n] === 1 && groundCell(i))) {
+          if (neighborCeil < ceil - 0.01 && neighborCeil < WALL_TOP && !(ceilOf[i] && ceilOf[i] === ceilOf[n]) && !(capped[n] === 1 && groundCell(i))) {
             // Next to a roofed room the wall only climbs to the roof's edge, like the lintel over a doorway.
             const dome = ceilOf[n] ? shapes[ceilOf[n] - 1] : null, bottom = dome?.shell ? floor : Math.max(neighborCeil, floor), top = Math.min(ceil, roofY[n]);
             if (roofY[n] < Infinity) band(sideOf[n] || def.crown || 'crown', bottom, top, top, TEXTURE_HEIGHT[sideOf[n]] || 4, groundEnds || (dome?.shell ? [a, b].map(([x, z]) => dome.ceilAt(x, z) + dome.shell) : null));
@@ -8330,6 +8425,37 @@
         bake(def.terrain.side || 'wallMoon', facetedData(points, ROCK_TRIS, 3), base, 0.85);
         addBlocker([base[0], base[1] + size * boulder.squash * 0.2, base[2]], size * 0.85);
       }
+      // Stalactites, thick where they spread into the roof and running down to a point, with smaller ones round them. Under some a
+      // stalagmite stands on the floor or out of the lake. Each blocks as a string of balls down its length.
+      const spike = (x, z, from, to, radius, seed) => {
+        const SIDES = 9, RINGS = 8, way = Math.sign(to - from), long = Math.abs(to - from), data = [], ring = (k) => {
+          const t = k / RINGS, thick = radius * ((1 - t) ** 0.85 * (0.82 + 0.3 * hashInt(k, seed, 5)) + 0.9 * Math.exp(-t * 11)) + 0.12, sway = radius * 0.35 * t, turn = hashInt(seed, 1, 6) * 6.28;
+          return Array.from({ length: SIDES }, (_, j) => {
+            const a = j % SIDES / SIDES * Math.PI * 2 + k * 0.12, r = thick * (0.8 + 0.4 * hashInt(j, seed, 7)), c = Math.cos(a), sn = Math.sin(a);
+            return [x + c * r + Math.cos(turn) * sway, from + way * long * t, z + sn * r + Math.sin(turn) * sway, ...normalize([c, way * Math.min(1.2, thick / long * 2 + 0.12), sn])];
+          });
+        };
+        const rings = Array.from({ length: RINGS + 1 }, (_, k) => ring(k)), wrap = Math.max(1, Math.round(radius * 6.28 / 16));
+        for (let k = 0; k < RINGS; k++) for (let j = 0; j < SIDES; j++) {
+          const n = (j + 1) % SIDES, corner = (p, u) => [...p, u / SIDES * wrap, -p[1] / 16, 0.95], a = corner(rings[k][j], j), b = corner(rings[k][n], j + 1), c = corner(rings[k + 1][n], j + 1), d = corner(rings[k + 1][j], j);
+          data.push(...a, ...b, ...c, ...a, ...c, ...d);
+        }
+        bake(def.terrain.side, data, [0, 0, 0], 1);
+        for (let t = 0; t < 1;) { const r = Math.max(0.8, radius * (1 - t) ** 0.85); addBlocker([x, from + way * long * t, z], r); t += Math.max(0.05, r * 1.2 / long); }
+      };
+      (def.terrain?.stalactites || []).forEach(([x, z, radius, tip], n) => {
+        const roofAt = (px, pz) => { const i = cellIndex(px, pz); return i < 0 || !natural[i] || floorY[i] > WALL_TOP - 30 ? null : ceilY[i] + 2; }, top = roofAt(x, z);
+        if (top === null) return;
+        spike(x, z, top, tip, radius, n + 1);
+        for (let k = 0; k < 3; k++) {
+          const a = hashInt(n, k, 71) * 6.28, out = radius * (1.7 + hashInt(n, k, 72) * 1.6), px = x + Math.cos(a) * out, pz = z + Math.sin(a) * out, high = roofAt(px, pz);
+          if (high !== null) spike(px, pz, high, high - (high - tip) * (0.3 + 0.45 * hashInt(n, k, 73)), radius * (0.28 + 0.25 * hashInt(n, k, 74)), n * 7 + k + 100);
+        }
+        if (hashInt(n, 9, 75) < 0.55) {
+          const i = cellIndex(x, z), deep = wet[i] ? floorY[i] - bedY[i] : 0;
+          if (deep < 14) spike(x, z, bedY[i] - 1, floorY[i] + radius * (1.6 + 2.2 * hashInt(n, 8, 76)), radius * 0.95, n + 500);
+        }
+      });
       // Grass, loose stones, ice splinters and roots standing where the ground cover lies thickest.
       const groundAt = (i, fx, fz) => natural[i] ? (groundY[i * 4] * (1 - fx) + groundY[i * 4 + 1] * fx) * (1 - fz) + (groundY[i * 4 + 3] * (1 - fx) + groundY[i * 4 + 2] * fx) * fz
         : floorOf[i] ? shapes[floorOf[i] - 1].floorAt(GRID_X0 + (i % GRID_W + fx) * CELL, GRID_Z0 + (Math.floor(i / GRID_W) + fz) * CELL) : floorY[i];
@@ -9266,7 +9392,8 @@
         if (w === state.w && h === state.h) return;
         if (state.w) {
           gl.deleteFramebuffer(state.msaa); gl.deleteRenderbuffer(state.color); gl.deleteRenderbuffer(state.depth);
-          for (const t of [state.scene, state.bloomA, state.bloomB]) { gl.deleteTexture(t.texture); gl.deleteFramebuffer(t.fbo); }
+          gl.deleteRenderbuffer(state.mirrorDepth);
+          for (const t of [state.scene, state.bloomA, state.bloomB, state.mirror]) { gl.deleteTexture(t.texture); gl.deleteFramebuffer(t.fbo); }
         }
         state.w = w; state.h = h;
         state.msaa = gl.createFramebuffer(); state.color = gl.createRenderbuffer(); state.depth = gl.createRenderbuffer();
@@ -9278,6 +9405,10 @@
         state.scene = target(w, h);
         const bw = Math.max(1, Math.round(w / 4)), bh = Math.max(1, Math.round(h / 4));
         state.bloomA = target(bw, bh); state.bloomB = target(bw, bh);
+        // The view mirrored in the water, at half size: waves break it up, so more would not show.
+        state.mirror = target(Math.max(1, w >> 1), Math.max(1, h >> 1)); state.mirrorDepth = gl.createRenderbuffer();
+        gl.bindRenderbuffer(gl.RENDERBUFFER, state.mirrorDepth); gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, state.mirror.w, state.mirror.h);
+        gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, state.mirrorDepth);
         gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       };
       // Resolve the multisampled scene, build the bloom, and put the frame on screen.
@@ -10345,7 +10476,7 @@
       if (level.objectives?.some(goal => goal.kind === 'defend')) ensureMaterials(['floorPlate']);
       ship.position = level.start.slice(); ship.yaw = level.yaw; ship.pitch = 0; ship.roll = 0; ship.speed = 8; ship.strafe = [0, 0];
       hudTimer = 0; // the HUD shows the new sector's objective and counts on the first frame, not the last sector's
-      health = startHealth; levelMissiles = missileAmmo; levelLauncher = launcherLevel; rails.length = 0; railCount = 0; shield = shieldMax(); shieldDelay = 0;
+      health = startHealth; levelMissiles = missileAmmo; levelLauncher = launcherLevel; rails.length = 0; railCount = 0; shield = shieldMax(); shieldDelay = 0; ripples.length = 0;
       missiles.length = 0; enemyMissiles.length = 0; lockTarget = null; lockTimer = 0;
       barrelsDestroyed = 0; kills = 0; destroyed = false; finished = false; sludgeCooldown = 0; paused = menuOpen || !!screenOpen; mouseFiring = false;
       impactTimer = 0; hitTimer = 0; muzzleTimer = 0; fireCooldown = 0; wallCooldown = 0; warpTimer = 0; redFlash = 0; trauma = 0; storyTimer = 0; hitArcs.length = 0; mark.life = 0;
@@ -10475,9 +10606,9 @@
         stats: { chance: ['GLANCE CHANCE', [0.15, 0.25, 0.35], pct] }, adds: [null, null, 'GLANCING BOLTS FLY BACK AT THE SHOOTER'] },
       { id: 'phoenix', branch: 1, tier: 3, needs: 'deflector', name: 'PHOENIX PROTOCOL', chip: 'PHOENIX', use: 'PASSIVE', info: 'Survive a killing blow, immune for 3 s.',
         stats: { recharge: ['RECHARGES', ['PER SECTOR', 'PER SECTOR', 'PER CHECKPOINT']], hull: ['HULL LEFT', [1, 1, 40], (v) => `${v}%`] }, adds: [null, 'REFILLS SHIELD, BLASTS WITHIN 15 UNITS', null] },
-      { id: 'wingman', branch: 2, tier: 1, name: 'DECOY WINGMAN', chip: 'WINGMAN', use: 'PASSIVE', info: 'A holo-drone that flies beside you and draws fire.',
-        stats: { drawn: ['FIRE DRAWN', [1 / 3, 0.5, 0.5], pct], hits: ['HITS IT TAKES', [3, 5, 5]], rebuild: ['REBUILD', [20, 15, 15], secs] }, adds: [null, null, 'SHOOTS BACK; SHOWS CLOAKED PHANTOMS ON RADAR'] },
-      { id: 'emp', branch: 2, tier: 2, needs: 'wingman', name: 'EMP BURST', chip: 'EMP', key: 2, use: 'KEY 2', info: 'Drops enemy shields and stuns everything close by.',
+      { id: 'sidegun', branch: 2, tier: 1, name: 'SIDE GUN', chip: 'SIDE GUN', use: 'PASSIVE', info: 'A small turret on your hull that fires at nearby hostiles by itself. Knocked out below 35% hull until you repair to 100%.',
+        stats: { wait: ['FIRES EVERY', [0.9, 0.6, 0.4], secs], range: ['RANGE', [50, 65, 80]] }, adds: [null, null, 'SHOWS CLOAKED PHANTOMS ON RADAR'] },
+      { id: 'emp', branch: 2, tier: 2, needs: 'sidegun', name: 'EMP BURST', chip: 'EMP', key: 2, use: 'KEY 2', info: 'Drops enemy shields and stuns everything close by.',
         stats: { radius: ['RADIUS', [30, 45, 60]], stun: ['STUN', [1.5, 2.5, 2.5], secs], cooldown: ['COOLDOWN', [35, 35, 35], secs] }, adds: [null, 'SETS OFF MINES AND ENEMY MISSILES', 'SHIELDS STAY DOWN 60 S; STUNNED TAKE +50% DAMAGE'] },
       { id: 'turncoat', branch: 2, tier: 3, needs: 'emp', name: 'TURNCOAT HACK', chip: 'TURNCOAT', key: 4, use: 'KEY 4', info: 'A hacked enemy fights for you.',
         stats: { targets: ['TARGETS', ['DRONES, HUNTERS', 'ANY NON-BOSS', 'ANY NON-BOSS']], time: ['DURATION', [10, 15, 20], secs], count: ['AT ONCE', [1, 1, 2]], cooldown: ['COOLDOWN', [60, 60, 60], secs] }, adds: [null, null, 'HACKED ENEMIES BLOW UP AT THE END'] },
@@ -10487,8 +10618,10 @@
     const upgradeOf = Object.fromEntries(UPGRADES.map(upgrade => [upgrade.id, upgrade]));
     const ranks = Object.fromEntries(UPGRADES.map(upgrade => [upgrade.id, 0]));
     const stat = (id, name) => upgradeOf[id].stats[name][1][ranks[id] - 1];
-    const ranksSpent = (build = ranks) => UPGRADES.reduce((sum, upgrade) => sum + (build[upgrade.id] || 0), 0);
-    const setRanks = (build) => { for (const upgrade of UPGRADES) ranks[upgrade.id] = clamp(Math.round((build && build[upgrade.id]) || 0), 0, 3); };
+    // Saves from before the side gun hold its ranks under the wingman it replaced.
+    const rankIn = (build, id) => build?.[id] ?? (id === 'sidegun' && build?.wingman || 0);
+    const ranksSpent = (build = ranks) => UPGRADES.reduce((sum, upgrade) => sum + rankIn(build, upgrade.id), 0);
+    const setRanks = (build) => { const next = UPGRADES.map(upgrade => clamp(Math.round(rankIn(build, upgrade.id)), 0, 3)); UPGRADES.forEach((upgrade, k) => { ranks[upgrade.id] = next[k]; }); };
     const tierThrees = () => UPGRADES.filter(upgrade => upgrade.tier === 3 && ranks[upgrade.id] >= 2).length;
     const upgradeOpen = (upgrade) => upgrade.tier === 4 ? tierThrees() >= 2 : !upgrade.needs || ranks[upgrade.needs] >= 2;
     // ---- Levels --------------------------------------------------------------------------------------------------------------
@@ -11389,6 +11522,8 @@
     // What fire leaves behind for a moment: a glow and a wisp of smoke where it struck, smoke behind missiles, the rail's wake.
     const impacts = [], trails = [], wakes = [];
     function strike(position, normal, tint, size) {
+      const surface = normal && normal[1] > 0.5 ? waterAt(position[0], position[2]) : null;
+      if (surface !== null && Math.abs(position[1] - surface) < 2) { splash(position[0], surface, position[2], 0.55 * size); playTick(position); return; }
       if (impacts.length > 36) impacts.shift();
       impacts.push({ position: normal ? add(position, mul(normal, 0.06)) : position.slice(), normal, tint, size, life: 1, seed: Math.random() * 99 | 0 });
       if (normal) for (let k = 0; k < 5 * size; k++) {
@@ -11405,6 +11540,7 @@
       strike(a, facing === undefined ? mul(normalize(way), -1) : [0, 1, 2].map(axis => axis === facing ? -Math.sign(way[axis]) : 0), tint, size);
     }
     function updateTraces(dt) {
+      updateWater(dt);
       for (const [list, rate] of [[impacts, 0.95], [trails, 1], [wakes, 1]]) for (let i = list.length - 1; i >= 0; i--) if ((list[i].life -= dt * rate) <= 0) list.splice(i, 1);
     }
     function trailSmoke(missile, dt) {
@@ -11535,6 +11671,14 @@
       const places = MOUNTS[viewMode()];
       return gunSet().flatMap(([, slot, long]) => places[slot].map(at => { const [x, y, z] = mountAt(at, slot); return { slot, at: inFrame(frame, [x, y, z + long]) }; }));
     }
+    // The side gun's place on the hull, its size, and where its bolts leave it.
+    const SIDE_MOUNT = { chase: [-1.62, -0.02, -0.25], nose: [-2.35, -0.62, 2.3], cockpit: [-2.35, -0.62, 2.4] }, SIDE_SIZE = 0.62, SIDE_TINT = [0.45, 1.0, 0.75];
+    const sidePlace = () => { const [x, y, z] = SIDE_MOUNT[viewMode()], sway = viewMode() === 'chase' ? 0 : 1, back = sideGun.kick * 0.16; return [x - rig.swing * 0.22 * sway - sideGun.aim[0] * back, y - rig.nod * 0.2 * sway - sideGun.aim[1] * back, z - sideGun.aim[2] * back]; };
+    const sideMuzzle = (frame) => inFrame(frame, add(sidePlace(), mul(sideGun.aim, 1.44 * SIDE_SIZE)));
+    const sideMatrix = (frame) => {
+      const turn = ([x, y, z]) => add(add(mul(frame.right, x), mul(frame.up, y)), mul(frame.forward, z)), f = sideGun.aim, r = normalize([f[2], 0, -f[0]]), u = [f[1] * r[2] - f[2] * r[1], f[2] * r[0] - f[0] * r[2], f[0] * r[1] - f[1] * r[0]];
+      return new Float32Array([...mul(turn(r), SIDE_SIZE), 0, ...mul(turn(u), SIDE_SIZE), 0, ...mul(turn(f), SIDE_SIZE), 0, ...inFrame(frame, sidePlace()), 1]);
+    };
     const ownShipShows = () => !destroyed && !teaser && !scoped() && (viewMode() !== 'chase' || rig.back > 2.6);
     const HULL_PAINT = [0.86, 0.93, 1.0], SECOND_PAINT = [1.5, 0.62, 0.3], GLASS = [0.1, 0.2, 0.32], GUN_STEEL = [0.72, 0.76, 0.84];
     const seatAt = () => { const shake = rig.kick * option('shake'); return [-rig.swing * 0.06, -rig.nod * 0.06 + shake * 0.004, -shake * 0.01]; };
@@ -11560,6 +11704,11 @@
         const matrix = frameMatrix(frame, mountAt(at, slot)), hot = mul(tint, Math.min(1.6, 0.35 + rig.heat * 0.8 + rig.slots[slot] * 0.6));
         drawMesh(enemyMeshes[model], matrix, 0, GUN_STEEL, exposure); lit.push([enemyGlows[model], matrix, hot]);
         if (model === 'gunrotary') { const turned = frameMatrix(frame, mountAt(at, slot), rig.spin); drawMesh(enemyMeshes.gunrotor, turned, 0, GUN_STEEL, exposure); lit.push([enemyGlows.gunrotor, turned, hot]); }
+      }
+      if (ranks.sidegun) {
+        const matrix = sideMatrix(frame);
+        drawMesh(enemyMeshes.gunpulse, matrix, 0, sideGun.down ? [0.2, 0.19, 0.18] : GUN_STEEL, exposure);
+        lit.push([enemyGlows.gunpulse, matrix, sideGun.down ? [0.03, 0.01, 0.01] : mul(SIDE_TINT, 0.4 + sideGun.kick * 0.9)]);
       }
       gl.uniform3f(u.uRim, 0, 0, 0);
       useMaterial(materials.crystal, 2.2);
@@ -11769,7 +11918,7 @@
         } else {
           // Mist lies low over water and along the floors of ice caves, drifting slowly.
           const lift = kind === 'ice' ? 1.6 : 2.2, size = kind === 'ice' ? 11 : 15;
-          puff(x + Math.sin(sway) * 6, y + lift, z + Math.cos(sway * 0.7) * 6, size + 3 * Math.sin(sway * 1.3), mul(mist, shade), (kind === 'ice' ? 0.32 : 0.3) + 0.06 * Math.sin(sway * 2.1), number);
+          puff(x + Math.sin(sway) * 6, y + lift, z + Math.cos(sway * 0.7) * 6, size + 3 * Math.sin(sway * 1.3), mul(mist, shade), (kind === 'ice' ? 0.32 : 0.13) + 0.06 * Math.sin(sway * 2.1), number);
         }
       }
       const streak = (a, b, w, color, alpha) => {
@@ -11951,7 +12100,7 @@
       }
       const sentinel = enemies.find(e => e.type === 'sentinel' && e.hp > 0), herald = enemies.find(e => e.type === 'herald' && e.hp > 0);
       for (const enemy of enemies) {
-        if (enemy.hp <= 0 || !nearby(enemy.position, 320)) continue;
+        if (enemy.hp <= 0 || !nearby(enemy.position, 500)) continue;
         if (enemy.dormant) continue;
         if (enemy.vent > 0) {
           // Open vents glow like a furnace door.
@@ -12160,7 +12309,6 @@
         billboard(well.position, 3, [1.0, 0.85, 1.0], 1.2);
         for (let k = 0; k < 3; k++) { const fall = (time * 0.7 + k / 3) % 1; ring(well.position, well.radius * (1 - fall), [0.65, 0.3, 1.0], 0.8 * fall); }
       }
-      if (wingmanUp()) billboard(wingman.position, 1.4, [0.4, 1.0, 1.0], 0.5);
       // Shield rings round machines: panels standing in a circle, with the gap left dark and its edges lit.
       for (const enemy of enemies) {
         if (!warded(enemy, 'ring') || !nearby(enemy.position, 260)) continue;
@@ -12413,11 +12561,13 @@
       if (since < 0 || since > 1.2) return 0;
       return Math.exp(-since * 7) + 0.6 * Math.exp(-Math.abs(since - 0.22) * 18);
     }
-    function render() {
-      const camera = cameraForShip(), viewProj = viewProjection(camera), focal = focalLength(), sky = level.sky, strike = lightningNow();
-      if (post) { post.ensure(world.width, world.height); gl.bindFramebuffer(gl.FRAMEBUFFER, post.msaa); }
-      gl.viewport(0, 0, world.width, world.height);
-      gl.clear(gl.DEPTH_BUFFER_BIT);
+    // Everything solid and the sky behind it, as `camera` sees it. For the view mirrored in water, `mirrored` leaves out fine
+    // surface detail, small things far off and the ship's own cockpit.
+    function drawSolids(camera, viewProj, strike, fog, haze, mirrored = false) {
+      const focal = focalLength(), sky = level.sky, cave = !!level.terrain?.vault;
+      // Nothing shows past a cavern's rock but the murk.
+      if (cave) gl.clearColor(...sky.fog, 1);
+      gl.clear(gl.DEPTH_BUFFER_BIT | (cave ? gl.COLOR_BUFFER_BIT : 0));
       gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.disable(gl.BLEND);
       gl.useProgram(surfaceProgram.program);
       const u = surfaceProgram.uniforms, lights = gatherLights(camera);
@@ -12430,10 +12580,8 @@
       gl.uniform3fv(u.uSkyLight, indoors); gl.uniform3fv(u.uGroundLight, bounce);
       gl.uniform3fv(u.uOpenSky, sky.ambient || indoors); gl.uniform3fv(u.uOpenGround, sky.bounce || bounce);
       gl.uniform3fv(u.uFogGlow, sky.fogGlow || [0, 0, 0]); gl.uniform3fv(u.uFogColor, mul(sky.fog, 1 + strike * 2.2)); gl.uniform3fv(u.uHeadPos, camera.position); gl.uniform3fv(u.uHeadDir, camera.view.forward);
-      gl.uniform4fv(u.uLights, lights.positions); gl.uniform3fv(u.uLightColors, lights.colors); gl.uniform1i(u.uLightCount, lights.count); gl.uniform1i(u.uQuality, GRAPHICS[graphics].detail);
-      gl.uniform1f(u.uCurve, curve); gl.uniform1f(u.uDatum, FLOOR); gl.uniform1f(u.uTime, time); gl.uniform1f(u.uWater, 0);
-      const [fog, haze] = level.fog ? [level.fog, level.haze ?? 0] : level.moon ? [[180, 840, 0.8], 0] : level.cylinder ? [[150, 950, 0.66], 0]
-        : level.space ? [[300, 1200, 0.5], 0] : level.canyon ? [[170, 960, 0.78], 0.24] : [[75, 540, 0.94], 0.35];
+      gl.uniform4fv(u.uLights, lights.positions); gl.uniform3fv(u.uLightColors, lights.colors); gl.uniform1i(u.uLightCount, lights.count); gl.uniform1i(u.uQuality, mirrored ? 0 : GRAPHICS[graphics].detail);
+      gl.uniform1f(u.uCurve, curve); gl.uniform1f(u.uDatum, FLOOR); gl.uniform1f(u.uTime, time);
       gl.uniform3fv(u.uFog, fog); gl.uniform1f(u.uHaze, haze);
       gl.uniform1f(u.uLinear, post ? 1 : 0); gl.uniform3f(u.uRim, 0, 0, 0); gl.uniform1f(u.uGrime, 1); gl.uniform1f(u.uDim, level.dimLights || 0);
       const reactorPulse = 1 + 0.3 * Math.sin(time * 2.2), gatePulse = exitOpen() ? 1 + 0.35 * Math.sin(time * 5) : 0.15;
@@ -12441,15 +12589,15 @@
       const seen = inView(camera), pickTiles = tilePicker(camera);
       gl.uniform2f(u.uScroll, 0, 0);
       for (const { name, exposure, mesh } of levelMeshes) {
+        if (name === 'floorWater') continue; // drawn last of all the solid things, by drawWater
         const count = pickTiles(mesh.tiles);
         if (!count) continue;
         useMaterial(materials[name], name === 'reactor' ? reactorPulse : name === 'exitFrame' ? gatePulse : 1);
-        const flows = name === 'floorSludge' || name === 'floorLava' || name === 'floorWater';
+        const flows = name === 'floorSludge' || name === 'floorLava';
         if (name === 'floorSludge') gl.uniform2f(u.uScroll, time * 0.012, time * 0.02);
         if (name === 'floorLava') gl.uniform2f(u.uScroll, time * 0.006, time * 0.01);
-        if (name === 'floorWater') { gl.uniform2f(u.uScroll, time * 0.01, -time * 0.016); gl.uniform1f(u.uWater, 1); }
         drawTiles(mesh, count, level.tint || WHITE, exposure);
-        if (flows) { gl.uniform2f(u.uScroll, 0, 0); gl.uniform1f(u.uWater, 0); }
+        if (flows) gl.uniform2f(u.uScroll, 0, 0);
       }
       // Grime is laid in world space, so it stays off anything that moves.
       gl.uniform1f(u.uGrime, 0);
@@ -12474,7 +12622,7 @@
         useMaterial(materials.lock, 1 + 0.4 * Math.sin(time * 6));
         for (const lock of gate.locks) if (lock.hp > 0) drawMesh(lockMesh, modelMatrix(lock.position, gate.yaw), lock.flash, WHITE, gate.exposure);
       }
-      const near = (p, limit) => { const d = gapBetween(p, camera.position); return dot(d, d) < limit * limit; };
+      const near = (p, limit) => { const d = gapBetween(p, camera.position); const reach = mirrored ? limit * 0.45 : limit; return dot(d, d) < reach * reach; };
       const liveBarrels = barrels.filter(barrel => !barrel.exploded && near(barrel.position, 300) && seen(barrel.position, 2.5))
         .map(barrel => [modelMatrix([barrel.position[0], barrel.floor, barrel.position[2]], barrel.spin),
           barrel.flash + (barrel.hp < 2 ? 0.08 + 0.06 * Math.sin(time * 10) : 0), exposureAt(barrel.position)]);
@@ -12545,7 +12693,7 @@
       }
       const currentGoal = objectives[objectiveIndex], targetsNow = new Set(['destroy', 'convoy'].includes(currentGoal?.kind) ? currentGoal.enemies.filter(e => !e.plated) : []);
       for (const enemy of enemies) {
-        if (enemy.hp <= 0 || enemy.cloaked || !near(enemy.position, 400)) continue;
+        if (enemy.hp <= 0 || (enemy.cloaked && enemy.type !== 'phantom') || !near(enemy.position, 650)) continue;
         const kind = ENEMY_TYPES[enemy.type];
         if (!seen(enemy.position, kind.radius * 2 + 4)) continue;
         if (enemy.type === 'sentry') { useMaterial(materials.hazard); drawMesh(pylonMesh, modelMatrix([enemy.base[0], enemy.base[1] - 1.8, enemy.base[2]]), 0, WHITE, exposureAt(enemy.position)); useMaterial(materials.drone); }
@@ -12569,8 +12717,11 @@
           continue;
         }
         const model = modelMatrix(enemy.position, enemy.yaw, enemy.type === 'sentry' || enemy.type === 'pylon' ? 0 : Math.sin(time * 1.7 + enemy.phase) * 0.25, kind.scale);
-        drawMesh(enemyMeshes[enemy.type], model, enemy.flash * (kind.boss ? 0.22 : 0.6), enemy.hacked ? [0.5, 1.5, 0.6] : enemy.elite ? [kind.tint[0] * 1.35, kind.tint[1] * 1.1, kind.tint[2] * 0.55] : kind.tint, exposureAt(enemy.position));
-        if (enemyGlows[enemy.type]) glowing.push([enemyGlows[enemy.type], model, enemy.hacked ? [0.4, 1.0, 0.5] : enemy.elite ? ELITE_EYE : kind.eye, enemy.flash]);
+        const veil = enemy.type === 'phantom' && !enemy.hacked ? enemy.veil ?? 1 : 0;
+        if (veil) gl.uniform1f(u.uVeil, veil * 0.86);
+        drawMesh(enemyMeshes[enemy.type], model, enemy.flash * (kind.boss ? 0.22 : 0.6), veil ? add(mul(kind.tint, 1 - veil), mul([0.7, 0.95, 1.7], veil)) : enemy.hacked ? [0.5, 1.5, 0.6] : enemy.elite ? [kind.tint[0] * 1.35, kind.tint[1] * 1.1, kind.tint[2] * 0.55] : kind.tint, exposureAt(enemy.position));
+        if (veil) gl.uniform1f(u.uVeil, 0);
+        if (enemyGlows[enemy.type] && veil < 0.5) glowing.push([enemyGlows[enemy.type], model, enemy.hacked ? [0.4, 1.0, 0.5] : enemy.elite ? ELITE_EYE : kind.eye, enemy.flash]);
       }
       if (requiem && requiem.t < 1 && requiem.hp > 0) {
         const { along } = requiem, flat = Math.hypot(along[0], along[2]) || 1, s = REQUIEM_HALF / 6.5;
@@ -12581,17 +12732,12 @@
         useMaterial(materials.drone);
         if (enemyGlows.requiem) glowing.push([enemyGlows.requiem, model, [0.45, 0.8, 1.0], 0]);
       }
-      if (wingmanUp()) {
-        const model = modelMatrix(wingman.position, ship.yaw, Math.sin(time * 1.7) * 0.2, 0.7);
-        drawMesh(enemyMeshes.skimmer, model, wingman.flash * 0.8, [0.45, 1.3, 1.5], exposureAt(wingman.position));
-        if (enemyGlows.skimmer) glowing.push([enemyGlows.skimmer, model, [0.4, 1.0, 1.0], wingman.flash]);
-      }
       // Engines, eyes and cores glow in the enemy's eye colour.
       if (glowing.length) {
         useMaterial(materials.crystal, 2.4);
         for (const [mesh, model, eye, flash] of glowing) drawMesh(mesh, model, flash, mul(eye, 1.6), 1);
       }
-      drawOwnShip(camera, exposureAt(ship.position));
+      if (!mirrored) drawOwnShip(camera, exposureAt(ship.position));
       for (const pickup of pickups) {
         if (pickup.taken || !near(pickup.position, 300) || !seen(pickup.position, 2.5)) continue;
         useMaterial(materials[pickup.type === 'health' ? 'pickupHealth' : 'pickupWeapon']);
@@ -12599,6 +12745,7 @@
           pickup.type === 'missile' ? [1.3, 0.5, 0.85] : pickup.type === 'launcher' ? [0.8, 0.55, 1.6] : WHITE, exposureAt(pickup.position));
       }
 
+      if (cave) return;
       // The sky goes in last among the solid things, on the far plane, so it is only worked out where it shows.
       gl.depthFunc(gl.LEQUAL); gl.depthMask(false);
       gl.useProgram(skyProgram.program);
@@ -12607,7 +12754,7 @@
       gl.uniform2f(s.uSpread, width / 2 / focal, height / 2 / focal); gl.uniform3fv(s.uSunDir, sky.sunDir);
       gl.uniform3fv(s.uFogColor, mul(sky.fog, 1 + strike * 2.2)); gl.uniform3fv(s.uZenith, add(sky.zenith, mul([0.35, 0.4, 0.55], strike))); gl.uniform1f(s.uTime, time);
       const planet = level.planet;
-      gl.uniform3fv(s.uPlanetDir, planet.dir); gl.uniform3fv(s.uPlanetA, planet.a); gl.uniform3fv(s.uPlanetB, planet.b); gl.uniform1f(s.uPlanetSize, planet.size); gl.uniform1i(s.uQuality, GRAPHICS[graphics].detail);
+      gl.uniform3fv(s.uPlanetDir, planet.dir); gl.uniform3fv(s.uPlanetA, planet.a); gl.uniform3fv(s.uPlanetB, planet.b); gl.uniform1f(s.uPlanetSize, planet.size); gl.uniform1i(s.uQuality, mirrored ? 0 : GRAPHICS[graphics].detail);
       gl.uniform1f(s.uAirless, level.space ? 2 : level.moon ? 1 : 0); gl.uniform1f(s.uVeil, sky.veil || 0);
       const gas = sky.nebula;
       gl.uniform3f(s.uNebula, gas?.strength ?? 0, gas?.dust ?? 0, gas?.cities ?? 0); gl.uniform3fv(s.uNebulaA, gas?.a || WHITE); gl.uniform3fv(s.uNebulaB, gas?.b || WHITE); gl.uniform3fv(s.uSunGlow, gas?.glow || WHITE);
@@ -12618,8 +12765,92 @@
       gl.uniform4fv(s.uClouds, puffs ? [puffs.cover, puffs.scale ?? 1, puffs.speed ?? 1, puffs.streak ?? 0] : [0, 1, 1, 0]); gl.uniform3fv(s.uCloudLit, puffs?.lit || WHITE); gl.uniform3fv(s.uCloudDark, puffs?.dark || WHITE);
       gl.bindVertexArray(skyMesh); gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.depthFunc(gl.LESS); gl.depthMask(true);
-
-      const sprites = buildSprites(camera, strike);
+    }
+    // Rings on the water: where a shot or a blast struck it, or the ship went by low. Each is [x, z, age, strength].
+    const ripples = [], rippleData = new Float32Array(64);
+    let wakeWait = 0;
+    // The height of the water at a place, or null where there is none.
+    function waterAt(x, z) {
+      const i = cellIndex(x, z);
+      if (i < 0) return null;
+      return open[i] === 1 + WATER || (wet[i] && !level.terrain.liquid) ? floorY[i] + 0.3 : null;
+    }
+    function ripple(x, z, strength) { if (ripples.length >= 16) ripples.shift(); ripples.push([x, z, 0, strength]); }
+    // Water thrown up where something hits it: a crown of drops and a ring.
+    function splash(x, y, z, size) {
+      ripple(x, z, Math.min(1.6, size));
+      const tint = add(mul(level.sky.fog, 0.9), [0.22, 0.28, 0.32]);
+      for (let k = 0; k < 7 + 9 * size; k++) {
+        const a = Math.random() * Math.PI * 2, out = (1.5 + Math.random() * 4) * size, life = 0.35 + Math.random() * 0.4;
+        particles.push({ position: [x, y + 0.2, z], velocity: [Math.cos(a) * out, (6 + Math.random() * 11) * Math.sqrt(size), Math.sin(a) * out], life, maxLife: life, color: tint });
+      }
+    }
+    function updateWater(dt) {
+      for (let k = ripples.length - 1; k >= 0; k--) if ((ripples[k][2] += dt) > 4) ripples.splice(k, 1);
+      for (const blast of explosions) if (!blast.wet) {
+        blast.wet = true; const y = waterAt(blast.position[0], blast.position[2]), gap = blast.position[1] - y;
+        if (y !== null && gap > -2 && gap < 14 * blast.scale) splash(blast.position[0], y, blast.position[2], blast.scale * (1.3 - gap / (14 * blast.scale)));
+      }
+      const y = waterAt(ship.position[0], ship.position[2]), gap = ship.position[1] - y, pace = Math.hypot(ship.speed, ship.strafe[0], ship.strafe[1]);
+      if ((wakeWait -= dt) > 0 || y === null || gap > 12 || pace < 4 || destroyed) return;
+      wakeWait = 0.16; ripple(ship.position[0], ship.position[2], (1 - gap / 12) * Math.min(1, pace / 30) * 0.9);
+      if (gap < 5 && pace > 18) for (let k = 0; k < 4; k++) {
+        const life = 0.3 + Math.random() * 0.3, side = basis(ship.yaw, 0).right, way = k % 2 ? 1 : -1;
+        particles.push({ position: [ship.position[0] + side[0] * way, y + 0.2, ship.position[2] + side[2] * way], velocity: add(mul(side, way * (4 + Math.random() * 5)), [0, 3 + Math.random() * 5, 0]), life, maxLife: life, color: add(mul(level.sky.fog, 0.7), [0.14, 0.18, 0.22]) });
+      }
+    }
+    // The water's look: chop (how rough: 0.3 a still pool, 1 open water, 2 a storm), its colour deep down and in the shallows, how
+    // much foam it raises, and a glow it gives off where it is stirred. A sector's `water` overrides any of them.
+    const WATER_LOOK = { chop: 0.8, deep: [0.008, 0.04, 0.055], shallow: [0.04, 0.17, 0.17], foam: 1, glow: [0, 0, 0] };
+    function drawWater(camera, viewProj, strike, fog, haze) {
+      const sheets = levelMeshes.filter(mesh => mesh.name === 'floorWater');
+      if (!sheets.length) return;
+      // The sheet nearest the camera is the one that gets a mirrored view of the sector: flat worlds only, and not on LOW.
+      let nearest = Infinity, height = null;
+      const picks = tilePicker(camera);
+      for (const { mesh } of sheets) if (picks(mesh.tiles) && drawGaps[0] < nearest) {
+        nearest = drawGaps[0];
+        for (let t = 0; t < mesh.tiles.length; t += 6) if (mesh.tiles[t] === drawFirsts[0]) height = mesh.tiles[t + 3];
+      }
+      if (height === null) return;
+      const mirrored = !!post && curve === 0 && camera.position[1] > height + 0.05;
+      if (mirrored) {
+        const flip = ([x, y, z]) => [x, -y, z], { forward, right, up } = camera.view, [cx, cy, cz] = camera.position;
+        const twin = { position: [cx, 2 * height - cy, cz], view: { forward: flip(forward), right: flip(right), up: flip(up) } }, m = viewProjection(twin), k = 0.05;
+        // The near plane is laid along the water, so nothing under the surface gets into its reflection.
+        m[2] = -m[3]; m[6] = k - m[7]; m[10] = -m[11]; m[14] = -k * (height - 0.2) - m[15];
+        gl.bindFramebuffer(gl.FRAMEBUFFER, post.mirror.fbo); gl.viewport(0, 0, post.mirror.w, post.mirror.h);
+        drawSolids(twin, m, strike, fog, haze, true);
+        drawSprites(twin, m, strike, fog);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, post.msaa); gl.viewport(0, 0, world.width, world.height);
+      }
+      const look = { ...WATER_LOOK, ...level.water }, sky = level.sky, lights = gatherLights(camera), indoors = add([0.46, 0.54, 0.66], mul([0.9, 0.95, 1.1], strike));
+      gl.useProgram(waterProgram.program);
+      const u = waterProgram.uniforms;
+      gl.uniformMatrix4fv(u.uViewProj, false, viewProj); gl.uniform3fv(u.uCamera, camera.position); gl.uniform3fv(u.uForward, camera.view.forward); gl.uniform3fv(u.uRight, camera.view.right); gl.uniform3fv(u.uHeadDir, camera.view.forward);
+      gl.uniform1f(u.uCurve, curve); gl.uniform1f(u.uDatum, FLOOR); gl.uniform1f(u.uTime, time); gl.uniform1f(u.uChop, look.chop); gl.uniform1f(u.uFoam, look.foam); gl.uniform1f(u.uRain, level.weather?.rain ? 1 : 0);
+      gl.uniform3fv(u.uSunDir, sky.sunDir); gl.uniform3fv(u.uSunColor, sky.sun); gl.uniform3fv(u.uSky, sky.ambient || indoors); gl.uniform3fv(u.uZenith, add(sky.zenith, mul([0.35, 0.4, 0.55], strike)));
+      gl.uniform3fv(u.uFogColor, mul(sky.fog, 1 + strike * 2.2)); gl.uniform3fv(u.uFogGlow, sky.fogGlow || [0, 0, 0]); gl.uniform3fv(u.uFog, fog); gl.uniform1f(u.uHaze, haze); gl.uniform1f(u.uShut, level.interior ? 1 : 0);
+      gl.uniform3fv(u.uDeep, look.deep); gl.uniform3fv(u.uShallow, look.shallow); gl.uniform3fv(u.uGlow, look.glow); gl.uniform3fv(u.uTint, level.tint || WHITE);
+      gl.uniform2f(u.uScreen, world.width, world.height); gl.uniform1f(u.uLinear, post ? 1 : 0); gl.uniform1i(u.uQuality, GRAPHICS[graphics].detail);
+      gl.uniform4fv(u.uLights, lights.positions); gl.uniform3fv(u.uLightColors, lights.colors); gl.uniform1i(u.uLightCount, lights.count);
+      ripples.forEach((ring, k) => rippleData.set(ring, k * 4)); gl.uniform4fv(u.uRipples, rippleData); gl.uniform1i(u.uRippleCount, ripples.length);
+      gl.uniform1i(u.uMirror, 0); gl.uniform1f(u.uMirrorOn, mirrored ? 1 : 0); gl.uniform1f(u.uMirrorY, height);
+      gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, mirrored ? post.mirror.texture : materials.floorWater.albedo); boundMaterial = null;
+      gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE);
+      const pick = tilePicker(camera);
+      for (const { exposure, mesh } of sheets) {
+        const count = pick(mesh.tiles);
+        if (!count) continue;
+        gl.uniform1f(u.uExposure, exposure); gl.bindVertexArray(mesh.vao);
+        if (multiDraw) multiDraw.multiDrawArraysWEBGL(gl.TRIANGLES, drawFirsts, 0, drawCounts, 0, count);
+        else for (let k = 0; k < count; k++) gl.drawArrays(gl.TRIANGLES, drawFirsts[k], drawCounts[k]);
+      }
+      gl.disable(gl.BLEND);
+    }
+    // Glows, smoke, bolts and rain, blended over the rest.
+    function drawSprites(camera, viewProj, strike, fog) {
+      const sky = level.sky, sprites = buildSprites(camera, strike);
       if (sprites) {
         gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE); gl.depthMask(false);
         gl.useProgram(spriteProgram.program);
@@ -12632,6 +12863,16 @@
         gl.drawArrays(gl.TRIANGLES, 0, sprites / 9);
         gl.disable(gl.BLEND); gl.depthMask(true);
       }
+    }
+    function render() {
+      const camera = cameraForShip(), viewProj = viewProjection(camera), strike = lightningNow();
+      const [fog, haze] = level.fog ? [level.fog, level.haze ?? 0] : level.moon ? [[180, 840, 0.8], 0] : level.cylinder ? [[150, 950, 0.66], 0]
+        : level.space ? [[300, 1200, 0.5], 0] : level.canyon ? [[170, 960, 0.78], 0.24] : [[75, 540, 0.94], 0.35];
+      if (post) { post.ensure(world.width, world.height); gl.bindFramebuffer(gl.FRAMEBUFFER, post.msaa); }
+      gl.viewport(0, 0, world.width, world.height);
+      drawSolids(camera, viewProj, strike, fog, haze);
+      drawWater(camera, viewProj, strike, fog, haze);
+      drawSprites(camera, viewProj, strike, fog);
       gl.bindVertexArray(null);
       if (post) post.finish();
     }
@@ -12667,8 +12908,7 @@
       };
       for (const barrel of barrels) if (!barrel.exploded) mark(barrel.position,'#e8a05e',1.8);
       for (const pickup of pickups) if (!pickup.taken) mark(pickup.position, pickup.type === 'health' ? '#6dffa0' : pickup.type === 'launcher' ? '#d9a6ff' : '#ffc45a', 2.4);
-      const seesCloaked = ranks.wingman >= 3 && wingmanUp();
-      if (wingmanUp()) mark(wingman.position, '#65e9ff', 2.2);
+      const seesCloaked = ranks.sidegun >= 3 && !sideGun.down;
       for (const enemy of enemies) if (enemy.hp > 0 && (!enemy.cloaked || seesCloaked)) mark(enemy.position, enemy.hacked ? '#7dff9a' : masked() && !enemy.active && !enemy.target ? '#7f949e' : ENEMY_TYPES[enemy.type].radar, ENEMY_TYPES[enemy.type].boss ? 4.6 : enemy.type === 'warden' || enemy.type === 'brood' ? 3.4 : enemy.summoned && enemy.type !== 'hunter' ? 1.7 : 2.6);
       r.save(); r.beginPath(); r.arc(cx,cy,51,0,Math.PI*2); r.clip();
       r.strokeStyle = '#ff9a3a'; r.lineWidth = 2.2; r.beginPath();
@@ -12904,6 +13144,30 @@
       ctx.textAlign = 'left'; ctx.fillStyle = '#65e9ff'; ctx.fillText(arena ? `MAP // ${level.title}` : `MAP // SECTOR ${levelIndex + 1} // ${level.name} ${level.title}`, left + 14, top + 20);
       ctx.textAlign = 'right'; ctx.fillStyle = '#8a9ca6'; ctx.fillText(`${objectives.length ? 'YELLOW: OBJECTIVE   ' : ''}ORANGE: CLOSED GATE   GREEN: EXIT${exitOpen() ? '' : ' (LOCKED)'}${cores.length ? `   TEAL: DATA CORE (${cores.length} LEFT)` : ''}   TAB: CLOSE`, right - 14, top + 20);
     }
+    // A boss that `hunts` won't sit still to be picked off. Hit from afar, or once it has watched the ship hang back for a while or
+    // lost sight of it, it warps out of its lair to open air near the ship, in plain view, and carries on the fight from there.
+    const HUNT_RANGE = 75;
+    function huntShip(enemy) {
+      const pad = ENEMY_TYPES[enemy.type].radius + 1, drift = enemy.position.map((v, k) => v - enemy.base[k]), ahead = ship.yaw;
+      for (let k = 0; k < 90; k++) {
+        // Ahead of the ship first, then anywhere round it.
+        const a = ahead + (Math.random() - 0.5) * (k < 45 ? 2.2 : 6.28), r = 42 + Math.random() * 24;
+        const spot = add(ship.position, [Math.sin(a) * r, 2 + Math.random() * 14, Math.cos(a) * r]), base = sub(spot, drift);
+        const clear = [0, 1, 2, 3, 4, 5, 6, 7].every(j => { const t = j * Math.PI / 4, p = add(base, [Math.sin(t) * 24, j % 2 ? 3 : -3, Math.cos(t) * 8]); return freeAt(...p, pad) && slopeRoom(p, pad) >= 0 && !insideGirder(p, pad) && lineOfSight(base, p, 0, false); });
+        if (!clear || !lineOfSight(spot, ship.position, 0, false)) continue;
+        sparks(enemy.position, 50, [0.6, 1.0, 0.5], 30);
+        enemy.blinkFrom = enemy.position.slice(); enemy.blinkFlash = 0.6; enemy.phased = 0.9;
+        enemy.base = base; enemy.home = base.slice(); enemy.position = spot; enemy.velocity = [0, 0, 0];
+        sparks(spot, 60, [0.6, 1.0, 0.5], 32); playBlink(); playAlarm();
+        enemy.active = true; enemy.watched = 0; enemy.lost = 0; enemy.cooldown = Math.max(enemy.cooldown, 1.4); enemy.blinkAt = Math.max(enemy.blinkAt || 0, time + 4);
+        enemy.huntAt = time + 6 / DIFFICULTIES[save.difficulty].evade;
+        notice(`${enemy.title || ENEMY_TYPES[enemy.type].name} WARPED OUT // IT IS COMING FOR YOU`, 3);
+        return true;
+      }
+      enemy.huntAt = time + 1;
+      return false;
+    }
+    const canHunt = (enemy) => enemy.hunts && time >= (enemy.huntAt || 0) && !destroyed && Math.hypot(...sub(ship.position, enemy.position)) > HUNT_RANGE;
     // A boss under fire blinks: it vanishes in a flash and comes back somewhere else in its arena, at least 18 units from
     // where it was and clear of the ship, with room for its usual drift round the new spot and in sight of where it began.
     // It is out of phase for a moment after, and its blink takes seven seconds to recharge (four and a half once it is
@@ -12948,6 +13212,7 @@
         // Fresh from a blink a boss is out of phase, and shots pass through it. Otherwise, once its blink has recharged,
         // the hit that finds it sets it off instead of landing. The first blink comes a few seconds into the fight.
         if (enemy.phased > 0) { enemy.flash = 0.3; registerHit(`${ENEMY_TYPES[enemy.type].name} OUT OF PHASE`, 'block'); return; }
+        if (canHunt(enemy) && enemy.hp > amount && huntShip(enemy)) { registerHit(`${ENEMY_TYPES[enemy.type].name} WARPED`, 'block'); return; }
         if (enemy.blinkAt === undefined) enemy.blinkAt = time + 3;
         if (!ENEMY_TYPES[enemy.type].steady && time >= enemy.blinkAt && enemy.hp > amount && blinkBoss(enemy)) { registerHit(`${ENEMY_TYPES[enemy.type].name} BLINKED`, 'block'); return; }
       }
@@ -13123,11 +13388,16 @@
     }
     // Move an enemy by its velocity one axis at a time, bouncing off walls, floors, ceilings and girders.
     function moveEnemy(enemy, dt, pad) {
+      const sloped = level.terrain?.cliff > 100 && Math.abs(enemy.position[0] - ship.position[0]) < 350 && Math.abs(enemy.position[2] - ship.position[2]) < 350;
+      let room = sloped ? slopeRoom(enemy.position, pad) : 0;
       for (let axis = 0; axis < 3; axis++) {
         const next = enemy.position.slice(); next[axis] += enemy.velocity[axis] * dt;
-        if (freeAt(next[0], next[1], next[2], pad) && walkable(next[0], next[2], pad) && !insideGirder(next, pad - 0.2)) enemy.position = next;
+        // Never into a slope, but always out of one.
+        const left = sloped ? slopeRoom(next, pad) : 0;
+        if ((left >= 0 || left > room) && freeAt(next[0], next[1], next[2], pad) && walkable(next[0], next[2], pad) && !insideGirder(next, pad - 0.2)) { enemy.position = next; room = left; }
         else enemy.velocity[axis] *= -0.3;
       }
+      if (room < 0) { const up = add(enemy.position, [0, Math.min(-room, dt * 14), 0]); if (freeAt(...up, pad)) enemy.position = up; }
     }
     // Ease an enemy's velocity toward the one it wants, then move it.
     function drive(enemy, wanted, dt, response, pad) {
@@ -13136,7 +13406,7 @@
     }
     const bob = (enemy, sway, rise) => { enemy.position = add(enemy.base, [Math.sin(time * 1.2 + enemy.phase) * sway, Math.cos(time * 1.4 + enemy.phase) * rise, 0]); };
     const capLength = (v, most) => { const n = Math.hypot(...v); return n > most ? mul(v, most / n) : v; };
-    // While an enemy acts, `shooter` is that enemy and `aimTarget` is the wingman if its last attack picked it.
+    // While an enemy acts, `shooter` is that enemy and `aimTarget` is what it is shooting at if that is not the ship.
     let shooter = null, aimTarget = null;
     // Aim where the ship will be when the shot arrives; how far ahead depends on the difficulty.
     const leadAim = (from, speed) => {
@@ -13337,7 +13607,7 @@
         case 'herald': return heraldAttack(enemy, aim, distance);
         case 'node': fireBolt(enemy.position.slice(), leadAim(enemy.position, 26), 26, 8); enemy.cooldown = 2.4 + random(); return;
         case 'striker':
-          enemyMissiles.push({ position: add(enemy.position, [0, -0.8, 0]), velocity: mul(normalize(add(aim, [0, 0.35, 0])), 20), life: 6.5, decoy: !!aimTarget });
+          enemyMissiles.push({ position: add(enemy.position, [0, -0.8, 0]), velocity: mul(normalize(add(aim, [0, 0.35, 0])), 20), life: 6.5 });
           enemy.cooldown = 4.5 + random() * 1.5;
           return playMissileLaunch(0.6);
         case 'sentry': case 'relay': enemy.burst = 3; enemy.burstTimer = 0; enemy.cooldown = 2.6 + random() * 0.6; return;
@@ -13407,6 +13677,10 @@
         if (fooled && enemy.type !== 'core') suspect(distance);
         const visible = inView && !fooled;
         if (visible && !enemy.active) alert(enemy);
+        if (enemy.hunts && enemy.active) {
+          enemy.watched = visible && distance > HUNT_RANGE ? (enemy.watched || 0) + dt : 0; enemy.lost = visible ? 0 : (enemy.lost || 0) + dt;
+          if ((enemy.watched > 2.5 || enemy.lost > 6) && canHunt(enemy) && huntShip(enemy)) continue;
+        }
         if (visible && kind.sight) mask.watched = true;
         if (!enemy.rails && !enemy.siege) moveByType(enemy, toPlayer, distance, visible, dt, sight);
         if (enemy.craft?.hug === 'surface') { enemy.position[1] = enemy.base[1] + Math.sin(time * 1.3 + enemy.phase) * 0.25; enemy.velocity[1] = 0; }
@@ -13418,10 +13692,12 @@
         enemy.yaw += clamp(Math.atan2(Math.sin(facing), Math.cos(facing)), -dt * 2.5, dt * 2.5);
         if (SPINNERS[enemy.type]) enemy.yaw = time * SPINNERS[enemy.type] + enemy.phase;
         if (enemy.heading !== undefined) enemy.yaw = enemy.heading;
-        if (enemy.type === 'phantom') { enemy.reveal = Math.max(0, (enemy.reveal || 0) - dt); enemy.cloaked = enemy.reveal <= 0 && distance > 18; }
+        if (enemy.type === 'phantom') { enemy.reveal = Math.max(0, (enemy.reveal || 0) - dt); enemy.cloaked = enemy.reveal <= 0 && distance > (enemy.cloaked ? 18 : 24);
+          // The cloak closes over it in half a second and drops faster; `veil` is how far it has closed.
+          enemy.veil = clamp((enemy.veil ?? 1) + (enemy.cloaked ? dt * 2 : -dt * 5), 0, 1); }
         enemy.cooldown -= dt;
         if (visible && distance < 70) hostilesNear++;
-        shooter = enemy; aimTarget = prey || (enemy.decoyed && wingmanUp() ? wingman.position : null);
+        shooter = enemy; aimTarget = prey || null;
         const aim = normalize(sub(aimTarget || ship.position, enemy.position));
         if (enemy.burst > 0) {
           enemy.burstTimer -= dt;
@@ -13437,9 +13713,6 @@
           else if ((enemy.charge -= dt) <= 0) { fireBolt(enemy.position.slice(), normalize(sub(enemy.aimPoint, enemy.position)), 105, kind.lance || 16, { kind: 'lance', life: 2.5 }); playLance(distance); }
         }
         if (visible && distance > 6 && enemy.cooldown <= 0) {
-          // Each attack picks its target afresh, so the wingman draws its share of the fire.
-          enemy.decoyed = !prey && wingmanUp() && random() < stat('wingman', 'drawn');
-          aimTarget = prey || (enemy.decoyed ? wingman.position : null);
           attack(enemy, normalize(sub(aimTarget || ship.position, enemy.position)), distance);
           if (enemy.elite) enemy.cooldown *= 0.75;
         }
@@ -13773,7 +14046,7 @@
       // Striker missiles chase the ship with a wide turning circle; they can be shot down.
       let warning = false;
       for (let i = enemyMissiles.length - 1; i >= 0; i--) {
-        const missile = enemyMissiles[i], previous = missile.position, chasing = missile.decoy && wingmanUp() ? wingman.position : ship.position;
+        const missile = enemyMissiles[i], previous = missile.position, chasing = ship.position;
         missile.life -= world;
         // A blink dash at rank 3 shakes off a missile's lock, and it flies on straight.
         const wanted = missile.lost ? normalize(missile.velocity) : normalize(sub(chasing, missile.position));
@@ -13784,7 +14057,7 @@
         if (Math.random() < 0.6) particles.push({ position: previous.slice(), velocity: [Math.random() - 0.5, Math.random() + 0.5, Math.random() - 0.5], life: 0.3, maxLife: 0.3, color: [1.0, 0.3, 0.15] });
         if (!missile.lob && Math.hypot(...sub(ship.position, missile.position)) < 70) warning = true;
         const hit = segmentHitsSphere(previous, missile.position, chasing, missile.lob ? 3 : 1.8);
-        if (hit) { if (chasing === wingman.position) hitWingman(2); else damage(18, missile.lob ? 'CARGO HIT' : 'MISSILE HIT', backAlong(missile.velocity)); }
+        if (hit) damage(18, missile.lob ? 'CARGO HIT' : 'MISSILE HIT', backAlong(missile.velocity));
         // What a crane throws first has to clear the crane.
         if (hit || missile.life <= 0 || (missile.lob && missile.life > 5.4 ? !freeAt(...missile.position) : stopsShots(missile.position))) {
           explosions.push({ position: missile.position.slice(), life: 0.65, scale: missile.lob ? 0.9 : 0.5 });
@@ -13802,12 +14075,11 @@
     const PULLABLE = [...HACK_WIDE.filter(type => type !== 'sentry'), 'mite', 'mine'];
     const DASH_TIME = 0.18, FLIP_TIME = 0.45, PULSE_TIME = 0.6;
     const timers = {}, waits = {}, wells = [], pulses = [];
-    const wingman = { position: [0, 0, 0], hits: 0, rebuild: 0, cooldown: 0, flash: 0 };
+    const SIDE_GUN_HULL = 35, sideGun = { down: false, cooldown: 0, kick: 0, aim: [0, 0, 1] };
     const powerBar = document.getElementById('powerBar'), powerButtons = document.getElementById('powerButtons');
     const aegisFlash = document.getElementById('aegisFlash'), timeFlash = document.getElementById('timeFlash');
     let dashTimer = 0, dashVelocity = [0, 0, 0], dashCharges = 0, dashWait = 0, flipTimer = 0, flipHeading = null, flipPitch = 0, immuneTimer = 0, phoenixReady = false;
     let powerChips = [], lastTap = { action: '', at: 0 };
-    const wingmanUp = () => ranks.wingman > 0 && wingman.hits > 0;
     const untouchable = () => timers.aegis > 0 || dashTimer > 0 || immuneTimer > 0;
     function playPower(from, to, length = 0.4) {
       if (!audioContext || audioContext.state !== 'running') return;
@@ -13818,7 +14090,7 @@
       for (const id of ACTIVE_POWERS) { timers[id] = 0; waits[id] = 0; }
       dashTimer = 0; flipTimer = 0; immuneTimer = 0; dashWait = 0; wells.length = 0; pulses.length = 0;
       dashCharges = ranks.dash ? stat('dash', 'charges') : 0; phoenixReady = ranks.phoenix > 0;
-      Object.assign(wingman, { position: ship.position.slice(), hits: ranks.wingman ? stat('wingman', 'hits') : 0, rebuild: 0, cooldown: 1, flash: 0 });
+      Object.assign(sideGun, { down: health < 100 && (sideGun.down || health < SIDE_GUN_HULL), cooldown: 1, kick: 0, aim: [0, 0, 1] });
       // The bar along the top of the cockpit shows what is owned; touch screens get a button for each thing a key would do.
       const owned = UPGRADES.filter(upgrade => ranks[upgrade.id] && upgrade.chip).sort((a, b) => (a.key || 9) - (b.key || 9));
       powerChips = owned.map(upgrade => {
@@ -13841,7 +14113,7 @@
       if (id === 'level') return ['', `${pilot().seen + 1} // ${Math.min(99, Math.floor((pilot().xp - xpAt(pilot().seen)) / levelCost(pilot().seen) * 100))}%`];
       if (id === 'gun') return !sniping() ? ['wait', roman(sniperLevel)] : scope.wait > 0 ? ['wait', 'RELOADING'] : scope.charge >= 1 ? ['live', 'LET GO'] : ['live', roman(sniperLevel)];
       if (id === 'dash') return [dashCharges ? '' : 'wait', `${dashCharges}/${stat('dash', 'charges')}`];
-      if (id === 'wingman') return wingman.rebuild > 0 ? ['wait', `${Math.ceil(wingman.rebuild)} S`] : ['', `${wingman.hits}/${stat('wingman', 'hits')}`];
+      if (id === 'sidegun') return sideGun.down ? ['wait', 'REPAIR HULL'] : ['', 'ON'];
       if (id === 'phoenix') return phoenixReady ? ['', 'READY'] : ['wait', 'SPENT'];
       if (timers[id] > 0) return ['live', timers[id].toFixed(1)];
       return waits[id] > 0 ? ['wait', `${Math.ceil(waits[id])} S`] : ['', 'READY'];
@@ -13957,32 +14229,30 @@
         wells.splice(i, 1);
       }
     }
-    function hitWingman(count) {
-      wingman.hits = Math.max(0, wingman.hits - count); wingman.flash = 1;
-      sparks(wingman.position, 8, [0.4, 1.0, 1.0], 10);
-      if (wingman.hits) return;
-      explosions.push({ position: wingman.position.slice(), life: 0.65, scale: 0.6 });
-      wingman.rebuild = stat('wingman', 'rebuild'); notice('WINGMAN DOWN', 1.5);
-    }
-    function updateWingman(dt, view) {
-      wingman.flash = Math.max(0, wingman.flash - dt * 4);
-      if (wingman.rebuild > 0) {
-        if ((wingman.rebuild -= dt) > 0) return;
-        wingman.rebuild = 0; wingman.hits = stat('wingman', 'hits'); wingman.position = ship.position.slice(); notice('WINGMAN REBUILT', 1.5);
+    // The side gun rides on the hull and picks its own targets: the nearest hostile in range and in sight that is already after the
+    // ship, so it never gives away a quiet approach. It is knocked out when the hull runs low, and only a full repair brings it back.
+    function updateSideGun(dt) {
+      sideGun.kick = Math.max(0, sideGun.kick - dt * 7);
+      if (!sideGun.down && health < SIDE_GUN_HULL) {
+        sideGun.down = true; notice('SIDE GUN KNOCKED OUT // REPAIR HULL TO 100%', 2.4);
+        const view = basis(ship.yaw, ship.pitch); sparks(add(ship.position, add(mul(view.right, -2), mul(view.forward, 2))), 16, [1.0, 0.6, 0.25], 12);
+      } else if (sideGun.down && health >= 100) { sideGun.down = false; notice('SIDE GUN BACK ONLINE', 1.6); }
+      const view = basis(ship.yaw, ship.pitch, ship.roll);
+      let foe = null, nearest = stat('sidegun', 'range');
+      if (!sideGun.down) for (const enemy of enemies) {
+        if (enemy.hp <= 0 || !enemy.active || enemy.hacked || enemy.cloaked || enemy.dormant || enemy.siege) continue;
+        const gap = Math.hypot(...sub(enemy.position, ship.position)) - ENEMY_TYPES[enemy.type].radius;
+        if (gap < nearest && canSee(enemy, ship.position)) { nearest = gap; foe = enemy; }
       }
-      // It holds station off the right wing, or the left, or astern when a wall is in the way.
-      const station = [7, -7, 0].map(side => add(ship.position, add(mul(view.right, side), add(mul(view.up, 1.5), mul(view.forward, side ? -2 : -8))))).find(spot => freeAt(...spot)) || ship.position;
-      const off = sub(station, wingman.position);
-      wingman.position = Math.hypot(...off) > 90 ? station.slice() : add(wingman.position, mul(off, Math.min(1, dt * 4)));
-      if (ranks.wingman < 3 || (wingman.cooldown -= dt) > 0) return;
-      wingman.cooldown = 0.7;
-      let foe = null, nearest = 70;
-      for (const enemy of enemies) {
-        if (enemy.hp <= 0 || enemy.hacked || enemy.cloaked) continue;
-        const gap = Math.hypot(...sub(enemy.position, wingman.position));
-        if (gap < nearest && canSee(enemy, wingman.position)) { nearest = gap; foe = enemy; }
-      }
-      if (foe) shots.push(straighten({ position: wingman.position.slice(), velocity: mul(leadOn(foe, wingman.position, 130), 130), life: 1.4, damage: 1, tint: [0.4, 1.0, 0.9] }));
+      const way = foe ? leadOn(foe, ship.position, 140) : null;
+      // The barrel swings round to its target, and hangs when it is out of action. It never turns to face the pilot.
+      const wanted = sideGun.down ? normalize([-0.15, -0.6, 0.8]) : way ? normalize([dot(way, view.right), dot(way, view.up), Math.max(0.4, dot(way, view.forward))]) : [0, 0, 1];
+      sideGun.aim = normalize(add(sideGun.aim, mul(sub(wanted, sideGun.aim), Math.min(1, dt * 9))));
+      if ((sideGun.cooldown -= dt) > 0 || !foe || destroyed || finished) return;
+      sideGun.cooldown = stat('sidegun', 'wait'); sideGun.kick = 1;
+      const shot = straighten({ position: ship.position.slice(), velocity: mul(way, 140), life: 1.2, damage: 1, tint: SIDE_TINT }), camera = cameraForShip();
+      shot.from = gapBetween(laid(sideMuzzle(shipFrame(camera)), camera), shot.position); shots.push(shot);
+      if (audioContext && audioContext.state === 'running') synth(760, 260, 0.07, 0.018, 'square', audioContext.currentTime);
     }
     // A bolt that reaches the ship may glance off the plating; at rank 3 it goes back at whoever fired it.
     function glanced(shot) {
@@ -14019,7 +14289,7 @@
       for (const id of ACTIVE_POWERS) { if (timers[id] > 0) timers[id] = Math.max(0, timers[id] - dt); else waits[id] = Math.max(0, waits[id] - dt); }
       immuneTimer = Math.max(0, immuneTimer - dt);
       if (ranks.dash && dashCharges < stat('dash', 'charges') && (dashWait -= dt) <= 0) { dashCharges++; dashWait = stat('dash', 'recharge'); }
-      if (ranks.wingman) updateWingman(dt, view);
+      if (ranks.sidegun) updateSideGun(dt);
       updateWells(dt);
       for (let i = pulses.length - 1; i >= 0; i--) if ((pulses[i].life -= dt) <= 0) pulses.splice(i, 1);
       setStyle(aegisFlash, 'opacity', timers.aegis > 0 || immuneTimer > 0 ? (0.7 + 0.2 * Math.sin(performance.now() / 90)).toFixed(2) : '0');
@@ -14132,8 +14402,6 @@
         if (segmentHitsSphere(previous,shot.position,ship.position,1.5)) {
           if (!glanced(shot)) damage(shot.damage, 'HOSTILE FIRE', shot.owner?.hp > 0 ? shot.owner.position : backAlong(shot.velocity));
           enemyShots.splice(i,1);
-        } else if (wingmanUp() && segmentHitsSphere(previous, shot.position, wingman.position, 1.8)) {
-          hitWingman(1); enemyShots.splice(i, 1);
         } else if (shot.life <= 0 || stopsShots(shot.position)) {
           if (shot.life > 0) sparks(previous, 5, [1.0, 0.5, 0.2], 9);
           enemyShots.splice(i,1);
@@ -14414,7 +14682,7 @@
         let peak = 0, sum = 0;
         for (const v of data) { peak = Math.max(peak, Math.abs(v)); sum += v * v; }
         return { peak: +peak.toFixed(3), rms: +Math.sqrt(sum / data.length).toFixed(3) };
-      }, exitCenter, exitOpen, step(seconds) { for (let t = 0; t < seconds; t += 1 / 60) update(1 / 60); }, ship, enemies, shots, enemyShots, bend, unbend, damage, ranks, timers, waits, wells, wingman, usePower, dashShip, flipShip, resetPowers, showUpgrades, enemyMissiles, barrels, pickups, gates, addEnemy, openGate, hurtEnemy, resetGame, insideGirder, startSector, render, cells: { open, floorY, ceilY, roofY, underY, cellIndex, freeAt, cutOn, cutTo, warpOn, ownerOf, ventAt }, get level() { return level; }, get health() { return health; }, set health(v) { health = v; }, get phoenixReady() { return phoenixReady; }, get dashCharges() { return dashCharges; }, get time() { return time; }, get firing() { return mouseFiring; }, set firing(v) { mouseFiring = v; }, get boosting() { return boostFrom !== null; }, get objective() { return objectiveIndex; }, get mapOpen() { return mapOpen; }, set mapOpen(v) { mapOpen = v; },
+      }, exitCenter, exitOpen, step(seconds) { for (let t = 0; t < seconds; t += 1 / 60) update(1 / 60); }, ship, enemies, shots, enemyShots, bend, unbend, damage, ranks, timers, waits, wells, sideGun, usePower, dashShip, flipShip, resetPowers, showUpgrades, enemyMissiles, barrels, pickups, gates, addEnemy, openGate, hurtEnemy, resetGame, insideGirder, startSector, render, cells: { open, floorY, ceilY, roofY, underY, cellIndex, freeAt, cutOn, cutTo, warpOn, ownerOf, ventAt, slopeAt }, get level() { return level; }, get health() { return health; }, set health(v) { health = v; }, get phoenixReady() { return phoenixReady; }, get dashCharges() { return dashCharges; }, get time() { return time; }, get firing() { return mouseFiring; }, set firing(v) { mouseFiring = v; }, get boosting() { return boostFrom !== null; }, get objective() { return objectiveIndex; }, get mapOpen() { return mapOpen; }, set mapOpen(v) { mapOpen = v; },
         // For the autopilot (tools/playtest): flight inputs, collision and objective state, and a way past the menus.
         startArena, enterArena, playTeaser, showResults, gradeSector, get arena() { return arena; }, get teaser() { return teaser; }, get results() { return results; }, get hullLost() { return hullLost; }, TEASER_SHOTS,
         startSide, doorMid, doorFront, doorFace, doorGap, heldCell, throwCell, alongRun, updateConvoy, get side() { return side; }, get sideWait() { return sideWait; }, set sideWait(v) { sideWait = v; }, sideSpot, beamPath, ringHeading, ringHalf, ventTurn, sealedUp, enemyMissiles, takeCheckpoint, resetGame, pickups,

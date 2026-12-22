@@ -645,7 +645,7 @@
         walls: { lower: [['wallComputer', 0.4], ['wallLower', 0.3], ['wallVent', 0.15], ['wallDoor', 0.15]], upper: [['wallUpper', 0.8], ['wallWindows', 0.2]] },
         rooms: [
           // Set back round the open courts, the station's roofs: ground to fly over between the walls and the sky.
-          [-196, 120, -160, 288, PLATE, 24, SKY, 'wallWindows'], [-96, 260, 100, 316, PLATE, 30, SKY, 'wallLower'],
+          [-196, 120, -160, 288, PLATE, 24, SKY, 'wallWindows'], [-96, 260, 88, 316, PLATE, 30, SKY, 'wallLower'],
           oval(98, 144, 34, 54, PLATE, 22, SKY, { power: 4, side: 'wallWindows' }),
           [48, 356, 152, 436, PLATE, 24, SKY, 'wallPipes'], oval(0, 432, 54, 36, PLATE, 24, SKY, { side: 'wallWindows' }),
           [112, 444, 240, 532, PLATE, 22, SKY, 'wallWindows'], oval(0, 552, 152, 60, PLATE, 28, SKY, { power: 4, side: 'wallWindows' }),
@@ -653,9 +653,9 @@
           // The entry hangar, under a long skylight.
           [-36, -44, 36, 40, PAD, BASE, 34], [-12, -28, 12, 28, PAD, BASE],
           // Corridors, the computer annex and the yards.
-          [-8, 40, 8, 104, PLATE, BASE, 3], [44, 128, 68, 144, PLATE, BASE, 9, null, 22], [136, 104, 192, 208, PLATE, BASE, 58], [132, 164, 136, 188, PLATE, 22, 44], [152, 208, 168, 284, PLATE, BASE, 5],
+          [-8, 40, 8, 104, PLATE, BASE, 3], [44, 128, 56, 144, PLATE, BASE, 9], [56, 128, 68, 144, PLATE, BASE, 9, null, 22], [136, 104, 192, 208, PLATE, BASE, 58], [132, 164, 136, 188, PLATE, 22, 44], [152, 208, 168, 284, PLATE, BASE, 5],
           // The long gallery runs under a roof with three skylights to fly out of and back in through.
-          [-96, 280, 100, 296, PLATE, BASE, 20, null, 30], [-76, 280, -56, 296, PLATE, BASE], [-20, 280, 20, 296, PLATE, BASE], [52, 280, 76, 296, PLATE, BASE],
+          [-96, 280, 88, 296, PLATE, BASE, 20, null, 30], [88, 280, 100, 296, PLATE, BASE, 20], [-76, 280, -56, 296, PLATE, BASE], [-20, 280, 20, 296, PLATE, BASE], [52, 280, 76, 296, PLATE, BASE],
           [-48, 150, -32, 260, PLATE, BASE, 3], [-48, 260, -32, 280, PLATE, BASE, 3, null, 30], [-100, 136, -44, 152, PLATE, BASE, 7],
           oval(-40, 226, 26, 22, GRATE, -31, 44, { dome: 10, side: 'wallPipes' }),
           [-160, 120, -96, 296, GRATE], [-152, 204, -136, 220, PLATE, -3, SKY, 'wallContainer'], [-120, 260, -104, 268, PLATE, -5, SKY, 'wallContainer'], [-112, 196, -104, 212, PLATE, 1, SKY, 'wallContainer'],
@@ -1220,8 +1220,8 @@
         walls: { lower: [['wallBasalt', 0.5], ['wallRust', 0.3], ['wallPipes', 0.2]], upper: [['wallBasalt', 0.6], ['wallRust', 0.4]] },
         rooms: [
           // The rock round the lava field, the falls, the pour deck and the casting pit.
-          oval(0, 164, 124, 66, SLAG, 26, SKY, { power: 4, side: 'wallBasalt' }), [-256, 164, -184, 376, SLAG, 26, SKY, 'wallBasalt'],
-          [-72, 568, 72, 632, SLAG, 34, SKY, 'wallRust'], [-132, 656, 132, 752, SLAG, 38, SKY, 'wallBasalt'], [-56, 380, 56, 440, PLATE, 30, SKY, 'wallRust'],
+          oval(0, 164, 112, 66, SLAG, 26, SKY, { power: 4, side: 'wallBasalt' }), [-256, 164, -184, 376, SLAG, 26, SKY, 'wallBasalt'],
+          [-72, 568, 72, 632, SLAG, 34, SKY, 'wallRust'], [-132, 656, 132, 752, SLAG, 38, SKY, 'wallBasalt'], [-56, 388, 56, 432, PLATE, 30, SKY, 'wallRust'],
           [-196, 468, -100, 500, SLAG, 34, SKY, 'wallBasalt'],
           // The breach from the upper works to the cinder walk.
           [-100, 476, -80, 492, PLATE, 7, 21], [-216, 476, -100, 492, SLAG, 10],
@@ -1587,7 +1587,7 @@
         rooms: [
           // The port's roofs, stepping back from the water.
           [-128, 84, 128, 236, PLATE, 22, SKY, 'wallContainer'], [140, 104, 232, 232, PLATE, 22, SKY, 'wallContainerB'], [-124, 440, 124, 516, PLATE, 32, SKY, 'wallContainer'],
-          [136, 404, 256, 576, PLATE, 38, SKY, 'wallContainerB'], [-68, 564, 68, 628, PLATE, 34, SKY, 'wallTech'], [-140, 656, 140, 752, PLATE, 34, SKY, 'wallContainer'], [-76, 400, 76, 440, PLATE, 26, SKY, 'wallRust'],
+          [136, 404, 256, 576, PLATE, 38, SKY, 'wallContainerB'], [-68, 564, 68, 628, PLATE, 34, SKY, 'wallTech'], [-140, 656, 140, 752, PLATE, 34, SKY, 'wallContainer'], [-76, 408, 76, 440, PLATE, 26, SKY, 'wallRust'],
           // Through the quay wall, once the cranes have come down on it.
           [100, 440, 156, 452, PLATE, 5, 19],
           [-24, -32, 24, 32, PAD],
@@ -1599,7 +1599,7 @@
           [216, 160, 224, 176, PLATE, BASE, 9], [224, 148, 252, 188, PAD, BASE, 9],
           [-12, 240, 12, 300, PLATE, -7, 7],
           [-100, 300, 100, 400, GRATE, -7, 60], [-60, 308, -44, 392, GRATE, -7], [44, 308, 60, 392, GRATE, -7], [-12, 312, 12, 324, GRATE, -7], [-12, 376, 12, 388, GRATE, -7],
-          [-80, 316, -64, 332, PLATE, 3, SKY, 'wallContainer'], [56, 360, 72, 384, PLATE, 5, SKY, 'wallContainer'], [-56, 364, -44, 388, PLATE, 1, SKY, 'wallContainer'],
+          [-80, 316, -64, 332, PLATE, 3, 60, 'wallContainer'], [60, 360, 76, 384, PLATE, 5, 60, 'wallContainer'], [-72, 364, -60, 388, PLATE, 1, 60, 'wallContainer'],
           [-100, 440, 100, 500, PLATE, 5],
           [-12, 500, 12, 564, PLATE, 5, 17],
           [100, 456, 148, 488, PAD, 5, 17],
@@ -8868,16 +8868,32 @@
             }
             band(def.crown || 'crown', crown, top, top, 4);
           };
+          // The outside of a building as seen from over a roof beside it, lit by the open sky; `lows` are where it starts at each end.
+          const face = ([p, q, up, uq, curved], y0, y1, lows = [y0, y0]) => {
+            const crown = y1 - 4, side = sideOf[i] && TEXTURE_HEIGHT[sideOf[i]] ? sideOf[i] : upper, size = TEXTURE_HEIGHT[side] || 12;
+            for (const [name, from, to, tall] of [[side, y0, crown, size], [def.crown || 'crown', crown, y1, 4]]) {
+              const [low, lowQ] = lows.map(y => clamp(y, from, to));
+              if (to - Math.min(low, lowQ) < 0.01) continue;
+              quad(name, false, [[p[0], low, p[1]], [q[0], lowQ, q[1]], [q[0], to, q[1]], [p[0], to, p[1]]], normal, [[up, (to - low) / tall], [uq, (to - lowQ) / tall], [uq, 0], [up, 0]], [0.7, 0.7, 1, 1], curved);
+            }
+          };
           if (solid) {
             const inside = nx >= 0 && nz >= 0 && nx < GRID_W && nz < GRID_D, pillar = inside && ownerOf[n] ? shapes[ownerOf[n] - 1] : null;
             radarEdges.push([a[0], a[1], b[0], b[1]]);
             for (const piece of facing && (pillar?.block || pillar?.solid) ? roundWall(pillar, a, b, ua, ub, facing) : [[a, b, ua, ub, facing]]) {
               [a, b, ua, ub, facing] = piece;
               bulkhead(inside ? solidKind[n] : BULKHEAD, floor, ceil);
+              // Over a roof the air goes on up to the sky, and so does the wall beside it.
+              if (roofY[i] < WALL_TOP && capped[i] !== 1 && !def.space && !def.cylinder) face(piece, Math.max(roofY[i], ceil), WALL_TOP);
             }
             continue;
           }
           const neighborFloor = floorY[n], neighborCeil = ceilY[n];
+          // A covered room beside this roof that is solid from its own ceiling up shows that side over the roof.
+          if (roofY[i] < WALL_TOP && capped[i] !== 1 && capped[n] !== 1 && !def.space && !def.cylinder && neighborCeil < WALL_TOP && roofY[n] === Infinity && !groundCell(n)) {
+            const dome = ceilOf[n] ? shapes[ceilOf[n] - 1] : null;
+            face([a, b, ua, ub, facing], roofY[i], WALL_TOP, [a, b].map(([x, z]) => Math.max(roofY[i], dome ? dome.ceilAt(x, z) : neighborCeil)));
+          }
           const overGround = capped[i] === 1 && groundCell(n), sameShell = ceilShape?.shell && ceilOf[i] === ceilOf[n];
           // The walls of a cutting, or of an open room sunk into the ground, climb to the ground beside them.
           const groundEnds = (capped[i] === 2 || (!covered && !groundCell(i))) && groundCell(n) ? [cornerOf(n, ...ia), cornerOf(n, ...ib)].map(y => Math.max(y, floor)) : null;
@@ -8942,6 +8958,7 @@
         name = rockOf(name); const list = groups[name] || (groups[name] = []);
         for (let k = 0; k < data.length; k += 9) list.push(data[k] + base[0], data[k + 1] + base[1], data[k + 2] + base[2], data[k + 3], data[k + 4], data[k + 5], data[k + 6], data[k + 7], data[k + 8] * shade);
       };
+      hangLamps(def, bake, shapes);
       // Loose rocks placed by the level (asteroids in open space), tumbled at random.
       for (const [rx, ry, rz, size, variant = 0] of def.rocks || []) {
         const c = Math.cos(rx * 0.37), sn = Math.sin(rz * 0.41), squash = 0.7 + 0.3 * hashInt(rx | 0, rz | 0, 5);
@@ -9161,6 +9178,39 @@
     // reaches every point it can see, a little of that light then spreads on round corners, and walls take the light of the air
     // beside them so that nothing darkens towards them.
     const roomLight = { texture: null, on: false, from: [0, 0, 0], span: [1, 1, 1], lamps: 1, alarm: 0, alarmWas: 0, shift: 0, goal: -1 };
+    // Every lamp and alarm is fixed to something: `fixtures` holds where each one's panel is drawn and which way it lies, while
+    // its light stays where the level puts it. A lamp goes up against a ceiling close above it, else onto a wall close by, else
+    // hangs from the ceiling on four cables; an alarm goes onto the nearest wall or ceiling.
+    function hangLamps(def, bake, shapes) {
+      const ceilingAt = (x, z) => { const i = cellIndex(x, z); return i < 0 || ceilY[i] >= WALL_TOP && !def.interior ? Infinity : ceilOf[i] ? shapes[ceilOf[i] - 1].ceilAt(x, z) : ceilY[i]; };
+      const fix = (x, y, z, half, lamp) => {
+        const spots = [[0, 0], [half, half], [half, -half], [-half, half], [-half, -half]].map(([dx, dz]) => [dx, dz, freeAt(x + dx, y, z + dz) ? ceilingAt(x + dx, z + dz) : Infinity]);
+        const top = Math.min(...spots.map(s => s[2])), up = top - y, low = spots.filter(s => s[2] < top + 4);
+        // One that straddles the edge of a lower ceiling slides in under it.
+        const over = spots.some(s => s[2] < Infinity && s[2] > top + 8) ? [0, 1].map(k => low.reduce((sum, s) => sum + s[k], 0) / low.length) : [0, 0], overhead = () => ({ at: [x + over[0], top - thick, z + over[1]], yaw: 0, roll: 0 });
+        // The nearest wall, leaving out round pillars, whose cells are wider than they look, and gates, which open.
+        let wall = Infinity, way = 0;
+        for (let k = 0; k < 16; k++) {
+          const dx = Math.cos(k * Math.PI / 8), dz = Math.sin(k * Math.PI / 8);
+          let far = 0;
+          while (far < 60 && far < wall && freeAt(x + dx * far, y, z + dz * far)) far += 0.25;
+          if (far >= 60 || far >= wall) continue;
+          const i = cellIndex(x + dx * far, z + dz * far), owner = i >= 0 && ownerOf[i] ? shapes[ownerOf[i] - 1] : null;
+          if (i >= 0 && (sealed[i] || owner?.block || owner?.solid)) continue;
+          wall = far; way = k * Math.PI / 8;
+        }
+        const thick = half * 0.14, against = () => ({ at: [x + Math.cos(way) * (wall - thick), y, z + Math.sin(way) * (wall - thick)], yaw: -way, roll: Math.PI / 2 });
+        if (!lamp && Math.min(wall, up) < 60) return wall < up ? against() : overhead();
+        if (lamp && up < 13) return overhead();
+        if (wall < (up < Infinity ? 16 : 60)) return against();
+        if (up < Infinity) for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) {
+          const px = x + sx * half * 0.85, pz = z + sz * half * 0.85, high = ceilingAt(px, pz), w = 0.09;
+          if (high < Infinity) bake('girder', facetedData([[-w, 0, -w], [w, 0, -w], [w, high - y, -w], [-w, high - y, -w], [-w, 0, w], [w, 0, w], [w, high - y, w], [-w, high - y, w]], BOX_TRIS, 3), [px, y, pz], 0.8);
+        }
+        return { at: [x, y, z], yaw: 0, roll: 0 };
+      };
+      def.fixtures = { lamps: def.lamps.map(([x, y, z, , , bare]) => bare ? null : fix(x, y, z, 3.2, true)), alarms: def.alarmLook?.bare ? [] : def.alarms.map(([x, y, z]) => fix(x, y, z, 1.45, false)) };
+    }
     function bakeRoomLight(def) {
       roomLight.on = def.lamps.length > 0; roomLight.goal = -1;
       if (!roomLight.on) return;
@@ -12642,9 +12692,9 @@
       }
       if (roomLight.on) {
         const [lamps, alarm] = roomPower(), reach = GRAPHICS[graphics].detail ? 420 : 200;
-        for (const [x, y, z, , color, bare] of level.lamps) if (!bare && lamps > 0.05 && nearby([x, y, z], reach)) { billboard([x, y, z], 5.5, color, 0.34 * lamps); billboard([x, y, z], 13, color, 0.07 * lamps); }
+        if (lamps > 0.05) level.fixtures.lamps.forEach((fixture, k) => { if (fixture && nearby(fixture.at, reach)) { billboard(fixture.at, 5.5, level.lamps[k][4], 0.34 * lamps); billboard(fixture.at, 13, level.lamps[k][4], 0.07 * lamps); } });
         const hue = level.alarmLook?.color || [1.0, 0.16, 0.08];
-        if (!level.alarmLook?.bare) for (const [x, y, z] of level.alarms) if (alarm > 0.02 && nearby([x, y, z], reach)) { billboard([x, y, z], 3.2, hue, 0.9 * alarm); billboard([x, y, z], 14, hue, 0.16 * alarm); }
+        if (alarm > 0.02) for (const { at } of level.fixtures.alarms) if (nearby(at, reach)) { billboard(at, 3.2, hue, 0.9 * alarm); billboard(at, 14, hue, 0.16 * alarm); }
       }
       for (const laser of lasers) {
         const state = laserState(laser), [a0] = laser.beams[0];
@@ -13569,9 +13619,9 @@
         if (enemyGlows.requiem) glowing.push([enemyGlows.requiem, model, [0.45, 0.8, 1.0], 0]);
       }
       // The panels of the lamps, going dark with them, and the red domes of the alarms.
-      for (const [x, y, z, , color, bare] of level.lamps) if (!bare && lampsUp > 0.02 && near([x, y, z], 420) && seen([x, y, z], 5)) glowing.push([lampMesh, modelMatrix([x, y, z]), mul(color, 0.25 + lampsUp), 0]);
+      level.fixtures.lamps.forEach((fixture, k) => { if (fixture && lampsUp > 0.02 && near(fixture.at, 420) && seen(fixture.at, 5)) glowing.push([lampMesh, modelMatrix(fixture.at, fixture.yaw, fixture.roll), mul(level.lamps[k][4], 0.25 + lampsUp), 0]); });
       const alarmHue = level.alarmLook?.color;
-      if (!level.alarmLook?.bare) for (const [x, y, z] of level.alarms) if (near([x, y, z], 420) && seen([x, y, z], 3)) glowing.push([lampMesh, modelMatrix([x, y, z], 0, 0, 0.45), alarmHue ? mul(alarmHue, 0.1 + 1.5 * alarmUp) : [0.25 + 1.6 * alarmUp, 0.03 + 0.12 * alarmUp, 0.02], 0]);
+      for (const { at, yaw, roll } of level.fixtures.alarms) if (near(at, 420) && seen(at, 3)) glowing.push([lampMesh, modelMatrix(at, yaw, roll, 0.45), alarmHue ? mul(alarmHue, 0.1 + 1.5 * alarmUp) : [0.25 + 1.6 * alarmUp, 0.03 + 0.12 * alarmUp, 0.02], 0]);
       // Engines, eyes and cores glow in the enemy's eye colour.
       if (glowing.length) {
         useMaterial(materials.crystal, 2.4);

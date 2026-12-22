@@ -9674,9 +9674,15 @@
       if (document.pointerLockElement !== canvas || paused || destroyed) return;
       if (event.movementX || event.movementY) setDevice('keys');
       const rate = 0.0025 * option('mouse') / scope.zoom;
-      ship.yaw += event.movementX * rate;
-      ship.pitch = clamp(ship.pitch + event.movementY * rate * (option('invertMouse') ? 1 : -1), -1.35, 1.35);
+      steerShip(event.movementX * rate, event.movementY * rate * (option('invertMouse') ? 1 : -1));
     });
+    // Turns the nose toward the ship's own right and up, so a tilted ship climbs the way its top points. Touch has no roll
+    // buttons: there the ship banks and levels by itself, and steers by the ground.
+    function steerShip(across, climb) {
+      const tilt = touchMode ? 0 : ship.roll, c = Math.cos(tilt), s = Math.sin(tilt);
+      ship.yaw += across * c - climb * s / Math.max(Math.cos(ship.pitch), 0.3);
+      ship.pitch = clamp(ship.pitch + across * s + climb * c, -1.35, 1.35);
+    }
     const down = (action) => padState.held.has(action) || keysFor(action).some(key => keys.has(key));
     // Gamepads are read once a frame. `held` lists the actions its buttons are holding; `was` is what was pressed last frame.
     const padState = { steerX: 0, steerY: 0, moveX: 0, moveY: 0, held: new Set(), was: new Set(), boost: false, found: false };
@@ -11700,7 +11706,9 @@
       const ease = (rate) => 1 - Math.exp(-dt * rate), turn = ship.yaw - rig.yaw, climb = ship.pitch - rig.pitch;
       rig.yaw = ship.yaw; rig.pitch = ship.pitch;
       if (dt > 0) {
-        const yawRate = clamp(Math.atan2(Math.sin(turn), Math.cos(turn)) / dt, -3, 3), pitchRate = clamp(climb / dt, -3, 3), slide = ship.strafe[0] / STRAFE_SPEED, firing = time - lastFired < 0.15;
+        // How fast the nose is moving toward the ship's own right and up, whatever its tilt.
+        const across = Math.atan2(Math.sin(turn), Math.cos(turn)), c = Math.cos(ship.roll), s = Math.sin(ship.roll);
+        const yawRate = clamp((across * c + climb * s) / dt, -3, 3), pitchRate = clamp((climb * c - across * s) / dt, -3, 3), slide = ship.strafe[0] / STRAFE_SPEED, firing = time - lastFired < 0.15;
         rig.swing += (yawRate * 0.1 - rig.swing) * ease(7); rig.nod += (pitchRate * 0.09 - rig.nod) * ease(7);
         rig.lean += (clamp(yawRate * 0.26 + slide * 0.3, -0.5, 0.5) - rig.lean) * ease(5);
         rig.thrust += (clamp(Math.abs(ship.speed) / 45, 0, 1) - rig.thrust) * ease(6);
@@ -11786,8 +11794,7 @@
     function shipFrame(camera) {
       const { view, position } = camera;
       if (viewMode() !== 'chase') return { at: position, ...view };
-      const level0 = basis(ship.yaw, ship.pitch, ship.roll), leaning = basis(ship.yaw + rig.swing, ship.pitch + rig.nod, ship.roll + rig.lean);
-      const carried = (v) => add(add(mul(view.right, dot(v, level0.right)), mul(view.up, dot(v, level0.up))), mul(view.forward, dot(v, level0.forward)));
+      const leaning = basis(rig.swing, rig.nod, rig.lean), carried = ([x, y, z]) => add(add(mul(view.right, x), mul(view.up, y)), mul(view.forward, z));
       return { at: add(position, add(mul(view.forward, rig.back), mul(view.up, Math.sin(time * 1.3) * 0.04 - rig.back * CHASE_LIFT))), right: carried(leaning.right), up: carried(leaning.up), forward: carried(leaning.forward) };
     }
     const laid = (p, camera) => curve ? unbend(p, camera.position) : p;
@@ -14899,12 +14906,13 @@
         + padState.steerY * (option('invertStick') ? 1.4 : -1.4) * option('stick');
       const bank = Number(down('rollRight')) - Number(down('rollLeft'));
       const slideX = clamp(Number(down('strafeRight')) - Number(down('strafeLeft')) + padState.moveX, -1, 1), slideY = clamp(Number(down('strafeUp')) - Number(down('strafeDown')) - padState.moveY, -1, 1);
-      ship.yaw += turn * dt * 1.2 * steady;
-      ship.pitch = clamp(ship.pitch + climb * dt * 0.9 * steady, -1.35, 1.35);
+      steerShip(turn * dt * 1.2 * steady, climb * dt * 0.9 * steady);
       // With the touch stick centred vertically, the nose eases back to level so small drifts don't add up.
       if (touchMode && touch.steerY === 0 && climb === 0) ship.pitch -= ship.pitch * Math.min(1, dt * 0.9);
       ship.roll += bank * dt * 1.4;
-      ship.roll += (-(turn * 0.35 + slideX * 0.2) - ship.roll) * Math.min(1, dt * 0.7);
+      // The ship keeps the tilt it is given. Only on touch, which has no roll buttons, does it bank into turns and level out.
+      if (touchMode) ship.roll += (-(turn * 0.35 + slideX * 0.2) - ship.roll) * Math.min(1, dt * 0.7);
+      ship.roll -= Math.PI * 2 * Math.round(ship.roll / (Math.PI * 2));
       const reverseLimit = ranks.reverse ? -45 * stat('reverse', 'speed') : 0;
       ship.speed = clamp(ship.speed + (Number(down('thrust') || touch.thrust) * 18 - Number(down('brake') || touch.brake) * 24) * dt, reverseLimit, 45);
       if (boostFrom !== null) ship.speed += (45 - ship.speed) * Math.min(1, dt * 5);
@@ -14948,7 +14956,7 @@
       shipVelocity = mul(sub(ship.position, previous), 1 / Math.max(dt, 0.001));
       if (level.cylinder) {
         // Past the axis the ship is over the far side: half a turn round, as high above that ground as it is short of the
-        // axis, and turned over with it. The roll then levels it to the new ground.
+        // axis, and turned over with it.
         if (ship.position[1] - FLOOR > AXIS) {
           ship.position = [ship.position[0] + AROUND / 2, FLOOR + 2 * AXIS - (ship.position[1] - FLOOR), ship.position[2]];
           ship.yaw = -ship.yaw; ship.pitch = -ship.pitch; ship.roll = ship.roll + Math.PI;

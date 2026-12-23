@@ -286,6 +286,7 @@ function convolve(L, R, ir) {
   return [a, b];
 }
 
+export { filter, noise, modal, impulse, convolve, master };
 // ---------------------------------------------------------------- the score
 export class Piece {
   constructor({ bpm, tempo, beats, seed = 1, hall = 'hall', wet = 1, tail = 4, loud = -16 }) {

@@ -8,13 +8,17 @@ import { cpus } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { wav, loudness, SR } from './orchestra.mjs';
-import { PIECES } from './pieces.mjs';
+import { PIECES as ORCHESTRAL } from './pieces.mjs';
+import { Rig } from './machine.mjs';
+import { MACHINES } from './machine-pieces.mjs';
+import { MORE } from './machine-more.mjs';
 
+const PIECES = { ...ORCHESTRAL, ...MACHINES, ...MORE };
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../..'), given = isMainThread ? process.argv.slice(2) : workerData.args, flag = (name, fallback) => given.find(a => a.startsWith(`--${name}=`))?.split('=')[1] ?? fallback;
 const out = path.join(root, flag('out', 'dist/music'));
 if (isMainThread) {
   const args = given, check = args.includes('--check'), names = args.filter(a => !a.startsWith('--')), all = Object.keys(PIECES), queue = names.length ? names : [...all];
-  if (check) { for (const n of queue) { const c = PIECES[n]().clashes(); console.log(n, c.length ? `\n  ${c.join('\n  ')}` : 'clean'); } process.exit(); }
+  if (check) { Rig.dry = true; for (const n of queue) { const c = PIECES[n]().clashes(); console.log(n, c.length ? `\n  ${c.join('\n  ')}` : 'clean'); } process.exit(); }
   mkdirSync(out, { recursive: true });
   const next = () => { const name = queue.shift(); if (!name) return; const w = new Worker(fileURLToPath(import.meta.url), { workerData: { args, name, index: all.indexOf(name) + 1 } }); w.on('message', m => console.log(m)); w.on('error', e => console.error(name, e)); w.on('exit', next); };
   for (let i = 0; i < Math.min(8, Math.ceil(cpus().length / 2)); i++) next();

@@ -21,13 +21,33 @@ const NOTES = [
   ['Far Lantern', 'Piano, solo cello and clarinet. Small and warm: what is left of home.', 'Upgrade bay, briefings', 'Quiet between-missions music'],
   ['The Drowned Fleet', 'A long rolling swell in six: harp and cellos as waves, a horn call, then the wave breaks.', 'Storm Reef, Drowned Docks, Sunless Sea', 'Sea music, for the ocean moon'],
   ['The Song Stops', 'Victory. The main tune turns to the major, and the wrong note becomes the bright one.', 'Ending, credits', 'A full orchestral finale'],
+  ['Relay, Rebuilt', 'The first level\'s old track: the same tune and chords, faster, with a full drum kit, guitars and a proper bass.', 'Relay Station', 'The game\'s own Relay', 'relay'],
+  ['Press, Rebuilt', 'The old industrial stomp with its tune kept. Hydraulics, anvils, guitars and a much heavier bass.', 'Relay Station, foundry sectors', 'The game\'s own Press', 'press'],
+  ['Red Alarm', 'A hull breach. Galloping bass, a two-note alarm, strings sawing behind, and the last chorus a tone higher.', 'Escapes, Launch Silos, timed objectives', 'Old foundry tracks, with strings'],
+  ['Overrun', 'Outnumbered. Rolling bass, a screaming acid line and a tune in sixteenths that keeps climbing.', 'Hive sectors, the arena', 'Old Rivet and Hivemind'],
+  ['Zero Margin', 'No way back. Fast breakbeats, a snarling bass, strings and brass on top. The fastest of the five.', 'Boss fights, the final run', 'Drum and bass, new to the game'],
+  ['Rivet, Rebuilt', 'A hammer on every beat, a riveter on the off-beats, and the old riff from the first bar.', 'Launch Silos, Magma Gorge, Rift Lands', 'The game\'s own Rivet', 'rivet'],
+  ['Anvil, Rebuilt', 'A machine that marches. Bass in octaves, a snare like a slammed door, and the tune in threes.', 'Tether Anchor, Refinery Terraces', 'The game\'s own Anvil', 'anvil'],
+  ['Acidbath, Rebuilt', 'The squelching line never stops turning. In the break there are two, one in each ear.', 'Toxin Refinery', 'The game\'s own Acidbath', 'acidbath'],
+  ['Nadir, Rebuilt', 'The wide, soaring one. Chopped chords, rolling bass and a tune that keeps reaching up.', 'Ore Belt, Sunless Sea', 'The game\'s own Nadir', 'nadir'],
+  ['Void, Rebuilt', 'Guitars locked to a stumbling kick, and a choir that is not on your side.', 'Choir Spires, Heart of the Void', 'The game\'s own Void', 'void'],
+  ['Gorge, Rebuilt', 'An avalanche. The tune starts at once, with toms and double kicks rolling under it.', 'Magma Gorge', 'The game\'s own Gorge', 'gorge'],
+  ['Boss, Rebuilt', 'The boss theme with real weight: brass, sawing strings, and a break where it is hurt but not finished.', 'Boss fights', 'The game\'s own boss theme', 'boss'],
+  ['Kill Switch', 'Flat out on guitars and fast rock drums. The least electronic of the lot.', 'Hangar fights, the arena', 'Industrial metal'],
+  ['Burn Rate', 'Big broken beats and a filthy bass, with a tune in threes running across them.', 'Orbital Yards, salvage runs', 'Big beat'],
+  ['Hornets', 'A cloud of small, fast, angry things. Four strokes to every note, circling from ear to ear.', 'Hive Warrens, drone swarms', 'Fast trance, very little mercy'],
+  ['Iron Stride', 'A giant\'s walk in triplets. Slower feet than the others, and far more weight.', 'Core Breach, heavy enemies', 'Stomping industrial shuffle'],
+  ['Countdown', 'A clock running out. Every eight bars the whole track goes up a semitone and gains a layer.', 'Timed escapes', 'One long climb'],
+  ['Ghost Signal', 'Cold machinery on a broken beat, with a choir a long way behind it.', 'Signal Spire, Mirror Archive', 'Electro, with choir'],
+  ['Redline', 'Past the limit. Two-step drums at full speed and a riff that bites in threes.', 'Chases, the final run', 'Drum and bass'],
+  ['Last Light', 'Everything left, all at once. The most hopeful of them, and it lifts a tone for the last run.', 'The last sector, the ending', 'Racing synths, strings and brass'],
 ];
 const files = readdirSync(dir).filter(f => f.endsWith('.mp3')).sort();
 const tracks = files.map((file, i) => {
   const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', path.join(dir, file), '-ac', '1', '-ar', '8000', '-f', 'f32le', '-'], { maxBuffer: 1 << 26 }), x = new Float32Array(raw.buffer, raw.byteOffset, raw.length >> 2), bars = 120, peaks = [];
   for (let b = 0; b < bars; b++) { let e = 0; const a = Math.floor(b * x.length / bars), z = Math.floor((b + 1) * x.length / bars); for (let k = a; k < z; k++) e += x[k] * x[k]; peaks.push(Math.sqrt(e / (z - a))); }
-  const top = Math.max(...peaks), [name, about, where, after] = NOTES[i];
-  return { file, name, about, where, after, secs: Math.round(x.length / 8000), peaks: peaks.map(p => Math.max(4, Math.round(p / top * 100))).join(' ') };
+  const top = Math.max(...peaks), [name, about, where, after, old] = NOTES[i];
+  return { file, name, about, where, after, old, secs: Math.round(x.length / 8000), peaks: peaks.map(p => Math.max(4, Math.round(p / top * 100))).join(' ') };
 });
 const LINES = [
   ['Captain Halvorsen', 'Commands the Requiem. Dry, controlled, never raises her voice.', 'Before launch', '"Dissonance, this is Halvorsen. Fourteen months we\'ve kept our mouths shut to get here. I\'d like to keep it that way. That station is how they talk to each other, and right now, nobody on it knows you exist. Go in. Put the lights out. And don\'t stop at the first switch. Anything that hums, I want quiet. Then climb, and take its voice. They needed forty hours for Earth. Let\'s see what one pilot can do before breakfast."', 'When the relay control dies', '"Lights are out, and they\'re still talking. So it has a second heart. Somewhere cold. Go and find it."'],
@@ -38,10 +58,11 @@ const VOICE = ['1-halvorsen-briefing', '2-halvorsen-relay-down', '3-reyes-briefi
 const clips = (k, who) => `<div class="clips"><button data-clip="voice/${VOICE[k]}.mp3" data-name="Play" aria-label="Play ${who}, clean">Play</button><button data-clip="voice/${VOICE[k]}-radio.mp3" data-name="Play over radio" aria-label="Play ${who}, over radio">Play over radio</button></div>`;
 const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;'), clock = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 const rings = Array.from({ length: 11 }, (_, k) => { const r = 62 + k * 21; return k === 10 ? `<circle class="odd" cx="300" cy="300" r="${r}" stroke-dasharray="${r * 5.1} ${r * 1.18}" transform="rotate(-62 300 300)"/>` : `<circle cx="300" cy="300" r="${r}" stroke-opacity="${(0.9 - k * 0.055).toFixed(2)}"/>`; }).join('');
+const row = (t, i) => `<li id="t${i + 1}"><div class="wrap row"><button class="play" aria-label="Play ${esc(t.name)}"><svg viewBox="0 0 20 20"><path d="M4 2l14 8-14 8z"/></svg></button><div><h3>${i + 1}. ${esc(t.name)}</h3><p>${esc(t.about)}</p><p class="meta"><b>Could go in:</b> ${esc(t.where)}<br><b>Style:</b> ${esc(t.after)}</p>${t.old ? `<div class="clips"><button data-clip="old/${t.old}.mp3" data-name="Hear the old version" aria-label="Play the old ${t.old} track">Hear the old version</button></div>` : ''}</div><div class="sound"><div class="wave"><svg viewBox="0 0 480 100" preserveAspectRatio="none" aria-hidden="true">${t.peaks.split(' ').map((p, k) => `<rect x="${k * 4}" y="${50 - p / 2}" width="2.6" height="${p}"/>`).join('')}</svg><svg class="past" viewBox="0 0 480 100" preserveAspectRatio="none" aria-hidden="true" style="clip-path:inset(0 100% 0 0)">${t.peaks.split(' ').map((p, k) => `<rect x="${k * 4}" y="${50 - p / 2}" width="2.6" height="${p}"/>`).join('')}</svg><input type="range" min="0" max="${t.secs}" step="0.1" value="0" id="seek${i + 1}" aria-label="Position in ${esc(t.name)}"></div><div class="time"><span>0:00</span><span>${clock(t.secs)}</span></div></div><div class="pick"><button data-v="keep" aria-pressed="false">Keep</button><button data-v="drop" aria-pressed="false">Drop</button></div></div></li>`;
 
 writeFileSync(path.join(dir, 'index.html'), `<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Choirbreaker music samples</title>
-<meta name="claude:search" content="A listening page with fifteen one-minute orchestral and hybrid music samples for the space shooter Choirbreaker, each with a waveform player, notes on where it could go in the game, and keep or drop buttons. Below are level 1 briefings recorded in three voices, clean and over a radio. Dark red page with a ringed star. Also: soundtrack audition, music demo reel.">
+<meta name="claude:search" content="A listening page with twenty one-minute driving electronic tracks and fifteen orchestral music samples for the space shooter Choirbreaker, each with a waveform player, notes on where it could go in the game, and keep or drop buttons. Below are level 1 briefings recorded in three voices, clean and over a radio. Dark red page with a ringed star. Also: soundtrack audition, music demo reel.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Figtree:wght@400;600&display=swap">
 <style>
 :root{color-scheme:dark;--bg:#2b0710;--deep:#1c040a;--red:#c8102e;--bone:#f7e9dc;--dim:#d9b3a8;--hot:#ff7a4d}
@@ -58,9 +79,9 @@ header text{fill:var(--deep);font:600 19px Figtree,sans-serif}
 button{font:600 16px Figtree,sans-serif;color:inherit;background:none;border:1.5px solid currentColor;border-radius:99px;min-height:44px;padding:0 20px;cursor:pointer}
 button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--hot);outline-offset:3px}
 header button{background:var(--bone);color:var(--deep);border-color:var(--bone)}
-#list{list-style:none;margin:0;padding:0}
-#list li{border-bottom:1px solid #5d1b27}
-#list li.on{background:var(--deep)}
+.list{list-style:none;margin:0;padding:0}
+.list li{border-bottom:1px solid #5d1b27}
+.list li.on{background:var(--deep)}
 .row{display:grid;grid-template-columns:56px minmax(0,1.15fr) minmax(0,1fr) auto;gap:6px 22px;align-items:center;padding-block:20px}
 .play{width:56px;height:56px;padding:0;display:grid;place-items:center}.play svg{width:20px;fill:currentColor}.on .play{background:var(--hot);border-color:var(--hot);color:var(--deep)}
 .meta{color:var(--dim);font-size:15px}.meta b{color:var(--bone);font-weight:600}
@@ -68,19 +89,22 @@ header button{background:var(--bone);color:var(--deep);border-color:var(--bone)}
 .wave input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.wave:focus-within{outline:3px solid var(--hot);outline-offset:4px}
 .time{font-variant-numeric:tabular-nums;color:var(--dim);font-size:14px;display:flex;justify-content:space-between}
 .pick{display:flex;gap:8px}.pick button{padding:0 15px;color:var(--dim)}.pick [aria-pressed=true]{background:var(--bone);border-color:var(--bone);color:var(--deep)}
+#voices .clips{margin-bottom:26px}.row .clips{margin:12px 0 0}.set>.wrap{display:grid;gap:12px;padding-top:44px;padding-bottom:12px}
 #picks{position:sticky;bottom:0;background:var(--red)}#picks .wrap{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between;padding-block:10px}
 #voices{background:var(--bone);color:var(--deep);padding-block:56px}#voices .wrap{display:grid;gap:34px}#voices article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.4fr);gap:8px 36px;border-top:2px solid var(--deep);padding-top:18px}
-#voices blockquote{margin:2px 0 18px;font-size:18px;max-width:62ch}#voices blockquote{margin-bottom:10px}.clips{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:26px}.clips .on{background:#9c0c24;border-color:#9c0c24;color:var(--bone)}#voices small{font-size:14px;font-weight:600;color:#9c0c24}
+#voices blockquote{margin:2px 0 18px;font-size:18px;max-width:62ch}#voices blockquote{margin-bottom:10px}.clips{display:flex;flex-wrap:wrap;gap:10px}.clips .on{background:#9c0c24;border-color:#9c0c24;color:var(--bone)}#voices small{font-size:14px;font-weight:600;color:#9c0c24}
 @media(max-width:860px){.row{grid-template-columns:56px minmax(0,1fr)}.sound,.pick{grid-column:1/-1}.pick button{flex:1}#voices article{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:620px){header .wrap{grid-template-columns:minmax(0,1fr);gap:0}header div div{padding-bottom:0}header svg{width:100%;margin:-10px auto -110px}}
 </style></head><body>
-<header><div class="wrap"><div><h1>Fifteen music samples for Choirbreaker</h1><p>About a minute each. Every note is synthesized in code, like the game's current music. One four-note idea, with a single wrong note in it, comes back in most of them.</p><button id="all">Play from the top</button></div>
+<header><div class="wrap"><div><h1>Music samples for Choirbreaker</h1><p>Fifteen new driving tracks, then the first five, then the fifteen orchestral ones. About a minute each, and every note is synthesized in code.</p><button id="all">Play the new fifteen</button></div>
 <svg viewBox="0 0 600 600" role="img" aria-label="A star with eleven rings; the eleventh is broken"><circle class="star" cx="300" cy="300" r="40"/>${rings}</svg></div></header>
-<main><ol id="list">${tracks.map((t, i) => `<li id="t${i + 1}"><div class="wrap row"><button class="play" aria-label="Play ${esc(t.name)}"><svg viewBox="0 0 20 20"><path d="M4 2l14 8-14 8z"/></svg></button><div><h3>${i + 1}. ${esc(t.name)}</h3><p>${esc(t.about)}</p><p class="meta"><b>Could go in:</b> ${esc(t.where)}<br><b>Style:</b> ${esc(t.after)}</p></div><div class="sound"><div class="wave"><svg viewBox="0 0 480 100" preserveAspectRatio="none" aria-hidden="true">${t.peaks.split(' ').map((p, k) => `<rect x="${k * 4}" y="${50 - p / 2}" width="2.6" height="${p}"/>`).join('')}</svg><svg class="past" viewBox="0 0 480 100" preserveAspectRatio="none" aria-hidden="true" style="clip-path:inset(0 100% 0 0)">${t.peaks.split(' ').map((p, k) => `<rect x="${k * 4}" y="${50 - p / 2}" width="2.6" height="${p}"/>`).join('')}</svg><input type="range" min="0" max="${t.secs}" step="0.1" value="0" id="seek${i + 1}" aria-label="Position in ${esc(t.name)}"></div><div class="time"><span>0:00</span><span>${clock(t.secs)}</span></div></div><div class="pick"><button data-v="keep" aria-pressed="false">Keep</button><button data-v="drop" aria-pressed="false">Drop</button></div></div></li>`).join('')}</ol>
+<main><section class="set"><div class="wrap"><h2>Fifteen more driving tracks</h2><p>Seven of the game's old tracks rebuilt, each with a button to hear the original, then eight new ones. Each has a beat and a shape of its own.</p></div><ol class="list">${tracks.slice(20).map((t, k) => row(t, k + 20)).join('')}</ol></section>
+<section class="set"><div class="wrap"><h2>The first five driving tracks</h2><p>In the spirit of the game's first music: a kick that rarely stops, sixteenth notes throughout, a tune within seconds. The first two rebuild old tracks, so you can compare them with the originals.</p></div><ol class="list">${tracks.slice(15, 20).map((t, k) => row(t, k + 15)).join('')}</ol></section>
+<section class="set"><div class="wrap"><h2>Fifteen orchestral samples</h2><p>The first set. One four-note idea, with a single wrong note in it, comes back in most of them.</p></div><ol class="list">${tracks.slice(0, 15).map(row).join('')}</ol></section>
 <div id="picks"><div class="wrap"><span id="sum">Nothing picked yet</span><button id="copy">Copy my picks</button></div></div></main>
 <section id="voices"><div class="wrap"><h2>Level 1, briefed three ways</h2><p>Each voice gets a briefing before launch and one line over the radio during the flight. None of them reads out the objective. Every line comes clean and as it would sound in the cockpit. These are AI voices.</p>${LINES.map(([who, how, a, x, b, y], i) => `<article><div><h3>${esc(who)}</h3><p>${esc(how)}</p></div><div><small>${esc(a)}</small><blockquote>${esc(x)}</blockquote>${clips(i * 2, who)}<small>${esc(b)}</small><blockquote>${esc(y)}</blockquote>${clips(i * 2 + 1, who)}</div></article>`).join('')}</div></section>
 <script>{
-const files=${JSON.stringify(tracks.map(t => t.file))},names=${JSON.stringify(tracks.map(t => t.name))},rows=[...document.querySelectorAll('#list li')],audio=new Audio(),KEY='choirbreaker-picks';
+const files=${JSON.stringify(tracks.map(t => t.file))},names=${JSON.stringify(tracks.map(t => t.name))},rows=files.map((_,i)=>document.getElementById('t'+(i+1))),audio=new Audio(),KEY='choirbreaker-picks';
 const PLAY='M4 2l14 8-14 8z',STOP='M3 2h5v16H3zM12 2h5v16h-5z',clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 let now=-1,picks={};try{picks=JSON.parse(localStorage.getItem(KEY))||{}}catch{}
 const seek=i=>rows[i].querySelector('input'),show=(i,t)=>{const r=seek(i),m=Number(r.max);r.value=t;rows[i].querySelector('.past').style.clipPath='inset(0 '+(100-100*Math.min(1,t/m))+'% 0 0)';rows[i].querySelector('.time span').textContent=clock(t)};
@@ -91,7 +115,7 @@ rows.forEach((r,i)=>{r.querySelector('.play').onclick=()=>i===now&&!audio.paused
 audio.ontimeupdate=()=>{if(now>=0)show(now,audio.currentTime)};audio.onpause=audio.onplay=paint;audio.onended=()=>{show(now,0);if(now+1<files.length)play(now+1,0);else paint()};
 const talk=new Audio(),clips=[...document.querySelectorAll('[data-clip]')];let said=null;const mark=()=>clips.forEach(b=>{const on=b===said&&!talk.paused;b.classList.toggle('on',on);b.textContent=on?'Stop':b.dataset.name});
 clips.forEach(b=>b.onclick=()=>{if(b===said&&!talk.paused)return talk.pause();audio.pause();said=b;talk.src=b.dataset.clip;talk.play().catch(()=>{}).finally(mark)});talk.onpause=talk.onplay=talk.onended=mark;audio.addEventListener('playing',()=>talk.pause());
-document.getElementById('all').onclick=()=>{play(0,0);rows[0].scrollIntoView({block:'start'})};
+document.getElementById('all').onclick=()=>{play(20,0);rows[20].scrollIntoView({block:'start'})};
 document.getElementById('copy').onclick=async e=>{try{await navigator.clipboard.writeText(tally());e.target.textContent='Copied'}catch{e.target.textContent='Could not copy'}setTimeout(()=>e.target.textContent='Copy my picks',1600)};tally();
 }</script></body></html>`);
 console.log(`${tracks.length} tracks, ${tracks.reduce((s, t) => s + t.secs, 0)} s`);

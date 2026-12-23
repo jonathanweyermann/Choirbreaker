@@ -1,0 +1,7 @@
+// node tools/music/machine-check.mjs: tuning, brightness and time to render of the machine studio's instruments, played alone.
+import { Rig, SYNTH } from './machine.mjs'; import { SR } from './orchestra.mjs';
+const hz = m => 440 * 2 ** ((m - 69) / 12);
+const cents = (x, m) => { const P = SR / hz(m), at = Math.floor(0.25 * SR), n = 12000; let best = -2, bl = 0; for (let L = Math.floor(P * 7.7); L <= P * 8.3; L++) { let a = 0, b = 0, d = 0; for (let i = 0; i < n; i++) { const u = x[at + i], v = x[at + i + L]; a += u * v; b += u * u; d += v * v; } const c = a / Math.sqrt(b * d + 1e-20); if (c > best) { best = c; bl = L; } } return `${(1200 * Math.log2(SR * 8 / bl / hz(m))).toFixed(0)}c ${best.toFixed(2)}`; };
+const bright = x => { let hi = 0, all = 0; for (let i = 1000; i < 30000; i++) { const d = x[i] - x[i - 1]; hi += d * d; all += x[i] * x[i]; } return Math.round(Math.sqrt(hi / all) * SR / TAU); }, TAU = Math.PI * 2;
+for (const name of Object.keys(SYNTH)) { const m = ['bass', 'sub'].includes(SYNTH[name].bus) ? 40 : 69, s = new Rig({ bpm: 60, bars: 1, prog: [[40, 'm']] }), t = Date.now(); s.note(name, m, 0, 4, 1); const b = s.bus[SYNTH[name].bus], x = b[0].map((v, i) => v + b[1][i]); console.log(name.padEnd(8), cents(x, m).padEnd(12), `${bright(x)} Hz`, s.stems[name].map(v => (10 * Math.log10(v + 1e-12)).toFixed(0)).join(' '), `${Date.now() - t} ms`, x.some(Number.isNaN) ? 'NaN!' : ''); }
+{ const s = new Rig({ bpm: 60, bars: 1, prog: [[40, 'm']] }); s.chug('0! _ _ _ _ _ _ _ . . . . . . . .', 0, 1); console.log('guitar  ', cents(s.bus.di[0], 40)); }

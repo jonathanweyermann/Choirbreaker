@@ -1,0 +1,14 @@
+// node tools/music/drive.mjs file ...: how hard a track drives. Loudness every four seconds, attacks per second and how strong
+// they are, stereo width, balance by octave, and how far the peaks stand above the average (small means squashed).
+import { execFileSync } from 'node:child_process'; import path from 'node:path'; const SR = 44100;
+console.log(''.padEnd(20), 'hits/s  punch  width  crest | octaves 31 63 125 250 500 1k 2k 4k 8k | loudness, 4 s at a time');
+for (const f of process.argv.slice(2)) {
+  const raw = execFileSync('ffmpeg', ['-v', 'error', '-i', f, '-ac', '2', '-ar', String(SR), '-f', 'f32le', '-'], { maxBuffer: 1 << 28 }), y = new Float32Array(raw.buffer, raw.byteOffset, raw.length >> 2), n = y.length >> 1, N = 1024, H = 441, e = new Float64Array(9); let old = null; const flux = []; let mid = 0, side = 0, pk = 0;
+  for (let i = 0; i < n; i++) { const m = (y[2 * i] + y[2 * i + 1]) / 2, s = (y[2 * i] - y[2 * i + 1]) / 2; mid += m * m; side += s * s; pk = Math.max(pk, Math.abs(y[2 * i]), Math.abs(y[2 * i + 1])); }
+  for (let s = 0; s + N < n; s += H) { const re = new Float64Array(N), im = new Float64Array(N); for (let i = 0; i < N; i++) { let j = 0; for (let b = 0, q = i; b < 10; b++, q >>= 1) j = j << 1 | q & 1; re[j] = (y[2 * (s + i)] + y[2 * (s + i) + 1]) / 2 * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / N)); }
+    for (let L = 2; L <= N; L <<= 1) for (let i = 0; i < N; i += L) for (let k = 0; k < L / 2; k++) { const w = -2 * Math.PI * k / L, c = Math.cos(w), d = Math.sin(w), a = i + k, b = a + L / 2, u = re[b] * c - im[b] * d, v = re[b] * d + im[b] * c; re[b] = re[a] - u; im[b] = im[a] - v; re[a] += u; im[a] += v; }
+    const m = new Float64Array(24); for (let i = 1; i < N / 2; i++) { const p = re[i] ** 2 + im[i] ** 2, hz = i * SR / N, o = Math.round(Math.log2(hz / 31.25)); if (o >= 0 && o < 9) e[o] += p; m[Math.min(23, Math.floor(Math.log2(hz / 40) * 2.7))] += p; } const lg = m.map(v => Math.log10(v + 1e-3)); if (old) flux.push(lg.reduce((a, v, i) => a + Math.max(0, v - old[i]), 0)); old = lg; }
+  let hits = 0, sum = 0; const mean = flux.reduce((a, b) => a + b, 0) / flux.length; for (let i = 3; i + 3 < flux.length; i++) if (flux[i] > mean * 1.35 && flux[i] === Math.max(...flux.slice(i - 3, i + 4))) { hits++; sum += flux[i]; }
+  const hi = Math.max(...e), rms = Math.sqrt(mid / n), secs = []; for (let s = 0; s + SR * 4 <= n; s += SR * 4) { let p = 0; for (let i = s; i < s + SR * 4; i++) p += y[2 * i] ** 2; secs.push(Math.round(10 * Math.log10(p / SR / 4 + 1e-9))); }
+  console.log(path.basename(f).slice(0, 19).padEnd(20), (hits / n * SR).toFixed(1).padStart(5), (sum / hits).toFixed(1).padStart(7), Math.sqrt(side / mid).toFixed(2).padStart(6), (20 * Math.log10(pk / rms)).toFixed(1).padStart(6), '|', [...e].map(v => (10 * Math.log10(v / hi)).toFixed(0).padStart(4)).join(''), '|', secs.join(' '));
+}

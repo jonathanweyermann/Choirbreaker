@@ -271,15 +271,17 @@ The guns, missiles and explosions are worked out sample by sample when the sound
 
 ### Recorded music and voices
 
-Sector 1 plays orchestral pieces and has a voice cast: Captain Halvorsen reads the briefing and calls in when the relay control goes down, the deck chief has a word about the locked dish stair, and Dr. Reyes warns about the uplink's turning shield. A briefing still being read at launch carries on in flight. Lines show their words on screen, music and effects drop while someone talks, a line is said once however often you restart, and VOICES in OPTIONS sets their volume.
+Twenty driving electronic tracks, about 70 seconds each, are the game's music. Every sector and arena has its own list of three, played in turn and overlapping by two seconds; boss fights and the menus have lists of their own, and the sector's track picks up where it stopped when they end.
 
-The MP3s are in `play/audio/`, fetched only when a sector needs them. A level's `score` lists its music, `spoken` is its briefing and a goal's `say` is the radio line as it begins. If a file will not load, the synthesized tracks play instead and the words still show. `tools/itch/build.mjs` puts the files in both itch builds, as scripts in the download, because a page opened from disk may not fetch.
+Sector 1 also has a voice cast: Captain Halvorsen reads the briefing and calls in as each goal begins, or as the ship nears the thing the line is about, and Dr. Reyes explains the emitter's turning shield. A briefing still being read at launch carries on in flight. Lines show their words on screen, music and effects drop while someone talks, a line is said once however often you restart, a line whose goal is already over is dropped, and VOICES in OPTIONS sets their volume.
 
-The orchestra is synthesized too, by `tools/music`: `node tools/music/render.mjs` renders all fifteen pieces to `dist/music`, and with names plus `--rate=128k --out=play/audio --plain` it makes the game's copies.
+The MP3s are in `play/audio/` (23 MB), fetched one or two at a time as they are needed. A level's `score` lists its music, `spoken` is its briefing and a goal's `say` is the radio line. If a file will not load, the synthesized tracks play instead and the words still show. `tools/itch/build.mjs` puts the files in both itch builds, as scripts in the download, because a page opened from disk may not fetch.
+
+The tracks are synthesized too, by `tools/music` (`machine.mjs` is the studio, `machine-pieces.mjs` and `machine-more.mjs` the tracks). `node tools/music/render.mjs` with their names renders them to `dist/music`; adding `--rate=128k --out=play/audio --plain` makes the game's copies. Fifteen orchestral pieces that the game does not use are in `pieces.mjs`.
 
 ### Music
 
-Sector 1 has recorded orchestral music and spoken lines (see below). Every sector also has two original tracks, synthesized in JavaScript, that take turns: when one has played through, about a minute and a half in, the other takes over. There is also a boss theme that takes over during boss fights and an upbeat two-minute theme for the menus, with a verse, chorus, bridge, solo and a key change at the end. Music starts after your first click or key press. Each track has its own tempo, key, chord loop, lead melody and drum kit:
+The recorded tracks above are what normally plays. Behind them, for when a file will not load, every sector has two original tracks, synthesized in JavaScript as the game runs, that take turns: when one has played through, about a minute and a half in, the other takes over. There is also a boss theme that takes over during boss fights and an upbeat two-minute theme for the menus, with a verse, chorus, bridge, solo and a key change at the end. Music starts after your first click or key press. Each track has its own tempo, key, chord loop, lead melody and drum kit:
 
 | Track | Sectors | Style |
 | --- | --- | --- |

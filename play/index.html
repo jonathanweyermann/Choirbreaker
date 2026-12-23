@@ -59,7 +59,8 @@
     .power-buttons .tbutton { position: static; pointer-events: auto; touch-action: none; width: 46px; }
     .warp { position: absolute; inset: 0; background: radial-gradient(#f2fff8, #8dffc8 45%, #1a6a52); opacity: 0; }
     .caption { position: absolute; left: 50%; bottom: 262px; transform: translateX(-50%); width: max-content; max-width: min(620px, 88vw); padding: 8px 16px; background: #000b; border-left: 3px solid #75edff; color: #e6f7ff; font-size: 14px; line-height: 1.5; text-align: left; }
-    .caption[hidden] { display: none; }
+    .caption[hidden], .spoken[hidden] { display: none; }
+    .menu .spoken { color: #9fe8f7; }
     .caption b { display: block; color: #75edff; font-size: 11px; letter-spacing: .2em; }
     .controls { position: absolute; left: 28px; right: 28px; bottom: 9px; color: #8a9ca6; font-size: 10px; line-height: 1.4; letter-spacing: .05em; text-align: center; white-space: nowrap; overflow: hidden; }
     .controls b { color: #e1faff; font-weight: normal; }
@@ -347,6 +348,7 @@
       <p class="brief episode-intro" id="episodeText" hidden></p>
       <canvas id="systemMap" aria-label="Map of the Nadir system"></canvas>
       <p class="brief" id="briefingText"></p>
+      <p class="brief spoken" id="spokenText" hidden></p>
       <div class="row" style="margin-top: 16px"><button class="primary" id="launchButton">LAUNCH</button><button id="voiceButton" hidden>STOP VOICE</button></div>
       <div class="paywall" id="paywall" hidden>
         <p class="brief"><b>The free flight ends here.</b> Sectors 5 to 36, the rest of Episode I, The Crown and Into the Void, are in the full game: thirty-two more sectors, six more bosses and the endless arena, for a one-time $7.99.</p>
@@ -579,9 +581,10 @@
     //     each centred 1.7 units above the floor it stands on with a solid box round it, or wrecks and set pieces from
     //     STRUCTURES, solid part by part. A height of null stands it on the ground there; clad() lines a block's walls with ribs
     //   vents: floor material whose updraft lifts the ship; lasers: timed beam grids [x0, z0, x1, z1, bottom, top, period, offset]
-    //   music: the sector's track
-    //   score: recorded music to play instead, as lists of files in play/audio: `briefing` and `flight`
-    //   spoken: the briefing's voice (a clip, who speaks and the words, in `parts` that each start at a second of the clip); a goal's `say` is the same, over the radio as it begins
+    //   score: the sector's music, a list of files in play/audio
+    //   music, music2: the synthesized tracks that stand in when those will not load
+    //   spoken: the briefing's voice (a clip, who speaks and the words, in `parts` that each start at a second of the clip); a goal's `say` is the same, or a list of them, over
+    //     the radio as it begins (`after` some seconds) or once the ship is `near` it, in metres
     const FLOOR_MATERIALS = ['floorPlate', 'floorGrate', 'floorPad', 'floorFoundry', 'floorSludge', 'floorLava', 'floorIce', 'floorHive', 'floorWater', 'floorVent', 'floorVoid', 'floorMoon', 'floorGrass', 'floorSand', 'floorCave'];
     const PLATE = 0, GRATE = 1, PAD = 2, SLAG = 3, SLUDGE = 4, LAVA = 5, ICE = 6, HIVE = 7, WATER = 8, VENT = 9, VOID = 10, MOON = 11, GRASS = 12, SAND = 13, CAVE = 14;
     const BULKHEAD = 1, COLUMN = 2, REACTOR = 3, CRYSTAL = 4, SKY = undefined;
@@ -647,9 +650,8 @@
         // The control hub is a deep drum open to the sky at its crown, the uplink a real dish, and the masts of the antenna field are
         // round. Tight corridors join the tall rooms. Killing the relay control puts the station on its last reactor, with the
         // alarms on; killing that one blows the coolant hall's wall out onto the station's roof, a way round to the uplink court.
-        name: 'DELTA-9', title: 'RELAY STATION', music: 'relay', music2: 'press',
-        score: { briefing: ['the-silence'], flight: ['long-orbit', 'scramble', 'forty-thousand', 'requiem-under-way'] },
-        spoken: { clip: 'relay-halvorsen-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "Dissonance, this is Halvorsen. Fourteen months we've kept our mouths shut to get here. I'd like to keep it that way."], [7.6, "That station is how they talk to each other, and right now, nobody on it knows you exist."], [13.5, "Go in. Put the lights out. And don't stop at the first switch."], [18, "Anything that hums, I want quiet. Then climb, and take its voice."], [23.5, "They needed forty hours for Earth. Let's see what one pilot can do before breakfast."]] },
+        name: 'DELTA-9', title: 'RELAY STATION', music: 'relay', music2: 'press', score: ['relay-rebuilt', 'press-rebuilt', 'red-alarm'],
+        spoken: { clip: 'relay-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "Dissonance, Halvorsen. That station carries everything the Choir says. Cut its power, then climb to the dish and destroy the emitter."], [9.2, "The relay control is straight ahead, behind that chained gate. Shoot the locks off."]] },
         top: 64, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 16, 680, true],
         sky: { zenith: [0.02, 0.03, 0.06], fog: [0.17, 0.19, 0.23], sun: [0.6, 0.55, 0.5], sunDir: [0.4, 0.5, 0.75] },
         walls: { lower: [['wallComputer', 0.4], ['wallLower', 0.3], ['wallVent', 0.15], ['wallDoor', 0.15]], upper: [['wallUpper', 0.8], ['wallWindows', 0.2]] },
@@ -764,11 +766,14 @@
         objectives: [
           // Machine targets stand on their floors: each look's base sits 1.7 design units below its centre.
           { kind: 'destroy', text: 'SHUT DOWN THE RELAY CONTROL', targets: [['core', 0, -3.3, 140, 'RELAY CONTROL']], done: 'MAIN POWER IS DOWN // THE STATION IS RUNNING ON ITS BACKUP REACTOR' },
-          { kind: 'destroy', text: 'DESTROY THE BACKUP REACTOR', say: { clip: 'relay-halvorsen-second-heart', after: 2.5, who: 'HALVORSEN', text: "Lights are out, and they're still talking. So it has a second heart. Somewhere cold. Go and find it." }, targets: [['core', 180, 14.7, 312, 'BACKUP REACTOR', -1.6]], blows: 8, done: 'THE COOLANT HALL IS OPEN TO SPACE // CROSS THE ROOF TO THE UPLINK COURT' },
-          { kind: 'destroy', text: 'DESTROY THE MAST RELAYS', targets: [['core', -92, 10.7, 536, 'MAST RELAY', 2.2], ['core', 96, 18.7, 576, 'MAST RELAY', -1.2], ['core', 0, 2.7, 520, 'MAST RELAY', Math.PI]] },
-          { kind: 'gate', text: 'SHOOT THE LOCKS ON THE DISH STAIR', gate: 6, say: { clip: 'relay-chief-stair', after: 2, who: 'DECK CHIEF', text: 'Stairs are locked? Oh, no. If only somebody had bolted a cannon to your ship.' } },
-          { kind: 'destroy', text: 'DESTROY THE UPLINK EMITTER', ward: 'ring', say: { clip: 'relay-reyes-shield', after: 2, who: 'DR. REYES', text: "Huh. There's something turning around that dish. A shield, with a gap in it. Don't chase the gap. Hold still, and let it come to you." }, targets: [['core', 0, -1.3, 660, 'UPLINK EMITTER']] },
-          { kind: 'exit', text: 'REACH THE GATE ON THE DISH' },
+          { kind: 'destroy', text: 'DESTROY THE BACKUP REACTOR', say: { clip: 'relay-2-backup', after: 2, who: 'HALVORSEN', text: "Main power's down, but they've switched to a backup. There's a reactor in the coolant hall. Look for the green light, and destroy it." }, targets: [['core', 180, 14.7, 312, 'BACKUP REACTOR', -1.6]], blows: 8, done: 'THE COOLANT HALL IS OPEN TO SPACE // CROSS THE ROOF TO THE UPLINK COURT' },
+          { kind: 'destroy', text: 'DESTROY THE MAST RELAYS', targets: [['core', -92, 10.7, 536, 'MAST RELAY', 2.2], ['core', 96, 18.7, 576, 'MAST RELAY', -1.2], ['core', 0, 2.7, 520, 'MAST RELAY', Math.PI]],
+            say: { clip: 'relay-3-roof', after: 2.5, who: 'HALVORSEN', text: "Reactor's gone, and it took the wall with it. Go out through the hole and cross the roof. There are three mast relays, under orange beams. Take them all down." } },
+          { kind: 'gate', text: 'SHOOT THE LOCKS ON THE DISH STAIR', gate: 6, say: [
+            { clip: 'relay-4-dish', after: 1.5, who: 'HALVORSEN', text: "That's all three. Now for the dish. Take the stair at the far end of the field." },
+            { clip: 'relay-5-locks', near: 45, who: 'HALVORSEN', text: "They've chained it shut. Shoot the locks." }] },
+          { kind: 'destroy', text: 'DESTROY THE UPLINK EMITTER', ward: 'ring', say: { clip: 'relay-6-shield', near: 60, who: 'DR. REYES', text: "Reyes here. See the shield turning around the emitter? There's a gap in it. Hold your aim, and fire when the gap comes round." }, targets: [['core', 0, -1.3, 660, 'UPLINK EMITTER']] },
+          { kind: 'exit', text: 'REACH THE GATE ON THE DISH', say: { clip: 'relay-7-out', after: 2.5, who: 'HALVORSEN', text: "They've gone quiet. Now get out, before they work out why. Take the green gate, up on the dish." } },
         ],
         lasers: [[-24, 344, 24, 344, -10, 6, 4, 0], [160, 400, 176, 400, -10.4, 5, 4, 1]],
         zones: [
@@ -800,7 +805,7 @@
         // tops; the launch bunker and the ammunition shed are square concrete. Vents in the silo floors lift you back out.
         const silos = [[60, 260], [160, 260], [60, 420], [160, 420]], pumps = [150, 330, 510];
         return {
-          name: 'DELTA-9', title: 'LAUNCH SILOS', music: 'rivet', music2: 'acidbath', top: 100, roundBlocks: true, start: [0, 32, -24], yaw: 0, exit: [0, 31, 700, true],
+          name: 'DELTA-9', title: 'LAUNCH SILOS', music: 'rivet', music2: 'acidbath', score: ['rivet-rebuilt', 'countdown', 'acidbath-rebuilt'], top: 100, roundBlocks: true, start: [0, 32, -24], yaw: 0, exit: [0, 31, 700, true],
           since: 'episodes', canyon: true, crowd: 1, mask: true,
           brief: 'YOUR SIGNATURE IS THEIRS // HOLD FIRE, KEEP YOUR DISTANCE AND THEY WILL LET YOU PASS',
           sky: { zenith: [0.02, 0.06, 0.085], fog: [0.2, 0.22, 0.16], sun: [1.35, 1.12, 0.66], sunDir: [-0.5, 0.36, 0.75], fogGlow: [0.5, 0.38, 0.1], ambient: [0.38, 0.47, 0.5], bounce: [0.2, 0.2, 0.12],
@@ -890,7 +895,7 @@
         // A refinery is round things joined by pipes: settling basins, clarifier pools and storage tanks with domed tops,
         // towers in the yards, a filter room with great drums hung in it, and a barrel-roofed hall as tall as a cathedral. The
         // ducts and sheds between them stay square and low. When the fuel vats go up the hall burns, and its north wall goes out.
-        name: 'DELTA-9', title: 'TOXIN REFINERY', music: 'acidbath', music2: 'toxin', top: 75, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 24, 700, true],
+        name: 'DELTA-9', title: 'TOXIN REFINERY', music: 'acidbath', music2: 'toxin', score: ['acidbath-rebuilt', 'iron-stride', 'burn-rate'], top: 75, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 24, 700, true],
         // The flare burns round the stack's lip.
         flames: [0, 1, 2, 3, 4, 5, 6, 7].map(k => [Math.cos(k * Math.PI / 4) * 22.6, 72, 644 + Math.sin(k * Math.PI / 4) * 22.6, 9]),
         sky: { zenith: [0.04, 0.06, 0.03], fog: [0.19, 0.23, 0.15], sun: [0.7, 0.75, 0.5], sunDir: [-0.3, 0.45, 0.8] },
@@ -1030,7 +1035,7 @@
         // A glacier moon of Epsilon-5: a frozen curved world of crystal spire fields, frozen lakes and a glacier ridge with ice
         // caves running under it, and a research compound to the west. The caves are carved out of the ridge, which runs on over
         // them unbroken. The pylons stand on crystal pillars among the shards.
-        name: 'EPSILON-5B', title: 'GLACIER MOON', music: 'ascent', music2: 'glacier', top: 80, width: 256, start: [0, -4, -24], yaw: 0, exit: [0, 0, 722, true], since: 'six',
+        name: 'EPSILON-5B', title: 'GLACIER MOON', music: 'ascent', music2: 'glacier', score: ['ghost-signal', 'nadir-rebuilt', 'last-light'], top: 80, width: 256, start: [0, -4, -24], yaw: 0, exit: [0, 0, 722, true], since: 'six',
         moon: { radius: 1500 }, roof: 'floorPlate',
         sky: { zenith: [0.0, 0.012, 0.035], fog: [0.05, 0.09, 0.15], sun: [1.15, 1.2, 1.35], sunDir: [0.55, 0.3, 0.6], fogGlow: [0.1, 0.16, 0.22], ambient: [0.3, 0.46, 0.68], bounce: [0.12, 0.2, 0.3],
           nebula: { a: [0.02, 0.12, 0.3], b: [0.12, 0.52, 0.5], glow: [0.75, 0.92, 1.0], strength: 0.5, dust: 0.8, cities: 1, planet: [-0.38, 0.36, 0.82, 0.36] },
@@ -1107,7 +1112,7 @@
         // The fighters sleep in racks five high under a barrel vault, in the dark, by the blue light of their own berths. Killing
         // them brings the lights up. The well between the halls is a round shaft that goes down a long way, the reservoir has a
         // frozen shore, and the spire at the end is one tall bore. Smashing the pods bursts the cryo chamber's north wall.
-        name: 'EPSILON-5', title: 'CRYO VAULTS', music: 'cryo', music2: 'nadir', top: 80, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 24, 724, true], tint: [0.88, 0.96, 1.1],
+        name: 'EPSILON-5', title: 'CRYO VAULTS', music: 'cryo', music2: 'nadir', score: ['countdown', 'ghost-signal', 'anvil-rebuilt'], top: 80, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 24, 724, true], tint: [0.88, 0.96, 1.1],
         sky: { zenith: [0.05, 0.08, 0.14], fog: [0.36, 0.44, 0.54], sun: [0.8, 0.9, 1.0], sunDir: [0.3, 0.6, 0.7] },
         walls: { lower: [['wallIce', 0.5], ['wallLower', 0.2], ['wallComputer', 0.15], ['wallDoor', 0.15]], upper: [['wallIce', 0.6], ['wallWindows', 0.4]] },
         rooms: [
@@ -1225,7 +1230,7 @@
         // Molten metal doesn't keep to rectangles: the lava lies in wandering pools, the flues are round bores through the rock,
         // and the cooling tower and crucibles are round. The smelter is one great hall with a ladle hung over its crucible, open
         // to the sky across the middle; a kiln stands on each flue. When the smelter cores go, so does the works' west wall.
-        name: 'EPSILON-5', title: 'MAGMA WORKS', music: 'press', music2: 'magma', top: 80, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 32, 728, true], tint: [1.12, 0.95, 0.85],
+        name: 'EPSILON-5', title: 'MAGMA WORKS', music: 'press', music2: 'magma', score: ['press-rebuilt', 'gorge-rebuilt', 'iron-stride'], top: 80, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 32, 728, true], tint: [1.12, 0.95, 0.85],
         sky: { zenith: [0.12, 0.05, 0.03], fog: [0.4, 0.23, 0.14], sun: [1.0, 0.6, 0.35], sunDir: [0.5, 0.35, 0.8] },
         walls: { lower: [['wallBasalt', 0.5], ['wallRust', 0.3], ['wallPipes', 0.2]], upper: [['wallBasalt', 0.6], ['wallRust', 0.4]] },
         rooms: [
@@ -1343,7 +1348,7 @@
       {
         // The magma gorge under Epsilon-5's foundry: a plateau of slag cut by a winding gorge a hundred units deep with a river
         // of lava along its floor, smelters and gun pads on its rims, and girder bridges across it.
-        name: 'EPSILON-5', title: 'MAGMA GORGE', music: 'rivet', music2: 'gorge', top: 100, width: 256, start: [-296, 40, -24], yaw: 0, exit: [120, -55, 600, true], since: 'six', canyon: true,
+        name: 'EPSILON-5', title: 'MAGMA GORGE', music: 'rivet', music2: 'gorge', score: ['gorge-rebuilt', 'rivet-rebuilt', 'kill-switch'], top: 100, width: 256, start: [-296, 40, -24], yaw: 0, exit: [120, -55, 600, true], since: 'six', canyon: true,
         sky: { zenith: [0.06, 0.03, 0.085], fog: [0.27, 0.095, 0.07], sun: [1.35, 0.7, 0.36], sunDir: [0.35, 0.22, 0.9], fogGlow: [0.75, 0.24, 0.04], ambient: [0.4, 0.33, 0.42], bounce: [0.5, 0.17, 0.05],
           nebula: { a: [0.3, 0.06, 0.02], b: [0.6, 0.2, 0.05], glow: [1.0, 0.5, 0.18], strength: 0.12, dust: 0, planet: [-0.42, 0.42, 0.8, 0.26] },
           range: { height: 0.24, rough: 3, haze: 0.6, rock: [0.14, 0.05, 0.035] }, clouds: { cover: 0.78, scale: 0.9, streak: 0.4, lit: [0.8, 0.27, 0.12], dark: [0.06, 0.03, 0.06] } },
@@ -1412,7 +1417,7 @@
         // The spire itself now stands in the plaza, a tapering stack of rings that climbs out of sight. The terraces are built
         // square, but the summit hall is a rounded nave open at its crown, the observatory has its telescope under a slit dome
         // and the array its dishes. Cutting the turret relays puts the summit hall in the dark with the overseer.
-        name: 'EPSILON-5', title: 'SIGNAL SPIRE', music: 'spire', music2: 'ascent', top: 120, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 52, 724, true], tint: [0.95, 0.95, 1.06],
+        name: 'EPSILON-5', title: 'SIGNAL SPIRE', music: 'spire', music2: 'ascent', score: ['nadir-rebuilt', 'ghost-signal', 'redline'], top: 120, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 52, 724, true], tint: [0.95, 0.95, 1.06],
         sky: { zenith: [0.015, 0.015, 0.05], fog: [0.12, 0.12, 0.2], sun: [0.5, 0.56, 0.9], sunDir: [-0.4, 0.55, 0.7] },
         walls: { lower: [['wallTech', 0.4], ['wallComputer', 0.3], ['wallDoor', 0.3]], upper: [['wallTech', 0.4], ['wallWindows', 0.4], ['wallSign', 0.2]] },
         rooms: [
@@ -1529,7 +1534,7 @@
         const masts = [[-300, 170], [280, 250], [-210, 470], [330, 560]];
         const stacks = [[-150, 300, 9, 34], [220, 420, 8, 30], [-380, 360, 11, 40], [400, 120, 10, 36], [-60, 600, 8, 28], [160, 310, 9, 26], [-300, 620, 10, 38], [60, 160, 7, 24]];
         return {
-          name: 'TAU-3', title: 'STORM REEF', music: 'tide', music2: 'docks', top: 100, width: 256, start: [0, 10, -24], yaw: 0, exit: [0, 4, 724, true],
+          name: 'TAU-3', title: 'STORM REEF', music: 'tide', music2: 'docks', score: ['burn-rate', 'zero-margin', 'relay-rebuilt'], top: 100, width: 256, start: [0, 10, -24], yaw: 0, exit: [0, 4, 724, true],
           since: 'episodes', canyon: true, crowd: 3, fog: [110, 640, 0.93], haze: 0.55, tint: [0.94, 1.0, 1.04],
           weather: { rain: true, lightning: true }, water: { chop: 2, deep: [0.012, 0.045, 0.05], shallow: [0.06, 0.17, 0.15] },
           brief: 'DESTROY THE LISTENING MASTS ON THE FOUR ISLANDS',
@@ -1591,7 +1596,7 @@
         // Quays, cranes and container yards are straight. The dry dock is a covered hall sixty units high with the carrier under
         // its skylights. What isn't straight: the fuel tanks, the arched roof of the submarine pen with a boat moored in it, the
         // storm seawall curving round the outer harbour, and the lighthouse at the end of it.
-        name: 'TAU-3', title: 'DROWNED DOCKS', music: 'docks', music2: 'furnace', top: 70, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 36, 728, true], tint: [0.92, 1.02, 1.05],
+        name: 'TAU-3', title: 'DROWNED DOCKS', music: 'docks', music2: 'furnace', score: ['iron-stride', 'red-alarm', 'press-rebuilt'], top: 70, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 36, 728, true], tint: [0.92, 1.02, 1.05],
         sky: { zenith: [0.08, 0.12, 0.14], fog: [0.3, 0.36, 0.38], sun: [0.7, 0.75, 0.8], sunDir: [0.2, 0.5, 0.8] },
         walls: { lower: [['wallContainer', 0.25], ['wallContainerB', 0.2], ['wallPipes', 0.25], ['wallRust', 0.3]], upper: [['wallContainer', 0.2], ['wallContainerB', 0.2], ['wallUpper', 0.3], ['wallRust', 0.3]] },
         rooms: [
@@ -1703,7 +1708,7 @@
       {
         // A tide drum turning over Tau-3: a cylinder of sea, its islands and harbour towns curving up round you to meet
         // overhead. A sea wall rings the drum with one gate, and the desalination plant stands on the far shore, across the axis.
-        name: 'TAU-3', title: 'TIDE DRUM', music: 'horizon', music2: 'tide', top: 160, width: 256, start: [0, -3, -24], yaw: 0, exit: [0, 0, 730, true], since: 'six',
+        name: 'TAU-3', title: 'TIDE DRUM', music: 'horizon', music2: 'tide', score: ['overrun', 'last-light', 'burn-rate'], top: 160, width: 256, start: [0, -3, -24], yaw: 0, exit: [0, 0, 730, true], since: 'six',
         cylinder: true, roof: 'floorPlate',
         sky: { zenith: [0.5, 0.62, 0.8], fog: [0.6, 0.72, 0.84], sun: [1.0, 0.96, 0.86], sunDir: [0.25, 1, 0.2] },
         walls: { lower: [['wallTech', 0.5], ['wallWindows', 0.5]], upper: [['wallWindows', 0.6], ['wallTech', 0.4]] },
@@ -1810,7 +1815,7 @@
         // run. Only the gates keep straight frames, and each chamber's curve cuts the end of its frames and tubes. The chambers
         // are far taller than the tubes are wide, hung with egg cases on strands, and lit by what glows in their walls; the
         // light keeps time with the queen's heart, and goes out with her.
-        name: 'TAU-3', title: 'HIVE WARRENS', music: 'hivemind', music2: 'hive', top: 80, start: [0, -4, 0], yaw: 0, exit: [0, 40, 728, true], tint: [1.06, 1.0, 0.86],
+        name: 'TAU-3', title: 'HIVE WARRENS', music: 'hivemind', music2: 'hive', score: ['hornets', 'overrun', 'acidbath-rebuilt'], top: 80, start: [0, -4, 0], yaw: 0, exit: [0, 40, 728, true], tint: [1.06, 1.0, 0.86],
         sky: { zenith: [0.05, 0.04, 0.02], fog: [0.2, 0.17, 0.1], sun: [0.8, 0.65, 0.4], sunDir: [0.3, 0.6, 0.7] },
         walls: { lower: [['wallHive', 1]], upper: [['wallChitin', 1]] },
         ceiling: 'wallChitin', crown: 'wallChitin', posts: false, props: 0, roundBlocks: true, rockMaterial: 'wallChitin',
@@ -1930,7 +1935,7 @@
         // among her egg sacs, with two smaller pods and egg spheres drifting round it. You enter through the maw. It's grown, not
         // built, so nothing inside is straight: a ribbed gullet narrows to a throat, and the hold is a great domed stomach, lit
         // by the glow of its own walls to the beat of the mother's heart. Her death throes tear the tail open to space.
-        name: 'TAU-3', title: 'BROOD ARK', music: 'brood', music2: 'hivemind', top: 200, width: 256, start: [0, 0, -30], yaw: 0, exit: [0, 20, 730, true], since: 'six',
+        name: 'TAU-3', title: 'BROOD ARK', music: 'brood', music2: 'hivemind', score: ['red-alarm', 'hornets', 'void-rebuilt'], top: 200, width: 256, start: [0, 0, -30], yaw: 0, exit: [0, 20, 730, true], since: 'six',
         space: true, roof: 'wallChitin', hull: 'wallChitin', ceiling: 'wallChitin', crown: 'wallChitin', posts: false, tint: [0.72, 0.62, 0.5],
         // The ark sheds spores as it drifts.
         weather: { motes: [1.0, 0.68, 0.3] },
@@ -2023,7 +2028,7 @@
         // The foot of a space elevator. The anchor ring is a rotunda a hundred units high round a flooded pit, open at its crown.
         // The tether itself comes down through the middle of the anchor well, a round pit of sea
         // with the spoke deck curving round its south side and the summit deck round its north, and climbs out of sight.
-        name: 'TAU-3', title: 'TETHER ANCHOR', music: 'anvil', music2: 'tether', top: 110, start: [0, -4, 0], yaw: 0, exit: [0, 54, 728, true], tint: [1.0, 1.0, 1.04],
+        name: 'TAU-3', title: 'TETHER ANCHOR', music: 'anvil', music2: 'tether', score: ['anvil-rebuilt', 'countdown', 'relay-rebuilt'], top: 110, start: [0, -4, 0], yaw: 0, exit: [0, 54, 728, true], tint: [1.0, 1.0, 1.04],
         sky: { zenith: [0.12, 0.22, 0.42], fog: [0.62, 0.7, 0.8], sun: [1.0, 0.95, 0.85], sunDir: [0.3, 0.7, 0.6] },
         walls: { lower: [['wallTech', 0.4], ['wallDoor', 0.2], ['wallPipes', 0.2], ['wallComputer', 0.2]], upper: [['wallTech', 0.4], ['wallWindows', 0.4], ['wallSign', 0.2]] },
         roundBlocks: true,
@@ -2142,7 +2147,7 @@
         // A garden cylinder in orbit over Tau-3: the sector lines the inside of a spinning drum, so meadows, lakes and a small
         // town curve up on both sides and meet overhead, lit by a sun line down the axis. Fly up past the axis to come
         // down on the far side.
-        name: 'TAU-3', title: 'ORBITAL GARDEN', music: 'garden', music2: 'horizon', top: 77, start: [0, -3, -24], yaw: 0, exit: [0, 0, 730, true],
+        name: 'TAU-3', title: 'ORBITAL GARDEN', music: 'garden', music2: 'horizon', score: ['last-light', 'nadir-rebuilt', 'ghost-signal'], top: 77, start: [0, -3, -24], yaw: 0, exit: [0, 0, 730, true],
         cylinder: true, mask: true,
         sky: { zenith: [0.5, 0.62, 0.78], fog: [0.56, 0.66, 0.78], sun: [1.0, 0.95, 0.82], sunDir: [0.25, 1, 0.2] },
         walls: { lower: [['wallTech', 0.5], ['wallWindows', 0.5]], upper: [['wallWindows', 0.6], ['wallTech', 0.4]] },
@@ -2202,7 +2207,7 @@
         // is plate cut by canals of slag and sludge and crowded with machinery, under the inner cylinder's lit underside and
         // the machines hung from it; pillars hold the two apart, two bulkheads ring the drum, and gaps in the inner cylinder lead
         // up into its core round the sun line. The block layout below was scattered by a seeded script.
-        name: 'TAU-3', title: 'ORBITAL YARDS', music: 'press', music2: 'yards', top: 160, width: 256, start: [0, -3, -24], yaw: 0, exit: [0, 0, 730, true],
+        name: 'TAU-3', title: 'ORBITAL YARDS', music: 'press', music2: 'yards', score: ['kill-switch', 'press-rebuilt', 'burn-rate'], top: 160, width: 256, start: [0, -3, -24], yaw: 0, exit: [0, 0, 730, true],
         cylinder: true, lit: true, tint: [1.0, 0.93, 0.84],
         sky: { zenith: [0.2, 0.18, 0.16], fog: [0.16, 0.13, 0.11], sun: [0.75, 0.66, 0.56], sunDir: [0.25, 1, 0.2] },
         walls: { lower: [['wallRust', 0.3], ['wallPipes', 0.3], ['wallVent', 0.2], ['wallContainer', 0.2]], upper: [['wallRust', 0.5], ['wallUpper', 0.5]] },
@@ -2735,7 +2740,7 @@
         const wells = [[-120, 150], [70, 270], [-50, 450], [170, 520]];
         const feeders = [[-108, 18, 150], [22, 58, 270], [-38, 18, 450], [22, 158, 520]];
         return {
-          name: 'SIGMA-4', title: 'DUNE WELLS', music: 'mesa', music2: 'anvil', top: 100, start: [20, 2, -26], yaw: 0, exit: [20, -1, 722, true],
+          name: 'SIGMA-4', title: 'DUNE WELLS', music: 'mesa', music2: 'anvil', score: ['burn-rate', 'anvil-rebuilt', 'iron-stride'], top: 100, start: [20, 2, -26], yaw: 0, exit: [20, -1, 722, true],
           since: 'episodes', canyon: true, tint: [1.05, 1.0, 0.92],
           brief: 'CAP THE FOUR WELLHEADS IN THE DUNES',
           sky: { zenith: [0.08, 0.19, 0.42], fog: [0.8, 0.54, 0.3], sun: [1.45, 1.05, 0.66], sunDir: [0.62, 0.3, 0.6], fogGlow: [0.5, 0.28, 0.08], ambient: [0.46, 0.5, 0.62], bounce: [0.4, 0.24, 0.12],
@@ -2805,7 +2810,7 @@
       {
         // A refinery cut into a sandstone hill. The terraces run round a spur of rock like contour lines, the pipe tunnel goes
         // through the spur, and the North Canyon is a real gorge. The stacks are round; the pipework and vaults are built square.
-        name: 'SIGMA-4', title: 'REFINERY TERRACES', music: 'anvil', music2: 'terraces', top: 90, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 48, 640, true],
+        name: 'SIGMA-4', title: 'REFINERY TERRACES', music: 'anvil', music2: 'terraces', score: ['acidbath-rebuilt', 'anvil-rebuilt', 'rivet-rebuilt'], top: 90, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 48, 640, true],
         sky: { castAt: 0.84, zenith: [0.1, 0.14, 0.34], fog: [0.62, 0.36, 0.26], sun: [1.35, 0.86, 0.55], sunDir: [0.42, 0.42, -0.6], fogGlow: [0.4, 0.2, 0.06], ambient: [0.48, 0.48, 0.64], bounce: [0.36, 0.2, 0.12],
           nebula: { a: [0.2, 0.1, 0.3], b: [0.6, 0.25, 0.2], glow: [1.0, 0.66, 0.36], strength: 0.08, dust: 0, planet: [0.2, 0.62, 0.75, 0.22], ring: [-0.4, 0.84, 0.36, 2.5], ringColor: [1.0, 0.8, 0.66] },
           range: { height: 0.3, rough: 3, mesa: 1, haze: 0.5, rock: [0.6, 0.24, 0.12] }, clouds: { cover: 0.56, scale: 1, streak: 1.6, lit: [1.0, 0.62, 0.44], dark: [0.34, 0.2, 0.3] } },
@@ -2897,7 +2902,7 @@
         // A shepherd moon of Sigma-4, two kilometres across: the sector wraps around its curve with open ground and no walls,
         // and its goals are taken in order before the extraction gate opens. The dome is a real one, standing on a round plinth
         // with its three core bays walled off beneath it, and the comms mesa is rock, not a box.
-        name: 'SIGMA-4B', title: 'SHEPHERD MOON', music: 'ascent', music2: 'mesa', top: 75, start: [0, -4, -20], yaw: 0, exit: [0, 0, 676, true],
+        name: 'SIGMA-4B', title: 'SHEPHERD MOON', music: 'ascent', music2: 'mesa', score: ['redline', 'nadir-rebuilt', 'relay-rebuilt'], top: 75, start: [0, -4, -20], yaw: 0, exit: [0, 0, 676, true],
         moon: { radius: 1000 }, roof: 'floorPlate', ceiling: 'wallTech',
         sky: { zenith: [0.0, 0.002, 0.012], fog: [0.045, 0.04, 0.05], sun: [1.4, 1.24, 1.02], sunDir: [0.75, 0.26, 0.4], fogGlow: [0.14, 0.08, 0.03], ambient: [0.46, 0.45, 0.52], bounce: [0.28, 0.23, 0.18],
           nebula: { a: [0.06, 0.08, 0.26], b: [0.5, 0.26, 0.16], glow: [1.0, 0.82, 0.58], strength: 0.3, dust: 1, planet: [-0.3, 0.3, 0.88, 0.4], ring: [0.26, 0.93, 0.22, 2.3], ringColor: [1.0, 0.82, 0.62] },
@@ -2980,7 +2985,7 @@
       {
         // The ore belt between Sigma-4's moon and Omega: open space crowded with asteroids, the big ones bored by drill rigs and
         // drifting close together, and a rounded refinery where the ore is smelted, with a tug hauling it away.
-        name: 'SIGMA-4', title: 'ORE BELT', music: 'nadir', music2: 'belt', top: 200, width: 256, start: [0, 0, -30], yaw: 0, exit: [0, 20, 730, true], since: 'six',
+        name: 'SIGMA-4', title: 'ORE BELT', music: 'nadir', music2: 'belt', score: ['zero-margin', 'nadir-rebuilt', 'kill-switch'], top: 200, width: 256, start: [0, 0, -30], yaw: 0, exit: [0, 20, 730, true], since: 'six',
         space: true, roof: 'floorPlate', hull: 'floorPlate', ceiling: 'wallTech', rockMaterial: 'wallBasalt',
         // Pale gold dust over deep blue, and Sigma's ringed giant filling the sky above the refinery.
         sky: { zenith: [0.004, 0.009, 0.024], fog: [0.05, 0.045, 0.045], sun: [2.3, 1.85, 1.25], sunDir: [-0.6, 0.2, 0.77], ambient: [0.5, 0.58, 0.74], bounce: [0.46, 0.34, 0.22],
@@ -3047,7 +3052,7 @@
         // crossways bow with it. Crew quarters and engineering are cabins and plant rooms, and stay square. Each deck has its own
         // light, growing lamps in hydroponics, a furnace glow in engineering, until life support and the control cores go. Taking
         // the bridge blows its windows out, and the way down to the reactor is through them.
-        name: 'OMEGA', title: 'HIGH STATION', music: 'horizon', music2: 'station', top: 200, start: [0, 0, -30], yaw: 0, exit: [0, 20, 720, true],
+        name: 'OMEGA', title: 'HIGH STATION', music: 'horizon', music2: 'station', score: ['red-alarm', 'redline', 'countdown'], top: 200, start: [0, 0, -30], yaw: 0, exit: [0, 20, 720, true],
         space: true, roof: 'floorPlate', hull: 'floorPlate', ceiling: 'wallTech',
         // A low amber sun behind the station over a bank of violet gas, so it stands as a dark shape with burning edges.
         sky: { zenith: [0.004, 0.005, 0.018], fog: [0.075, 0.035, 0.07], sun: [2.1, 1.38, 0.8], sunDir: [0.52, 0.27, 0.81], ambient: [0.36, 0.36, 0.54], bounce: [0.34, 0.17, 0.34],
@@ -3185,7 +3190,7 @@
       {
         // The rift lands on Omega's surface: a flat world cut by a deep winding rift and its side canyons, with terraced walls,
         // a thin river along the bottom, and mesas standing above the plateau. Goals sit on the rims, down in the rift and on a mesa.
-        name: 'OMEGA', title: 'RIFT LANDS', music: 'rivet', music2: 'rift', top: 90, start: [-70, 48, -24], yaw: 0, exit: [16, -57, 664, true], canyon: true,
+        name: 'OMEGA', title: 'RIFT LANDS', music: 'rivet', music2: 'rift', score: ['rivet-rebuilt', 'gorge-rebuilt', 'zero-margin'], top: 90, start: [-70, 48, -24], yaw: 0, exit: [16, -57, 664, true], canyon: true,
         // The high station, coming down burning over the plateau.
         falling: [0.35, 0.42, 1],
         sky: { zenith: [0.06, 0.2, 0.4], fog: [0.78, 0.5, 0.36], sun: [1.4, 1.0, 0.68], sunDir: [-0.6, 0.32, 0.62], fogGlow: [0.5, 0.24, 0.08], ambient: [0.44, 0.52, 0.68], bounce: [0.36, 0.22, 0.14],
@@ -3250,7 +3255,7 @@
         // hall inside it, and behind it the court where a round shaft drops toward the core.
         const emitters = [[-136, 190, 96], [136, 330, 104], [-136, 478, 112]];
         return {
-          name: 'OMEGA', title: 'CROWN CITY', music: 'spire', music2: 'omega', top: 150, start: [0, 0, -24], yaw: 0, exit: [0, -50, 716, true],
+          name: 'OMEGA', title: 'CROWN CITY', music: 'spire', music2: 'omega', score: ['ghost-signal', 'void-rebuilt', 'redline'], top: 150, start: [0, 0, -24], yaw: 0, exit: [0, -50, 716, true],
           since: 'episodes', crowd: 1, fog: [120, 760, 0.9], haze: 0.25,
           brief: 'BREAK THE THREE SHIELD EMITTERS ON THE TOWER TOPS',
           // Each emitter beams power to the shield over the citadel and the core.
@@ -3312,7 +3317,7 @@
         // The core arena is a round pit under a dome, a walkway round its rim and the core standing in the middle, rising out
         // through the open crown. The coolant core is a long roofed tank, the throne room's roof has been torn open, and the
         // sentinel's crown hall is a nave under a barrel roof. Cutting the feeders blows a straight way through to it.
-        name: 'OMEGA', title: 'CORE BREACH', music: 'furnace', music2: 'omega', top: 90, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 36, 728, true],
+        name: 'OMEGA', title: 'CORE BREACH', music: 'furnace', music2: 'omega', score: ['countdown', 'iron-stride', 'red-alarm'], top: 90, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 36, 728, true],
         brief: 'DESTROY THE CORE FEEDERS IN THE ARENA',
         // Each feeder pours power into the core; its beam goes out as it dies.
         feeds: [{ title: 'CORE FEEDER', to: [0, 6, 216], color: [0.75, 0.5, 1.3] }],
@@ -3415,7 +3420,7 @@
         const layers = [[0, 40, 300], [-200, -30, 500], [200, 20, 460]];
         const forks = [['veilfork', 0, 24, 170, 0.1, 10], ['veilforkbroken', 0, 24, 450, -0.14, 11], ['veilfork', 0, 24, 610, 0.06, 13]];
         return {
-          name: 'THE SHROUD', title: 'DUST VEIL', music: 'drift', music2: 'nadir', top: 200, width: 256, start: [0, 0, -30], yaw: 0, exit: [0, 20, 730, true],
+          name: 'THE SHROUD', title: 'DUST VEIL', music: 'drift', music2: 'nadir', score: ['redline', 'kill-switch', 'nadir-rebuilt'], top: 200, width: 256, start: [0, 0, -30], yaw: 0, exit: [0, 20, 730, true],
           since: 'episodes', space: true, roof: 'floorPlate', hull: 'floorPlate', ceiling: 'wallTech', rockMaterial: 'wallBasalt', fog: [50, 380, 0.97], haze: 0,
           brief: 'DESTROY THE VEIL BUOYS BEFORE THE REQUIEM COMES THROUGH',
           // A wall of dust: grit and slow wisps drift past, and the stars show only faintly through it.
@@ -3465,7 +3470,7 @@
         // The first thing inside the Void: a world bored out to its core. The shafts are round, rough-edged and very deep, with
         // ledges left in their walls, and the tall crystals grow from their floors and light them. The cistern lies under a
         // vault with two holes in it. When the relays die the signal's light goes out all the way down.
-        name: 'VOID-1', title: 'ABYSS SHAFT', music: 'furnace', music2: 'abyss', top: 140, start: [0, 52, 0], yaw: 0, exit: [0, 68, 728, true], tint: [0.95, 0.92, 1.08],
+        name: 'VOID-1', title: 'ABYSS SHAFT', music: 'furnace', music2: 'abyss', score: ['void-rebuilt', 'iron-stride', 'press-rebuilt'], top: 140, start: [0, 52, 0], yaw: 0, exit: [0, 68, 728, true], tint: [0.95, 0.92, 1.08],
         // Each relay is tied into the signal line down the shaft's middle; its link dies with it.
         feeds: [{ title: 'SIGNAL RELAY', axis: [-4, 182], color: [0.4, 0.95, 1.2], width: 1.2 }],
         sky: { zenith: [0.02, 0.02, 0.06], fog: [0.11, 0.1, 0.17], sun: [0.6, 0.55, 0.9], sunDir: [0.2, 0.85, 0.4] },
@@ -3577,7 +3582,7 @@
       {
         // The sunless sea: a cavern under the Void's crust, its roof hung with stalactites over a black lake, with glowing crystal
         // stalagmites on the shore and a drowned shrine on an island in the middle.
-        name: 'VOID-1B', title: 'SUNLESS SEA', music: 'nadir', music2: 'sunless', top: 70, width: 256, start: [0, -3, -24], yaw: 0, exit: [0, 0, 730, true], since: 'six', crowd: 3,
+        name: 'VOID-1B', title: 'SUNLESS SEA', music: 'nadir', music2: 'sunless', score: ['nadir-rebuilt', 'ghost-signal', 'hornets'], top: 70, width: 256, start: [0, -3, -24], yaw: 0, exit: [0, 0, 730, true], since: 'six', crowd: 3,
         interior: true, ceiling: 'wallCave', crown: 'wallCave', posts: false, roof: 'floorVoid', tint: [1.0, 0.97, 1.05], fog: [170, 860, 1], haze: 0.2,
         water: { chop: 0.3, deep: [0.006, 0.01, 0.03], shallow: [0.03, 0.09, 0.16], foam: 0.25, glow: [0.1, 0.55, 0.95] },
         // The echo cores pass the song up through the shrine's roof; each beam dies with its core.
@@ -3702,7 +3707,7 @@
         // A real canyon: a sheet of glacier ice standing higher than the sector's top, with the route cut down through it. The
         // tunnels bore through the ice, a dam of Void plating closes the gorge below the high pass, and the carrier's berth is
         // the one built thing left, sunk into the head of the canyon.
-        name: 'VOID-2', title: 'CRYSTAL CANYON', music: 'canyon', music2: 'horizon', top: 100, width: 164, start: [0, -4, 0], yaw: 0, exit: [0, 4, 728, true], tint: [0.92, 1.0, 1.08],
+        name: 'VOID-2', title: 'CRYSTAL CANYON', music: 'canyon', music2: 'horizon', score: ['overrun', 'rivet-rebuilt', 'last-light'], top: 100, width: 164, start: [0, -4, 0], yaw: 0, exit: [0, 4, 728, true], tint: [0.92, 1.0, 1.08],
         brief: 'A VOID CARRIER IS DOCKED BEHIND THE DAM',
         sky: { zenith: [0.03, 0.12, 0.3], fog: [0.42, 0.6, 0.76], sun: [1.2, 1.1, 1.0], sunDir: [0.5, 0.42, 0.62], fogGlow: [0.32, 0.26, 0.2], ambient: [0.42, 0.58, 0.8], bounce: [0.22, 0.34, 0.44],
           nebula: { a: [0.04, 0.5, 0.46], b: [0.3, 0.3, 0.7], glow: [1.0, 0.9, 0.78], strength: 0.36, dust: 0, planet: [-0.3, 0.6, 0.74, 0.2] },
@@ -3797,7 +3802,7 @@
           if (x < 226 && !lenses.some(([lx, lz]) => Math.hypot(x - lx, z - lz) < 36)) dishes.push([x, z]);
         }
         return {
-          name: 'VOID-2B', title: 'SUNCATCHER', music: 'canyon', music2: 'ascent', top: 140, start: [0, -4, -24], yaw: 0, exit: [0, -1, 700, true],
+          name: 'VOID-2B', title: 'SUNCATCHER', music: 'canyon', music2: 'ascent', score: ['last-light', 'burn-rate', 'zero-margin'], top: 140, start: [0, -4, -24], yaw: 0, exit: [0, -1, 700, true],
           since: 'episodes', moon: { radius: 900 }, roof: 'floorPlate', ceiling: 'wallTech', tint: [1.04, 0.98, 1.02],
           brief: 'TURN THE STOLEN SUNLIGHT ON THE BEAM TOWER',
           // The great collector throws the mirrors' light on to the lenses (see its first goal), and the emitter in the beam tower
@@ -3860,7 +3865,7 @@
         // The Crucible is a round pit with a true crucible at its heart, and the Mega Forge a great round pool of lava with a
         // walkway round its rim and the anvil standing in the middle under open launch doors. The atrium and the assembly yard are
         // square halls ninety units high. The reserve power fails as the smelters go, and leaves the melt to light the place.
-        name: 'VOID-3', title: 'DRIFT FOUNDRY', music: 'rivet', music2: 'drift', top: 105, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 68, 724, true], tint: [1.08, 0.96, 0.9],
+        name: 'VOID-3', title: 'DRIFT FOUNDRY', music: 'rivet', music2: 'drift', score: ['press-rebuilt', 'kill-switch', 'gorge-rebuilt'], top: 105, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 68, 724, true], tint: [1.08, 0.96, 0.9],
         // With the suncatcher dark the foundry runs on reserve power: whole banks of lights are out.
         dimLights: 0.8,
         sky: { zenith: [0.1, 0.05, 0.05], fog: [0.34, 0.2, 0.16], sun: [1.0, 0.65, 0.45], sunDir: [-0.4, 0.6, 0.6] },
@@ -3965,7 +3970,7 @@
         // around a crackling column caged by turning rings, which lights it. No light comes in from outside: every room is lit
         // by its own lamps, and they fail as the governors and the regulators go. The spin section is a true horizontal bore round the drum, and the
         // reactor hall a round well.
-        name: 'THE ARK', title: 'REACTOR SPINE', music: 'anvil', music2: 'ark', top: 100, start: [0, -2, -24], yaw: 0, exit: [0, 12, 736, true],
+        name: 'THE ARK', title: 'REACTOR SPINE', music: 'anvil', music2: 'ark', score: ['countdown', 'anvil-rebuilt', 'overrun'], top: 100, start: [0, -2, -24], yaw: 0, exit: [0, 12, 736, true],
         // Each regulator holds the core column steady through a link that dies with it.
         feeds: [{ title: 'REGULATOR', axis: [0, 590], color: [0.5, 0.85, 1.3], width: 1.4 }],
         interior: true, gloom: true, roof: 'floorPlate', tint: [0.86, 0.9, 1.0],
@@ -4080,7 +4085,7 @@
           ['wreckray', -230, 140, 680, 1.2, 9], ['freighter', -440, 80, 40, 1.35, 1.4], ['spider', 430, 120, 100, 0, 2], ['cruiserFore', 180, -150, 170, 2.2, 1.6],
           ['sailship', -180, -140, 260, 0.9, 1.4], ['cruiserAft', 200, 150, 40, -0.8, 1.6]].map(([name, x, y, z, yaw, size]) => [name, x, y, z, yaw, size * WORLD_SCALE]);
         return {
-          name: 'VOID-4', title: 'TROPHY FIELD', music: 'belt', music2: 'archive', top: 200, width: 256, start: [0, 0, -30], yaw: 0, exit: [0, 20, 730, true],
+          name: 'VOID-4', title: 'TROPHY FIELD', music: 'belt', music2: 'archive', score: ['kill-switch', 'zero-margin', 'hornets'], top: 200, width: 256, start: [0, 0, -30], yaw: 0, exit: [0, 20, 730, true],
           since: 'episodes', space: true, roof: 'wallRust', hull: 'wallRust', ceiling: 'wallTech', rockMaterial: 'wallBasalt',
           brief: 'NONE OF THESE WRECKS WERE BUILT BY THE CHOIR // GO IN MASKED AND LISTEN', mask: true,
           // A small cold sun and thin teal gas: no warmth anywhere but the Choir's own lamps.
@@ -4129,7 +4134,7 @@
         // The stacks are shelving and stay square. The Well is a round shaft with a landing at each door, climbing the wall as
         // it goes, the atrium is domed, and the Oracle sits under a true dome sixty units high. The vault hall is a library: four
         // stacks forty units high in a hall of seventy. The archive sleeps in the glow of its own screens until its seals go.
-        name: 'VOID-4', title: 'MIRROR ARCHIVE', music: 'nadir', music2: 'archive', top: 96, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 40, 684, true], tint: [0.95, 1.0, 1.06],
+        name: 'VOID-4', title: 'MIRROR ARCHIVE', music: 'nadir', music2: 'archive', score: ['ghost-signal', 'acidbath-rebuilt', 'void-rebuilt'], top: 96, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 40, 684, true], tint: [0.95, 1.0, 1.06],
         sky: { zenith: [0.03, 0.05, 0.1], fog: [0.14, 0.18, 0.24], sun: [0.7, 0.85, 1.0], sunDir: [0.3, 0.7, 0.5] },
         walls: { lower: [['wallComputer', 0.4], ['wallTech', 0.4], ['wallVoid', 0.2]], upper: [['wallTech', 0.5], ['wallWindows', 0.3], ['wallVoid', 0.2]] },
         brief: 'DESTROY THE THREE DATA CORES TO OPEN THE ARCHIVE',
@@ -4245,7 +4250,7 @@
       {
         // A dead plain under a red sky: weathered mesas stepped in basalt, rivers of lava winding across it and a gorge down its
         // east side, with the open ash running on to the horizon. The bunker, the vault and the hangar are dug into the rock.
-        name: 'VOID-5', title: 'ASH MESAS', music: 'mesa', music2: 'furnace', top: 90, start: [0, -4, 0], yaw: 0, exit: [0, -4, 680, true], tint: [1.05, 0.95, 0.9], canyon: true,
+        name: 'VOID-5', title: 'ASH MESAS', music: 'mesa', music2: 'furnace', score: ['gorge-rebuilt', 'rivet-rebuilt', 'iron-stride'], top: 90, start: [0, -4, 0], yaw: 0, exit: [0, -4, 680, true], tint: [1.05, 0.95, 0.9], canyon: true,
         sky: { zenith: [0.05, 0.018, 0.02], fog: [0.31, 0.14, 0.08], sun: [1.35, 0.7, 0.38], sunDir: [0.3, 0.2, 0.9], fogGlow: [0.6, 0.22, 0.05], ambient: [0.42, 0.32, 0.36], bounce: [0.34, 0.15, 0.08],
           nebula: { a: [0.3, 0.08, 0.04], b: [0.6, 0.2, 0.08], glow: [1.0, 0.56, 0.24], strength: 0.1, dust: 0, planet: [-0.4, 0.34, 0.84, 0.24] },
           range: { height: 0.26, rough: 2.4, mesa: 1, haze: 0.6, rock: [0.22, 0.1, 0.08] }, clouds: { cover: 0.74, scale: 0.8, streak: 2.2, lit: [0.72, 0.28, 0.12], dark: [0.07, 0.03, 0.035] } },
@@ -4314,7 +4319,7 @@
         // in the south, each with its singing tone at the top. A basalt plain with pools of void, ridged east and west.
         const spires = Array.from({ length: 11 }, (_, k) => { const a = k / 11 * Math.PI * 2; return [Math.round(Math.sin(a) * 200), Math.round(380 - Math.cos(a) * 200), 52 + Math.round((1 - Math.cos(a)) * 30)]; });
         return {
-          name: 'VOID-6', title: 'CHOIR SPIRES', music: 'void', music2: 'spire', top: 140, roundBlocks: true, start: [0, 0, -24], yaw: 0, exit: [0, -1, 722, true],
+          name: 'VOID-6', title: 'CHOIR SPIRES', music: 'void', music2: 'spire', score: ['void-rebuilt', 'hornets', 'last-light'], top: 140, roundBlocks: true, start: [0, 0, -24], yaw: 0, exit: [0, -1, 722, true],
           since: 'episodes', canyon: true, tint: [1.0, 0.92, 1.08],
           brief: 'SILENCE ALL ELEVEN VOICES OF THE CHOIR',
           // Each tone sings its own colour up into the sky, beating at its own rate, until it is silenced.
@@ -4374,7 +4379,7 @@
         // The middle of the shroud, where nothing runs straight: a broken ring over a drop, passages that wander, and the
         // Herald's chamber, a vast dome a hundred and forty units high with living crystal growing up its walls and loose stone
         // turning in its air. The light in here is the Herald's song, and beats with it. When the song stops, so does the light.
-        name: 'VOID-6', title: 'HEART OF THE VOID', music: 'void', music2: 'hivemind', top: 140, start: [0, 12, 0], yaw: 0, exit: [0, 44, 728, true], tint: [1.0, 0.9, 1.1],
+        name: 'VOID-6', title: 'HEART OF THE VOID', music: 'void', music2: 'hivemind', score: ['zero-margin', 'void-rebuilt', 'overrun'], top: 140, start: [0, 12, 0], yaw: 0, exit: [0, 44, 728, true], tint: [1.0, 0.9, 1.1],
         brief: 'THE VOID HERALD WAITS BEYOND THE NULL CORRIDOR',
         sky: { zenith: [0.05, 0.0, 0.08], fog: [0.2, 0.08, 0.24], sun: [0.9, 0.4, 0.9], sunDir: [-0.3, 0.5, 0.7] },
         walls: { lower: [['wallVoid', 1]], upper: [['wallVoid', 1]] },
@@ -5316,6 +5321,7 @@
     function updateObjectives() {
       const goal = objectives[objectiveIndex];
       if (!goal) return;
+      if (goal.say) for (const line of [goal.say].flat()) if (line.near) { const spot = objectiveSpot(); if (spot && Math.hypot(...gapBetween(spot, ship.position)) < line.near) say(line); }
       const done = goal.kind === 'reach' ? Math.hypot(...gapBetween(goal.at, ship.position)) < goal.radius
         : goal.kind === 'scan' ? goal.held >= goal.hold
         : goal.kind === 'defend' ? !!requiem && requiem.t >= 1
@@ -5349,7 +5355,7 @@
       const goal = objectives[objectiveIndex];
       goalSince = sectorTime;
       if (!goal || goal.begun) return;
-      goal.begun = true; say(goal.say);
+      goal.begun = true; for (const line of [goal.say || []].flat()) if (!line.near) say(line);
       if (goal.kind === 'chase') for (const enemy of goal.enemies) sendCourier(enemy, goal);
       if (goal.how === 'cell') goal.cells = goal.cradles.map(at => ({ at, state: 'rest', hp: CELL_HITS, hit: 0 }));
       if (goal.dormant) for (const enemy of goal.enemies) if (enemy.hp > 0) { enemy.dormant = false; enemy.active = true; enemy.cooldown = 3; sparks(enemy.position, 40, [0.6, 0.9, 1.0], 22); }
@@ -6044,12 +6050,12 @@
     let arena = null;
     const ARENA_INDEX = 12;
     const ARENA_THEMES = [
-      { title: 'THE ASH PIT', music: 'furnace', floor: SAND, side: 'wallSandstone', pool: LAVA, sky: { zenith: [0.2, 0.08, 0.05], fog: [0.5, 0.26, 0.14], sun: [1.0, 0.62, 0.34], sunDir: [-0.3, 0.45, 0.8] } },
-      { title: 'THE ICE PIT', music: 'glacier', floor: ICE, side: 'wallGlacier', pool: WATER, sky: { zenith: [0.04, 0.08, 0.18], fog: [0.3, 0.42, 0.56], sun: [0.75, 0.88, 1.0], sunDir: [0.4, 0.5, 0.7] } },
-      { title: 'THE HIVE PIT', music: 'hive', floor: HIVE, side: 'wallChitin', pool: SLUDGE, sky: { zenith: [0.09, 0.07, 0.02], fog: [0.32, 0.27, 0.1], sun: [0.95, 0.85, 0.45], sunDir: [0.2, 0.6, 0.7] } },
-      { title: 'THE SLAG PIT', music: 'furnace', floor: SLAG, side: 'wallBasalt', pool: LAVA, sky: { zenith: [0.1, 0.04, 0.05], fog: [0.36, 0.15, 0.1], sun: [1.0, 0.55, 0.3], sunDir: [0.5, 0.35, 0.7] } },
-      { title: 'THE DRY DOCK', music: 'docks', floor: PLATE, side: 'wallRust', pool: WATER, sky: { zenith: [0.06, 0.1, 0.13], fog: [0.26, 0.34, 0.38], sun: [0.8, 0.85, 0.9], sunDir: [-0.5, 0.5, 0.6] } },
-      { title: 'THE CHOIR PIT', music: 'archive', floor: GRATE, side: 'wallVoid', pool: VENT, sky: { zenith: [0.07, 0.02, 0.1], fog: [0.26, 0.1, 0.32], sun: [0.95, 0.6, 1.0], sunDir: [0.1, 0.45, 0.9] } },
+      { title: 'THE ASH PIT', music: 'furnace', score: ['kill-switch', 'gorge-rebuilt', 'burn-rate'], floor: SAND, side: 'wallSandstone', pool: LAVA, sky: { zenith: [0.2, 0.08, 0.05], fog: [0.5, 0.26, 0.14], sun: [1.0, 0.62, 0.34], sunDir: [-0.3, 0.45, 0.8] } },
+      { title: 'THE ICE PIT', music: 'glacier', score: ['redline', 'nadir-rebuilt', 'zero-margin'], floor: ICE, side: 'wallGlacier', pool: WATER, sky: { zenith: [0.04, 0.08, 0.18], fog: [0.3, 0.42, 0.56], sun: [0.75, 0.88, 1.0], sunDir: [0.4, 0.5, 0.7] } },
+      { title: 'THE HIVE PIT', music: 'hive', score: ['hornets', 'acidbath-rebuilt', 'overrun'], floor: HIVE, side: 'wallChitin', pool: SLUDGE, sky: { zenith: [0.09, 0.07, 0.02], fog: [0.32, 0.27, 0.1], sun: [0.95, 0.85, 0.45], sunDir: [0.2, 0.6, 0.7] } },
+      { title: 'THE SLAG PIT', music: 'furnace', score: ['iron-stride', 'press-rebuilt', 'rivet-rebuilt'], floor: SLAG, side: 'wallBasalt', pool: LAVA, sky: { zenith: [0.1, 0.04, 0.05], fog: [0.36, 0.15, 0.1], sun: [1.0, 0.55, 0.3], sunDir: [0.5, 0.35, 0.7] } },
+      { title: 'THE DRY DOCK', music: 'docks', score: ['anvil-rebuilt', 'relay-rebuilt', 'red-alarm'], floor: PLATE, side: 'wallRust', pool: WATER, sky: { zenith: [0.06, 0.1, 0.13], fog: [0.26, 0.34, 0.38], sun: [0.8, 0.85, 0.9], sunDir: [-0.5, 0.5, 0.6] } },
+      { title: 'THE CHOIR PIT', music: 'archive', score: ['void-rebuilt', 'ghost-signal', 'countdown'], floor: GRATE, side: 'wallVoid', pool: VENT, sky: { zenith: [0.07, 0.02, 0.1], fog: [0.26, 0.1, 0.32], sun: [0.95, 0.6, 1.0], sunDir: [0.1, 0.45, 0.9] } },
     ];
     // What a wave can hold: each type, its cost, and the first wave it comes in. A wave spends a budget that grows.
     const ARENA_FOES = [['drone', 1, 1], ['hunter', 1, 2], ['skimmer', 1.5, 2], ['warden', 2, 3], ['striker', 2.5, 4], ['miner', 2, 5], ['lancer', 2.5, 6], ['phantom', 3, 6], ['aegis', 3, 7], ['brood', 4, 8]];
@@ -6072,7 +6078,7 @@
           rooms.push(oval(Math.sin(a) * r, 100 + Math.cos(a) * r, size, size, theme.floor, BASE + height, undefined, { raise: true, side: theme.side, wobble: 1.5, grain: 9 }));
         }
       }
-      const def = { name: 'ARENA', title: theme.title, arena: true, music: theme.music, top: 52, tint: [1.5, 1.45, 1.4], start: [0, 12, 100 - ARENA_RADIUS + 18], yaw: 0, exit: [0, -400, 100, true], crowd: 1, fog: [120, 520, 0.85],
+      const def = { name: 'ARENA', title: theme.title, arena: true, music: theme.music, score: theme.score, top: 52, tint: [1.5, 1.45, 1.4], start: [0, 12, 100 - ARENA_RADIUS + 18], yaw: 0, exit: [0, -400, 100, true], crowd: 1, fog: [120, 520, 0.85],
         sky: { zenith: theme.sky.zenith, fog: theme.sky.fog, sun: theme.sky.sun, sunDir: theme.sky.sunDir.slice() },
         walls: { lower: [[theme.side, 1]], upper: [[theme.side, 1]] }, rooms, stairs: [], blocks: [], girders: [], gates: [], extras: {}, props: 0,
         objectives: [{ kind: 'survive', text: 'SURVIVE' }], zones: [{ name: theme.title, area: [-ARENA_RADIUS, 100 - ARENA_RADIUS, ARENA_RADIUS, 100 + ARENA_RADIUS] }] };
@@ -11152,7 +11158,7 @@
       if ((!section.hook || section.layered) && (section.arp || heat > 0.6) && !(section.arp === 'soft' && step % 2)) pluck(at, midi(chord.arp[ARP_ORDER[step]] + lift + 12), (section.arp === 'soft' || section.hook ? 0.05 : 0.08) * rich, track.wide ? (step % 2 ? 0.6 : -0.6) : 0);
       if (section.riser && barInPhrase === 6 && step === 0) riser(at, track.step * 32);
     }
-    // ---- Recorded sound: orchestral music and spoken lines, for the sectors that have them (`score`, `spoken` and `say`).
+    // ---- Recorded sound: the music (`score`), and spoken lines for the sectors that have them (`spoken` and `say`).
     // The files lie beside this page and are fetched when they are needed. A page opened from disk may not fetch, so the
     // download's copies are scripts instead (tools/itch/build.mjs makes them).
     const AUDIO_PATH = 'audio/', clips = new Map();
@@ -11192,34 +11198,47 @@
       deck.source = audioContext.createBufferSource(); deck.source.buffer = buffer; deck.source.connect(deck.gain);
       deck.began = audioContext.currentTime; deck.source.start(0, deck.from);
     }
-    // Recorded music plays its list round and round, holding only the piece that is on and the next. It gives way to the
-    // menu and boss themes and picks up again where it stopped.
-    const SCORE_VOLUME = 0.42, SCORE_TAIL = 2.2, score = { deck: newDeck(), list: null, k: 0, waiting: 0 };
-    const scoreList = () => menuOpen ? null : screenOpen ? (screenOpen === 'briefing' && level.score?.briefing) || null : (trackName === sectorTrack() && level.score?.flight) || null;
+    // Recorded music plays its list round and round, holding only the piece that is on and the next. The menus and boss fights
+    // have lists of their own; when one ends, the sector's picks up where it stopped (`rest` keeps its place).
+    const SCORE_VOLUME = 0.25, SCORE_TAIL = 2.2, score = { deck: newDeck(), list: null, k: 0, waiting: 0, rest: null };
+    const MENU_SCORE = ['last-light', 'nadir-rebuilt', 'ghost-signal'], BOSS_SCORE = ['boss-rebuilt', 'zero-margin', 'red-alarm'];
+    const SCORES = new Set([MENU_SCORE, BOSS_SCORE, ...LEVELS.map(def => def.score), ...ARENA_THEMES.map(theme => theme.score)].flat());
+    const scoreList = () => trackName === 'menu' ? MENU_SCORE : trackName === 'boss' ? BOSS_SCORE : teaser ? LEVELS[LEVELS.length - 1].score : level.score;
     // True while the recorded music has the floor; false leaves it to the synths, as when a file will not load.
     function playScore() {
       const list = scoreList();
       if (!list) { stopDeck(score.deck); return false; }
-      if (list !== score.list) { stopDeck(score.deck, 1.2); if (score.list) clips.delete(score.list[score.k % score.list.length]); Object.assign(score, { deck: newDeck(), list, k: 0, waiting: 0 }); }
+      if (list !== score.list) {
+        stopDeck(score.deck, 1.2);
+        if (score.list && score.list !== MENU_SCORE && score.list !== BOSS_SCORE) score.rest = { list: score.list, deck: score.deck, k: score.k };
+        const back = score.rest?.list === list ? score.rest : null;
+        Object.assign(score, { deck: back ? back.deck : newDeck(), list, k: back ? back.k : 0, waiting: 0 });
+      }
       const name = list[score.k % list.length], next = list[(score.k + 1) % list.length], ready = clip(name);
       if (ready.failed) { if (!list.every(other => clips.get(other)?.failed)) score.k++; return false; }
       if (!ready.buffer) { score.waiting ||= performance.now(); return performance.now() - score.waiting < 5000; }
       score.waiting = 0;
       runDeck(score.deck, ready.buffer, SCORE_VOLUME, musicBus);
-      const left = ready.buffer.duration - deckTime(score.deck);
-      clip(list === level.score.briefing && level.score.flight ? level.score.flight[0] : left < 20 ? next : name);
-      if (left < SCORE_TAIL) { score.deck = newDeck(); score.k++; if (next !== name) clips.delete(name); }
+      const left = ready.buffer.duration - deckTime(score.deck), keep = [name];
+      // What may be wanted at a moment's notice: the next piece, the sector's own, and the boss theme where there is a boss.
+      if (left < 20) keep.push(next);
+      if (list !== level.score && level.score) keep.push(score.rest?.list === level.score ? level.score[score.rest.k % level.score.length] : level.score[0]);
+      if (list === level.score && enemies.some(enemy => enemy.hp > 0 && ENEMY_TYPES[enemy.type].boss)) keep.push(BOSS_SCORE[0]);
+      for (const other of keep) clip(other);
+      for (const [other, held] of clips) if (SCORES.has(other) && !held.failed && !keep.includes(other)) clips.delete(other);
+      if (left < SCORE_TAIL) { score.deck = newDeck(); score.k++; }
       return true;
     }
     // Spoken lines queue up, one voice at a time, with their words on screen. `after` holds a line back for the noise of
     // whatever set it off. Each is said once, so a restart does not repeat it. A briefing still being read at launch goes on
-    // in flight, its captions a part at a time.
+    // in flight, its captions a part at a time. A line belongs to its goal: once that is done it is dropped if it has not begun,
+    // and cut off if the next goal has something to say.
     const VOICE_VOLUME = 0.75, voice = { deck: newDeck(), queue: [], said: new Set() };
     const captionBox = document.getElementById('captionBox'), voiceButton = document.getElementById('voiceButton');
     const talking = () => !!voice.deck.source, voiceVolume = () => option('voice') ** 2 * VOICE_VOLUME;
     function say(line, briefing = false) {
       if (!line || voice.said.has(line.clip)) return;
-      voice.said.add(line.clip); voice.queue.push({ ...line, briefing, due: time + (line.after || 0) });
+      voice.said.add(line.clip); voice.queue.push({ ...line, briefing, goal: objectiveIndex, due: time + (line.after || 0) });
       showVoice();
     }
     const wordsOf = (line) => line.text || line.parts.map(part => part[1]).join(' ');
@@ -11232,20 +11251,23 @@
     function carryVoice() { for (const line of voice.queue) line.briefing = false; showVoice(talking() ? voice.queue[0] : null, deckTime(voice.deck)); }
     // A line cut short by a restart may be said again.
     function hushVoice() { for (const line of voice.queue) voice.said.delete(line.clip); voice.queue.length = 0; stopDeck(voice.deck, 0.2); voice.deck = newDeck(); applyVolumes(); showVoice(); }
+    function nextLine() { const line = voice.queue.shift(); clips.delete(line.clip); stopDeck(voice.deck, 0.15); voice.deck = newDeck(); applyVolumes(); showVoice(); }
     function runVoice() {
       const line = voice.queue[0];
       if (!line) return;
+      if (line.goal < objectiveIndex && (!line.spoken || voice.queue.some(other => other.goal === objectiveIndex && time >= other.due))) { nextLine(); return; }
       if (destroyed || (line.briefing && !menuOpen && screenOpen !== 'briefing')) { hushVoice(); return; }
       if (line.briefing ? menuOpen : paused) { if (talking()) { stopDeck(voice.deck, 0.1); applyVolumes(); } return; }
       if (time < line.due) return;
       const ready = clip(line.clip);
       if (!ready.buffer && !ready.failed) return;
+      line.spoken = true;
       // Without its sound a line still shows, for as long as it takes to read.
       if (ready.failed) line.began ??= time;
       else if (!talking()) { runDeck(voice.deck, ready.buffer, voiceVolume(), audioContext.destination); applyVolumes(); }
       showVoice(line, ready.failed ? time - line.began : deckTime(voice.deck));
       if (ready.failed ? time > line.began + wordsOf(line).length / 14 || line.briefing : deckTime(voice.deck) >= ready.buffer.duration) {
-        voice.queue.shift(); clips.delete(line.clip); stopDeck(voice.deck, 0.05); voice.deck = newDeck(); applyVolumes(); showVoice();
+        nextLine();
       }
     }
     voiceButton.addEventListener('click', () => { if (voice.queue.length) hushVoice(); else { voice.said.delete(level.spoken?.clip); say(level.spoken, true); } });
@@ -11332,7 +11354,7 @@
       shots.length = 0; enemyShots.length = 0; fragments.length = 0; scraps.length = 0; freeze = 0; rigScope(); explosions.length = 0; particles.length = 0; impacts.length = 0; trails.length = 0; wakes.length = 0;
       Object.assign(rig, { heat: 0, kick: 0 }); settleRig();
       gameOverText.classList.remove('show'); pausedText.classList.remove('show');
-      hushVoice(); if (!level.score) { clips.clear(); score.list = null; stopDeck(score.deck); } bossBlast = null; resetMap(); secondTrack = false; setTrack(menuOpen || screenOpen ? 'menu' : sectorTrack());
+      hushVoice(); bossBlast = null; resetMap(); secondTrack = false; setTrack(menuOpen || screenOpen ? 'menu' : sectorTrack());
       sectorText.textContent = arena ? 'ARENA' : `${index + 1} / ${LEVELS.length}`; levelText.textContent = level.name;
       hullLost = 0;
       if (!arena && !preview) Object.assign(save.sectors[LEVELS[index].title] ||= {}, { weapon: weaponLevel, missiles: missileAmmo, launcher: launcherLevel }); if (!arena && !preview) { save.last = index; save.lastTitle = LEVELS[index].title; noteArsenal(); }
@@ -11658,7 +11680,7 @@
     randomArena.addEventListener('click', () => enterArena(Math.floor(Math.random() * 4294967296), null));
     const intro = document.getElementById('intro'), introButton = document.getElementById('introButton'), soundHint = document.getElementById('soundHint');
     const briefing = document.getElementById('briefing'), briefingTitle = document.getElementById('briefingTitle'), briefingText = document.getElementById('briefingText');
-    const briefingKicker = document.getElementById('briefingKicker'), episodeText = document.getElementById('episodeText');
+    const briefingKicker = document.getElementById('briefingKicker'), episodeText = document.getElementById('episodeText'), spokenText = document.getElementById('spokenText');
     const launchButton = document.getElementById('launchButton'), systemMap = document.getElementById('systemMap'), systemCtx = systemMap.getContext('2d');
     const BRIEFINGS = {
       'RELAY STATION': 'The Requiem crossed fourteen months of dark and now hides in the shadow of an outer moon, unseen. Your first target is the relay station on Delta-9, which passes the Choir\'s signals between their worlds. Shut down the relay control in its hub and the backup reactor in the coolant hall, destroy the mast relays on the antenna field, then climb to the uplink dish and kill its emitter, and they won\'t know what is hitting them for a while longer.',
@@ -11998,9 +12020,10 @@
       briefingTitle.textContent = `SECTOR ${levelIndex + 1} // ${level.name} ${level.title}`;
       // The first sector of an episode opens with a few lines on the episode as a whole.
       episodeText.hidden = levelIndex !== episode.from; episodeText.textContent = episode.intro;
-      briefingText.textContent = level.spoken ? `${level.spoken.who} // ${wordsOf(level.spoken)}` : BRIEFINGS[level.title] || '';
+      briefingText.textContent = BRIEFINGS[level.title] || '';
+      spokenText.hidden = !level.spoken; spokenText.textContent = level.spoken ? `${level.spoken.who} // ${wordsOf(level.spoken)}` : '';
       const locked = sectorLocked(levelIndex);
-      hushVoice(); voice.said.clear(); score.list = null; voiceButton.hidden = locked || !level.spoken;
+      hushVoice(); voice.said.clear(); voiceButton.hidden = locked || !level.spoken;
       if (!locked && level.spoken) { ensureAudio(); say(level.spoken, true); }
       launchButton.hidden = locked; paywall.hidden = !locked; licenseNote.textContent = '';
       briefing.classList.add('show'); (locked ? buyButton : launchButton).focus(); setTrack('menu');
@@ -15767,7 +15790,7 @@
       { style: 'position:fixed;left:8px;bottom:8px;z-index:99;font:12px monospace;color:#9fe;background:#000a;padding:4px 6px;white-space:pre;pointer-events:none' });
     // ?debug exposes the game state on window.radix, for testing sectors from the browser console.
     if (new URLSearchParams(location.search).has('debug'))
-      window.radix = { TRACKS, score, voice, clips, get audio() { return audioContext; },
+      window.radix = { TRACKS, score, voice, clips, runVoice, get audio() { return audioContext; },
         // For tools/playtest/shorts.mjs: send all sound into an offline context whose clock is the sim clock, so a
         // clip stepped frame by frame gets its shots, explosions and music exactly in sync. Returns the clock to advance.
         recordAudio(seconds) {

@@ -61,7 +61,7 @@
     .warp { position: absolute; inset: 0; background: radial-gradient(#f2fff8, #8dffc8 45%, #1a6a52); opacity: 0; }
     .caption { position: absolute; left: 50%; bottom: 262px; transform: translateX(-50%); width: max-content; max-width: min(620px, 88vw); padding: 8px 16px; background: #000b; border-left: 3px solid #75edff; color: #e6f7ff; font-size: 14px; line-height: 1.5; text-align: left; }
     .caption[hidden], .spoken[hidden] { display: none; }
-    .menu .spoken { color: #9fe8f7; }
+    .menu .brief.spoken { color: #9fe8f7; }
     .caption b { display: block; color: #75edff; font-size: 11px; letter-spacing: .2em; }
     .controls { position: absolute; left: 28px; right: 28px; bottom: 9px; color: #8a9ca6; font-size: 10px; line-height: 1.4; letter-spacing: .05em; text-align: center; white-space: nowrap; overflow: hidden; }
     .controls b { color: #e1faff; font-weight: normal; }
@@ -807,6 +807,7 @@
         const silos = [[60, 260], [160, 260], [60, 420], [160, 420]], pumps = [150, 330, 510];
         return {
           name: 'DELTA-9', title: 'LAUNCH SILOS', music: 'rivet', music2: 'acidbath', score: ['rivet-rebuilt', 'countdown', 'acidbath-rebuilt'], top: 100, roundBlocks: true, start: [0, 32, -24], yaw: 0, exit: [0, 31, 700, true],
+          spoken: { clip: 'silos-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "Dissonance, this field fuels their fighters and throws them into orbit. We're going to ground it."], [6.2, "To their sensors you're one of their own, so hold your fire and keep your distance. Fly over the tank farm, and we'll read their launch schedule."]] },
           since: 'episodes', canyon: true, crowd: 1, mask: true,
           brief: 'YOUR SIGNATURE IS THEIRS // HOLD FIRE, KEEP YOUR DISTANCE AND THEY WILL LET YOU PASS',
           sky: { zenith: [0.02, 0.06, 0.085], fog: [0.2, 0.22, 0.16], sun: [1.35, 1.12, 0.66], sunDir: [-0.5, 0.36, 0.75], fogGlow: [0.5, 0.38, 0.1], ambient: [0.38, 0.47, 0.5], bounce: [0.2, 0.2, 0.12],
@@ -868,13 +869,13 @@
             ['roofplant', -26, 46, 584, 0, 8 * WORLD_SCALE], ['roofplant', 24, 46, 606, 1.6, 8 * WORLD_SCALE], ['roofplant', 200, 34, 584, 0, 6 * WORLD_SCALE],
           ],
           objectives: [
-            { kind: 'scan', text: 'READ THE LAUNCH SCHEDULE OVER THE TANK FARM', at: [-36, 56, 246], radius: 22, hold: 7,
+            { kind: 'scan', text: 'READ THE LAUNCH SCHEDULE OVER THE TANK FARM', say: { clip: 'silos-2-scan', near: 75, who: 'DR. REYES', text: "That's the spot, inside the ring of lights. Hold still while I copy it." }, at: [-36, 56, 246], radius: 22, hold: 7,
               done: 'SCHEDULE COPIED // TONIGHT\'S FUEL COMES DOWN THE PIPELINE // BURN THE PUMPS' },
-            { kind: 'destroy', text: 'BLOW THE FUEL PUMPS TOGETHER', chain: 24, targets: pumps.map(z => ['core', -130, 27.7, z, 'FUEL PUMP']) },
-            { kind: 'destroy', text: 'DIVE INTO THE SILOS AND KILL THE RACKED FIGHTERS', targets: silos.map(([x, z]) => ['core', x + 10, -48.3, z, 'RACKED FIGHTER', Math.PI / 2]) },
-            { kind: 'gate', text: 'SHOOT THE LOCKS ON THE LAUNCH BUNKER', gate: 0 },
-            { kind: 'destroy', text: 'DESTROY THE LAUNCH CONTROL CORE', ward: 'lance', targets: [['core', 0, 21.7, 620, 'LAUNCH CONTROL']] },
-            { kind: 'exit', text: 'REACH THE LAUNCH GATE' },
+            { kind: 'destroy', text: 'BLOW THE FUEL PUMPS TOGETHER', say: { clip: 'silos-3-pumps', after: 2, who: 'HALVORSEN', text: "Got it. Tonight's fuel comes down that pipeline, through three pumps. Lose one and the others start it up again, so take all three, and be quick. Shooting will cost you the mask." }, chain: 24, targets: pumps.map(z => ['core', -130, 27.7, z, 'FUEL PUMP']) },
+            { kind: 'destroy', text: 'DIVE INTO THE SILOS AND KILL THE RACKED FIGHTERS', say: { clip: 'silos-4-dive', after: 2, who: 'HALVORSEN', text: "The fuel's cut. There's still a fighter racked at the bottom of each silo. Dive in and destroy all four. The vents will lift you back out." }, targets: silos.map(([x, z]) => ['core', x + 10, -48.3, z, 'RACKED FIGHTER', Math.PI / 2]) },
+            { kind: 'gate', text: 'SHOOT THE LOCKS ON THE LAUNCH BUNKER', say: { clip: 'silos-5-bunker', after: 2, who: 'HALVORSEN', text: "That's every fighter they had ready. Now the launch bunker, north of the silos. It's chained, so shoot the locks." }, gate: 0 },
+            { kind: 'destroy', text: 'DESTROY THE LAUNCH CONTROL CORE', say: { clip: 'silos-6-core', near: 75, who: 'DR. REYES', text: "Careful, that core has a gun of its own. When the red beam finds you, move." }, ward: 'lance', targets: [['core', 0, 21.7, 620, 'LAUNCH CONTROL']] },
+            { kind: 'exit', text: 'REACH THE LAUNCH GATE', say: { clip: 'silos-7-out', after: 2, who: 'HALVORSEN', text: "Nothing launches from here tonight. Go back out the door and round behind the bunker. The gate's under the big arch." } },
           ],
           zones: [
             { name: 'LANDING FIELD', area: [-60, -48, 60, 60], barrels: 4 },
@@ -897,6 +898,7 @@
         // towers in the yards, a filter room with great drums hung in it, and a barrel-roofed hall as tall as a cathedral. The
         // ducts and sheds between them stay square and low. When the fuel vats go up the hall burns, and its north wall goes out.
         name: 'DELTA-9', title: 'TOXIN REFINERY', music: 'acidbath', music2: 'toxin', score: ['acidbath-rebuilt', 'iron-stride', 'burn-rate'], top: 75, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 24, 700, true],
+        spoken: { clip: 'refinery-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "This is the refinery that fed those silos. It turns Delta-9's air into fuel, and every tank that burns is a fighter that never launches."], [8.95, "Start with the two vats in the main hall. It's straight ahead, past the settling basin, behind a chained door."]] },
         // The flare burns round the stack's lip.
         flames: [0, 1, 2, 3, 4, 5, 6, 7].map(k => [Math.cos(k * Math.PI / 4) * 22.6, 72, 644 + Math.sin(k * Math.PI / 4) * 22.6, 9]),
         sky: { zenith: [0.04, 0.06, 0.03], fog: [0.19, 0.23, 0.15], sun: [0.7, 0.75, 0.5], sunDir: [-0.3, 0.45, 0.8] },
@@ -1003,9 +1005,9 @@
           { kind: 'ring', at: [0, 70, 644], axis: [0, 1, 0], radius: 23.8, inner: 21.5, length: 2.5, speed: 0, materials: ['reactor', 'reactor', 'reactor'] },
         ],
         objectives: [
-          { kind: 'destroy', text: 'BURN THE FUEL VATS IN THE REFINERY HALL', ward: 'vent', blows: 9, done: 'THE HALL IS BURNING // ITS NORTH WALL IS GONE', targets: [['core', -40, -9.3, 280, 'FUEL VAT'], ['core', 40, -9.3, 280, 'FUEL VAT']] },
-          { kind: 'destroy', text: 'DESTROY THE SCRUBBER CORES', ward: 'lance', targets: [['core', -80, 8.7, 560, 'SCRUBBER CORE', 0.3], ['core', 88, 20.7, 572, 'SCRUBBER CORE', -0.3]] },
-          { kind: 'exit', text: 'RIDE THE FLARE STACK UP TO THE GATE' },
+          { kind: 'destroy', text: 'BURN THE FUEL VATS IN THE REFINERY HALL', say: { clip: 'refinery-2-vats', near: 55, who: 'DR. REYES', text: "Those vats seal themselves shut, but they have to vent. When one lights up, hit it." }, ward: 'vent', blows: 9, done: 'THE HALL IS BURNING // ITS NORTH WALL IS GONE', targets: [['core', -40, -9.3, 280, 'FUEL VAT'], ['core', 40, -9.3, 280, 'FUEL VAT']] },
+          { kind: 'destroy', text: 'DESTROY THE SCRUBBER CORES', say: [{ clip: 'refinery-3-breach', after: 2.5, who: 'HALVORSEN', text: "The hall's burning, and the north wall's gone. Get out through the gap, and keep north past the outflow pool. There are two scrubber cores in the yard beyond." }, { clip: 'refinery-4-guns', near: 85, who: 'DR. REYES', text: "They've put guns on the scrubbers. If a red beam touches you, don't stay to admire it." }], ward: 'lance', targets: [['core', -80, 8.7, 560, 'SCRUBBER CORE', 0.3], ['core', 88, 20.7, 572, 'SCRUBBER CORE', -0.3]] },
+          { kind: 'exit', text: 'RIDE THE FLARE STACK UP TO THE GATE', say: { clip: 'refinery-5-stack', after: 2.5, who: 'HALVORSEN', text: "That's the last of it. Now the flare stack, at the north end of the yard. Shoot the locks, get inside, and let the heat carry you up to the gate." } },
         ],
         zones: [
           { name: 'RECEIVING BAY', area: [-24, -32, 24, 32], barrels: 4 },
@@ -1037,6 +1039,7 @@
         // caves running under it, and a research compound to the west. The caves are carved out of the ridge, which runs on over
         // them unbroken. The pylons stand on crystal pillars among the shards.
         name: 'EPSILON-5B', title: 'GLACIER MOON', music: 'ascent', music2: 'glacier', score: ['ghost-signal', 'nadir-rebuilt', 'last-light'], top: 80, width: 256, start: [0, -4, -24], yaw: 0, exit: [0, 0, 722, true], since: 'six',
+        spoken: { clip: 'glacier-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "That's Epsilon-5 overhead. Thousands of fighters are asleep in its vaults, and the cold that keeps them comes from this moon."], [7.8, "Four cryo pylons stand out on the ice, under yellow beams. Shatter all of them."]] },
         moon: { radius: 1500 }, roof: 'floorPlate',
         sky: { zenith: [0.0, 0.012, 0.035], fog: [0.05, 0.09, 0.15], sun: [1.15, 1.2, 1.35], sunDir: [0.55, 0.3, 0.6], fogGlow: [0.1, 0.16, 0.22], ambient: [0.3, 0.46, 0.68], bounce: [0.12, 0.2, 0.3],
           nebula: { a: [0.02, 0.12, 0.3], b: [0.12, 0.52, 0.5], glow: [0.75, 0.92, 1.0], strength: 0.5, dust: 0.8, cities: 1, planet: [-0.38, 0.36, 0.82, 0.36] },
@@ -1083,13 +1086,13 @@
         extras: {},
         objectives: [
           { kind: 'destroy', text: 'SHATTER THE CRYO PYLONS', ward: 'lance', targets: [['core', -148, BASE + 32, 144, 'CRYO PYLON'], ['core', 320, BASE + 20, 112, 'CRYO PYLON'], ['core', -384, BASE + 32, 240, 'CRYO PYLON'], ['core', 428, BASE + 44, 460, 'CRYO PYLON']] },
-          { kind: 'reach', text: 'ENTER THE ICE CAVES', at: [184, BASE + 6, 344], radius: 16 },
-          { kind: 'destroy', text: 'DESTROY THE COOLANT PUMPS', ward: 'vent', targets: [['core', 188, BASE + 1.7, 324, 'COOLANT PUMP'], ['core', 220, BASE + 1.7, 372, 'COOLANT PUMP'], ['core', 204, BASE + 1.7, 408, 'COOLANT PUMP']] },
-          { kind: 'gate', text: 'BREAK INTO THE RESEARCH BASE', gate: 0 },
-          { kind: 'destroy', text: 'DESTROY THE CORE SAMPLES', targets: [['core', -300, BASE + 1.7, 496, 'CORE SAMPLE'], ['core', -220, BASE + 1.7, 496, 'CORE SAMPLE'], ['core', -260, BASE + 1.7, 444, 'CORE SAMPLE']] },
-          { kind: 'destroy', text: 'DESTROY THE COLD KEEPER', dormant: true, targets: [['keeper', 0, BASE + 30, 640, 'COLD KEEPER']],
+          { kind: 'reach', text: 'ENTER THE ICE CAVES', say: { clip: 'glacier-2-caves', after: 2.5, who: 'HALVORSEN', text: "All four are down, but something's still pumping cold from under the big ridge. There's a cave in the side of it. Get in there." }, at: [184, BASE + 6, 344], radius: 16 },
+          { kind: 'destroy', text: 'DESTROY THE COOLANT PUMPS', say: { clip: 'glacier-3-pumps', after: 1, who: 'DR. REYES', text: "There, three coolant pumps. They seal up like the refinery vats did. Wait for the glow." }, ward: 'vent', targets: [['core', 188, BASE + 1.7, 324, 'COOLANT PUMP'], ['core', 220, BASE + 1.7, 372, 'COOLANT PUMP'], ['core', 204, BASE + 1.7, 408, 'COOLANT PUMP']] },
+          { kind: 'gate', text: 'BREAK INTO THE RESEARCH BASE', say: { clip: 'glacier-4-base', after: 2.5, who: 'HALVORSEN', text: "The pumps have stopped. Now the research base, out to the west. They've been drilling into this moon's core. Shoot the locks on the south door." }, gate: 0 },
+          { kind: 'destroy', text: 'DESTROY THE CORE SAMPLES', say: { clip: 'glacier-5-samples', near: 42, who: 'HALVORSEN', text: "Three core samples. One's in here, and there's one in each room at the back. Leave them nothing." }, targets: [['core', -300, BASE + 1.7, 496, 'CORE SAMPLE'], ['core', -220, BASE + 1.7, 496, 'CORE SAMPLE'], ['core', -260, BASE + 1.7, 444, 'CORE SAMPLE']] },
+          { kind: 'destroy', text: 'DESTROY THE COLD KEEPER', say: { clip: 'glacier-6-keeper', after: 3, who: 'HALVORSEN', text: "Dissonance, something just woke up by the launch gate, and it's big. It's seen you. Don't let it leave with our name." }, dormant: true, targets: [['keeper', 0, BASE + 30, 640, 'COLD KEEPER']],
             start: 'THE COLD IS FAILING // SOMETHING FROZEN BY THE LAUNCH GATE IS WAKING UP', done: 'THE KEEPER IS DEAD // ON EPSILON-5 THE VAULTS ARE GETTING WARMER' },
-          { kind: 'exit', text: 'REACH THE LAUNCH GATE' },
+          { kind: 'exit', text: 'REACH THE LAUNCH GATE', say: { clip: 'glacier-7-out', after: 2.5, who: 'HALVORSEN', text: "It's down, and the vaults on Epsilon-5 are getting warmer. Take the gate, under the arch. We've got sleepers to visit." } },
         ],
         // The research base's instruments: a console beside each core sample.
         dressing: [

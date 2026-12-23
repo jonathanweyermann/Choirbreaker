@@ -11376,10 +11376,11 @@
     // Progress is kept in localStorage: the difficulty, the last sector flown, and the loadout each reached sector was entered with.
     const SAVE_KEY = 'radix-beyond-the-void';
     const save = (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; } })();
-    // Options are kept only where they differ from these, which keeps save codes short. Mouse pitch was always inverted before
-    // it was an option, so pilots from then keep it that way.
-    const OPTIONS = { music: 1, effects: 1, voice: 1, mouse: 1, stick: 1, shake: 1, invertMouse: false, invertStick: false, view: 'nose' };
-    if (!save.options || typeof save.options !== 'object') save.options = Object.keys(save).length ? { invertMouse: true } : {};
+    // Options are kept only where they differ from these, which keeps save codes short. Older saves were given inverted mouse
+    // pitch without being asked, so theirs goes back to normal once (`eased` remembers that); after that it stays as chosen.
+    const OPTIONS = { music: 1, effects: 1, voice: 1, mouse: 1, stick: 1, shake: 1, invertMouse: false, invertStick: false, autoLevel: true, view: 'cockpit' };
+    if (!save.options || typeof save.options !== 'object') save.options = {};
+    if (!save.eased) { delete save.options.invertMouse; save.eased = 1; }
     const option = (name) => typeof save.options[name] === typeof OPTIONS[name] ? save.options[name] : OPTIONS[name];
     // Where the ship is flown from: the nose, the pilot's seat, or behind the ship.
     const VIEWS = { nose: 'NOSE', cockpit: 'COCKPIT', chase: 'CHASE' };
@@ -12120,12 +12121,12 @@
       input.addEventListener('input', () => { setOption(name, Math.round(input.value * 100) / 100); show(); changed(); });
       row.append(text, input, value); document.getElementById(parent).append(row); showOptions.push(show);
     }
-    function toggle(name, label, className = '') {
+    function toggle(name, label, className = '', on = 'INVERTED', off = 'NORMAL') {
       const button = document.createElement('button');
       button.className = className;
       button.addEventListener('click', () => { setOption(name, !option(name)); showAllOptions(); });
       document.getElementById('pitchOptions').append(button);
-      showOptions.push(() => { button.textContent = `${label}: ${option(name) ? 'INVERTED' : 'NORMAL'}`; });
+      showOptions.push(() => { button.textContent = `${label}: ${option(name) ? on : off}`; });
     }
     slider('soundOptions', 'music', 'MUSIC', 0, 1, applyVolumes);
     let sampleAt = 0;
@@ -12140,7 +12141,7 @@
     const viewChoice = document.createElement('button');
     viewChoice.addEventListener('click', () => { nextView(); showAllOptions(); });
     document.getElementById('pitchOptions').append(viewChoice); showOptions.push(() => { viewChoice.textContent = `VIEW: ${VIEWS[viewMode()]}`; showView(); });
-    toggle('invertMouse', 'MOUSE PITCH', 'for-mouse'); toggle('invertStick', 'GAMEPAD PITCH');
+    toggle('invertMouse', 'MOUSE PITCH', 'for-mouse'); toggle('invertStick', 'GAMEPAD PITCH'); toggle('autoLevel', 'AUTO LEVEL', 'for-mouse', 'ON', 'OFF');
     for (const [action, [label]] of Object.entries(ACTIONS)) {
       const button = document.createElement('button'), key = document.createElement('b');
       button.append(label, key); button.dataset.action = action;
@@ -15680,7 +15681,9 @@
       // With the touch stick centred vertically, the nose eases back to level so small drifts don't add up.
       if (touchMode && touch.steerY === 0 && climb === 0) ship.pitch -= ship.pitch * Math.min(1, dt * 0.9);
       ship.roll += bank * dt * 1.4;
-      // The ship keeps the tilt it is given. Only on touch, which has no roll buttons, does it bank into turns and level out.
+      // Once nobody is rolling it, the ship slowly levels out, unless AUTO LEVEL is off. On touch, which has no roll buttons, it
+      // also banks into turns.
+      if (!touchMode && !bank && option('autoLevel')) ship.roll -= clamp(ship.roll * 0.9, -0.4, 0.4) * dt;
       if (touchMode) ship.roll += (-(turn * 0.35 + slideX * 0.2) - ship.roll) * Math.min(1, dt * 0.7);
       ship.roll -= Math.PI * 2 * Math.round(ship.roll / (Math.PI * 2));
       const reverseLimit = ranks.reverse ? -45 * stat('reverse', 'speed') : 0;

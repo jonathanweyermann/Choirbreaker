@@ -271,7 +271,7 @@ The guns, missiles and explosions are worked out sample by sample when the sound
 
 ### Recorded music and voices
 
-Sector 1 plays orchestral pieces and has a voice cast: Captain Halvorsen reads the briefing and calls in when the relay control goes down, the deck chief has a word about the locked dish stair, and Dr. Reyes warns about the uplink's turning shield. Radio lines show their words on screen, music and effects drop while someone talks, a line is said once however often you restart, and VOICES in OPTIONS sets their volume.
+Sector 1 plays orchestral pieces and has a voice cast: Captain Halvorsen reads the briefing and calls in when the relay control goes down, the deck chief has a word about the locked dish stair, and Dr. Reyes warns about the uplink's turning shield. A briefing still being read at launch carries on in flight. Lines show their words on screen, music and effects drop while someone talks, a line is said once however often you restart, and VOICES in OPTIONS sets their volume.
 
 The MP3s are in `play/audio/`, fetched only when a sector needs them. A level's `score` lists its music, `spoken` is its briefing and a goal's `say` is the radio line as it begins. If a file will not load, the synthesized tracks play instead and the words still show. `tools/itch/build.mjs` puts the files in both itch builds, as scripts in the download, because a page opened from disk may not fetch.
 

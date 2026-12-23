@@ -581,7 +581,7 @@
     //   vents: floor material whose updraft lifts the ship; lasers: timed beam grids [x0, z0, x1, z1, bottom, top, period, offset]
     //   music: the sector's track
     //   score: recorded music to play instead, as lists of files in play/audio: `briefing` and `flight`
-    //   spoken: the briefing's voice (a clip, who speaks and the words); a goal's `say` is the same, over the radio as it begins
+    //   spoken: the briefing's voice (a clip, who speaks and the words, in `parts` that each start at a second of the clip); a goal's `say` is the same, over the radio as it begins
     const FLOOR_MATERIALS = ['floorPlate', 'floorGrate', 'floorPad', 'floorFoundry', 'floorSludge', 'floorLava', 'floorIce', 'floorHive', 'floorWater', 'floorVent', 'floorVoid', 'floorMoon', 'floorGrass', 'floorSand', 'floorCave'];
     const PLATE = 0, GRATE = 1, PAD = 2, SLAG = 3, SLUDGE = 4, LAVA = 5, ICE = 6, HIVE = 7, WATER = 8, VENT = 9, VOID = 10, MOON = 11, GRASS = 12, SAND = 13, CAVE = 14;
     const BULKHEAD = 1, COLUMN = 2, REACTOR = 3, CRYSTAL = 4, SKY = undefined;
@@ -649,7 +649,7 @@
         // alarms on; killing that one blows the coolant hall's wall out onto the station's roof, a way round to the uplink court.
         name: 'DELTA-9', title: 'RELAY STATION', music: 'relay', music2: 'press',
         score: { briefing: ['the-silence'], flight: ['long-orbit', 'scramble', 'forty-thousand', 'requiem-under-way'] },
-        spoken: { clip: 'relay-halvorsen-briefing', who: 'CAPTAIN HALVORSEN', text: "Dissonance, this is Halvorsen. Fourteen months we've kept our mouths shut to get here. I'd like to keep it that way. That station is how they talk to each other, and right now, nobody on it knows you exist. Go in. Put the lights out. And don't stop at the first switch. Anything that hums, I want quiet. Then climb, and take its voice. They needed forty hours for Earth. Let's see what one pilot can do before breakfast." },
+        spoken: { clip: 'relay-halvorsen-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "Dissonance, this is Halvorsen. Fourteen months we've kept our mouths shut to get here. I'd like to keep it that way."], [7.6, "That station is how they talk to each other, and right now, nobody on it knows you exist."], [13.5, "Go in. Put the lights out. And don't stop at the first switch."], [18, "Anything that hums, I want quiet. Then climb, and take its voice."], [23.5, "They needed forty hours for Earth. Let's see what one pilot can do before breakfast."]] },
         top: 64, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 16, 680, true],
         sky: { zenith: [0.02, 0.03, 0.06], fog: [0.17, 0.19, 0.23], sun: [0.6, 0.55, 0.5], sunDir: [0.4, 0.5, 0.75] },
         walls: { lower: [['wallComputer', 0.4], ['wallLower', 0.3], ['wallVent', 0.15], ['wallDoor', 0.15]], upper: [['wallUpper', 0.8], ['wallWindows', 0.2]] },
@@ -11212,7 +11212,8 @@
       return true;
     }
     // Spoken lines queue up, one voice at a time, with their words on screen. `after` holds a line back for the noise of
-    // whatever set it off. Each is said once, so a restart does not repeat it.
+    // whatever set it off. Each is said once, so a restart does not repeat it. A briefing still being read at launch goes on
+    // in flight, its captions a part at a time.
     const VOICE_VOLUME = 0.75, voice = { deck: newDeck(), queue: [], said: new Set() };
     const captionBox = document.getElementById('captionBox'), voiceButton = document.getElementById('voiceButton');
     const talking = () => !!voice.deck.source, voiceVolume = () => option('voice') ** 2 * VOICE_VOLUME;
@@ -11221,11 +11222,14 @@
       voice.said.add(line.clip); voice.queue.push({ ...line, briefing, due: time + (line.after || 0) });
       showVoice();
     }
-    function showVoice(line = null) {
+    const wordsOf = (line) => line.text || line.parts.map(part => part[1]).join(' ');
+    const captionOf = (line, at) => line.text || line.parts.findLast(([from]) => from <= Math.max(0, at))[1];
+    function showVoice(line = null, at = 0) {
       captionBox.hidden = !line || line.briefing;
-      if (line) { captionBox.firstChild.textContent = line.who; captionBox.lastChild.textContent = line.text; }
+      if (line) { captionBox.firstChild.textContent = line.who; setText(captionBox.lastChild, captionOf(line, at)); }
       voiceButton.textContent = voice.queue.some(other => other.briefing) ? 'STOP VOICE' : 'PLAY VOICE';
     }
+    function carryVoice() { for (const line of voice.queue) line.briefing = false; showVoice(talking() ? voice.queue[0] : null, deckTime(voice.deck)); }
     // A line cut short by a restart may be said again.
     function hushVoice() { for (const line of voice.queue) voice.said.delete(line.clip); voice.queue.length = 0; stopDeck(voice.deck, 0.2); voice.deck = newDeck(); applyVolumes(); showVoice(); }
     function runVoice() {
@@ -11237,10 +11241,10 @@
       const ready = clip(line.clip);
       if (!ready.buffer && !ready.failed) return;
       // Without its sound a line still shows, for as long as it takes to read.
-      if (ready.failed) line.until ??= time + line.text.length / 14;
-      else if (!talking()) { runDeck(voice.deck, ready.buffer, voiceVolume(), audioContext.destination); applyVolumes(); showVoice(line); }
-      if (ready.failed && captionBox.hidden) showVoice(line);
-      if (ready.failed ? time > line.until || line.briefing : deckTime(voice.deck) >= ready.buffer.duration) {
+      if (ready.failed) line.began ??= time;
+      else if (!talking()) { runDeck(voice.deck, ready.buffer, voiceVolume(), audioContext.destination); applyVolumes(); }
+      showVoice(line, ready.failed ? time - line.began : deckTime(voice.deck));
+      if (ready.failed ? time > line.began + wordsOf(line).length / 14 || line.briefing : deckTime(voice.deck) >= ready.buffer.duration) {
         voice.queue.shift(); clips.delete(line.clip); stopDeck(voice.deck, 0.05); voice.deck = newDeck(); applyVolumes(); showVoice();
       }
     }
@@ -11994,7 +11998,7 @@
       briefingTitle.textContent = `SECTOR ${levelIndex + 1} // ${level.name} ${level.title}`;
       // The first sector of an episode opens with a few lines on the episode as a whole.
       episodeText.hidden = levelIndex !== episode.from; episodeText.textContent = episode.intro;
-      briefingText.textContent = level.spoken ? `${level.spoken.who} // ${level.spoken.text}` : BRIEFINGS[level.title] || '';
+      briefingText.textContent = level.spoken ? `${level.spoken.who} // ${wordsOf(level.spoken)}` : BRIEFINGS[level.title] || '';
       const locked = sectorLocked(levelIndex);
       hushVoice(); voice.said.clear(); score.list = null; voiceButton.hidden = locked || !level.spoken;
       if (!locked && level.spoken) { ensureAudio(); say(level.spoken, true); }
@@ -12051,7 +12055,7 @@
     licenseInput.addEventListener('keydown', (event) => { event.stopPropagation(); if (event.key === 'Enter') unlock(); });
     function launch() {
       if (screenOpen !== 'briefing' || sectorLocked(levelIndex)) return;
-      screenOpen = null; briefing.classList.remove('show'); hushVoice();
+      screenOpen = null; briefing.classList.remove('show'); carryVoice();
       started = true; paused = false; lastTime = performance.now();
       ensureAudio(); setTrack(sectorTrack());
       try { const request = canvas.requestPointerLock(); if (request && request.catch) request.catch(() => {}); } catch { /* click the view to capture the mouse */ }

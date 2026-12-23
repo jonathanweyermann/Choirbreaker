@@ -38,6 +38,7 @@
     .cockpit .speed .meter { height: 8px; }
     .status { position: absolute; top: 30%; left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw; text-align: center; line-height: 1.5; color: #ffd18a; font-size: 14px; font-weight: bold; letter-spacing: .22em; opacity: 0; background: #000b; padding: 5px 14px; border-radius: 3px; text-shadow: 0 0 4px #000, 0 0 10px #ffb34a55; }
     body.touch .status { font-size: 12px; letter-spacing: .14em; }
+    body.touch .caption { bottom: 128px; max-width: 54vw; font-size: 12px; line-height: 1.35; padding: 5px 10px; }
     .shield-flash { position: absolute; inset: 0; background: radial-gradient(transparent 50%,#4fa8ff77); opacity: 0; }
     .warning { position: absolute; top: 22%; left: 50%; transform: translateX(-50%); color: #ff6a5a; font-size: 13px; letter-spacing: .3em; opacity: 0; }
     .damage-flash { position: absolute; inset: 0; background: radial-gradient(#ff301e30, #ff301e44 45%, #e8301ebb); opacity: 0; }
@@ -57,6 +58,9 @@
     .touch-ui > .power-buttons { left: 50%; top: 64px; transform: translateX(-50%); display: flex; gap: 6px; pointer-events: none; }
     .power-buttons .tbutton { position: static; pointer-events: auto; touch-action: none; width: 46px; }
     .warp { position: absolute; inset: 0; background: radial-gradient(#f2fff8, #8dffc8 45%, #1a6a52); opacity: 0; }
+    .caption { position: absolute; left: 50%; bottom: 262px; transform: translateX(-50%); width: max-content; max-width: min(620px, 88vw); padding: 8px 16px; background: #000b; border-left: 3px solid #75edff; color: #e6f7ff; font-size: 14px; line-height: 1.5; text-align: left; }
+    .caption[hidden] { display: none; }
+    .caption b { display: block; color: #75edff; font-size: 11px; letter-spacing: .2em; }
     .controls { position: absolute; left: 28px; right: 28px; bottom: 9px; color: #8a9ca6; font-size: 10px; line-height: 1.4; letter-spacing: .05em; text-align: center; white-space: nowrap; overflow: hidden; }
     .controls b { color: #e1faff; font-weight: normal; }
     .speed { width: 160px; flex: 0 0 160px; text-align: right; color: #6fe7fa; font-size: 10px; letter-spacing: .2em; }
@@ -237,6 +241,7 @@
     <div class="impact" id="impactText">HULL IMPACT</div>
     <div class="status" id="statusText">TARGET HIT</div>
     <div class="gameover" id="gameOverText">SHIP DESTROYED<small>PRESS R TO RESTART</small></div>
+    <div class="caption" id="captionBox" hidden><b></b><span></span></div>
     <div class="powers" id="powerBar"></div>
     <div class="cockpit">
       <div class="panel"><div class="panel-title" id="weaponTitle">NEUTRON CANNON</div><div class="panel-row"><span>SECTOR</span><strong id="sectorText">1 / 4</strong></div><div class="panel-row"><span>WEAPON</span><strong id="cannonText">MK I</strong></div><div class="panel-row"><span>MISSILES</span><strong id="missileText">0</strong></div><div class="panel-row"><span>BARRELS</span><strong id="barrelText">0 / 0</strong></div><div class="panel-row"><span>HOSTILES</span><strong id="killText">0 / 0</strong></div><div class="panel-row"><span>MUSIC</span><strong id="musicText">ON</strong></div></div>
@@ -342,7 +347,7 @@
       <p class="brief episode-intro" id="episodeText" hidden></p>
       <canvas id="systemMap" aria-label="Map of the Nadir system"></canvas>
       <p class="brief" id="briefingText"></p>
-      <div class="row" style="margin-top: 16px"><button class="primary" id="launchButton">LAUNCH</button></div>
+      <div class="row" style="margin-top: 16px"><button class="primary" id="launchButton">LAUNCH</button><button id="voiceButton" hidden>STOP VOICE</button></div>
       <div class="paywall" id="paywall" hidden>
         <p class="brief"><b>The free flight ends here.</b> Sectors 5 to 36, the rest of Episode I, The Crown and Into the Void, are in the full game: thirty-two more sectors, six more bosses and the endless arena, for a one-time $7.99.</p>
         <div class="row"><a class="primary buy" id="buyButton" target="_blank" rel="noopener">GET THE FULL GAME // $7.99</a></div>
@@ -575,6 +580,8 @@
     //     STRUCTURES, solid part by part. A height of null stands it on the ground there; clad() lines a block's walls with ribs
     //   vents: floor material whose updraft lifts the ship; lasers: timed beam grids [x0, z0, x1, z1, bottom, top, period, offset]
     //   music: the sector's track
+    //   score: recorded music to play instead, as lists of files in play/audio: `briefing` and `flight`
+    //   spoken: the briefing's voice (a clip, who speaks and the words); a goal's `say` is the same, over the radio as it begins
     const FLOOR_MATERIALS = ['floorPlate', 'floorGrate', 'floorPad', 'floorFoundry', 'floorSludge', 'floorLava', 'floorIce', 'floorHive', 'floorWater', 'floorVent', 'floorVoid', 'floorMoon', 'floorGrass', 'floorSand', 'floorCave'];
     const PLATE = 0, GRATE = 1, PAD = 2, SLAG = 3, SLUDGE = 4, LAVA = 5, ICE = 6, HIVE = 7, WATER = 8, VENT = 9, VOID = 10, MOON = 11, GRASS = 12, SAND = 13, CAVE = 14;
     const BULKHEAD = 1, COLUMN = 2, REACTOR = 3, CRYSTAL = 4, SKY = undefined;
@@ -640,7 +647,10 @@
         // The control hub is a deep drum open to the sky at its crown, the uplink a real dish, and the masts of the antenna field are
         // round. Tight corridors join the tall rooms. Killing the relay control puts the station on its last reactor, with the
         // alarms on; killing that one blows the coolant hall's wall out onto the station's roof, a way round to the uplink court.
-        name: 'DELTA-9', title: 'RELAY STATION', music: 'relay', music2: 'press', top: 64, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 16, 680, true],
+        name: 'DELTA-9', title: 'RELAY STATION', music: 'relay', music2: 'press',
+        score: { briefing: ['the-silence'], flight: ['long-orbit', 'scramble', 'forty-thousand', 'requiem-under-way'] },
+        spoken: { clip: 'relay-halvorsen-briefing', who: 'CAPTAIN HALVORSEN', text: "Dissonance, this is Halvorsen. Fourteen months we've kept our mouths shut to get here. I'd like to keep it that way. That station is how they talk to each other, and right now, nobody on it knows you exist. Go in. Put the lights out. And don't stop at the first switch. Anything that hums, I want quiet. Then climb, and take its voice. They needed forty hours for Earth. Let's see what one pilot can do before breakfast." },
+        top: 64, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 16, 680, true],
         sky: { zenith: [0.02, 0.03, 0.06], fog: [0.17, 0.19, 0.23], sun: [0.6, 0.55, 0.5], sunDir: [0.4, 0.5, 0.75] },
         walls: { lower: [['wallComputer', 0.4], ['wallLower', 0.3], ['wallVent', 0.15], ['wallDoor', 0.15]], upper: [['wallUpper', 0.8], ['wallWindows', 0.2]] },
         rooms: [
@@ -754,10 +764,10 @@
         objectives: [
           // Machine targets stand on their floors: each look's base sits 1.7 design units below its centre.
           { kind: 'destroy', text: 'SHUT DOWN THE RELAY CONTROL', targets: [['core', 0, -3.3, 140, 'RELAY CONTROL']], done: 'MAIN POWER IS DOWN // THE STATION IS RUNNING ON ITS BACKUP REACTOR' },
-          { kind: 'destroy', text: 'DESTROY THE BACKUP REACTOR', targets: [['core', 180, 14.7, 312, 'BACKUP REACTOR', -1.6]], blows: 8, done: 'THE COOLANT HALL IS OPEN TO SPACE // CROSS THE ROOF TO THE UPLINK COURT' },
+          { kind: 'destroy', text: 'DESTROY THE BACKUP REACTOR', say: { clip: 'relay-halvorsen-second-heart', after: 2.5, who: 'HALVORSEN', text: "Lights are out, and they're still talking. So it has a second heart. Somewhere cold. Go and find it." }, targets: [['core', 180, 14.7, 312, 'BACKUP REACTOR', -1.6]], blows: 8, done: 'THE COOLANT HALL IS OPEN TO SPACE // CROSS THE ROOF TO THE UPLINK COURT' },
           { kind: 'destroy', text: 'DESTROY THE MAST RELAYS', targets: [['core', -92, 10.7, 536, 'MAST RELAY', 2.2], ['core', 96, 18.7, 576, 'MAST RELAY', -1.2], ['core', 0, 2.7, 520, 'MAST RELAY', Math.PI]] },
-          { kind: 'gate', text: 'SHOOT THE LOCKS ON THE DISH STAIR', gate: 6 },
-          { kind: 'destroy', text: 'DESTROY THE UPLINK EMITTER', ward: 'ring', targets: [['core', 0, -1.3, 660, 'UPLINK EMITTER']] },
+          { kind: 'gate', text: 'SHOOT THE LOCKS ON THE DISH STAIR', gate: 6, say: { clip: 'relay-chief-stair', after: 2, who: 'DECK CHIEF', text: 'Stairs are locked? Oh, no. If only somebody had bolted a cannon to your ship.' } },
+          { kind: 'destroy', text: 'DESTROY THE UPLINK EMITTER', ward: 'ring', say: { clip: 'relay-reyes-shield', after: 2, who: 'DR. REYES', text: "Huh. There's something turning around that dish. A shield, with a gap in it. Don't chase the gap. Hold still, and let it come to you." }, targets: [['core', 0, -1.3, 660, 'UPLINK EMITTER']] },
           { kind: 'exit', text: 'REACH THE GATE ON THE DISH' },
         ],
         lasers: [[-24, 344, 24, 344, -10, 6, 4, 0], [160, 400, 176, 400, -10.4, 5, 4, 1]],
@@ -5339,7 +5349,7 @@
       const goal = objectives[objectiveIndex];
       goalSince = sectorTime;
       if (!goal || goal.begun) return;
-      goal.begun = true;
+      goal.begun = true; say(goal.say);
       if (goal.kind === 'chase') for (const enemy of goal.enemies) sendCourier(enemy, goal);
       if (goal.how === 'cell') goal.cells = goal.cradles.map(at => ({ at, state: 'rest', hp: CELL_HITS, hit: 0 }));
       if (goal.dormant) for (const enemy of goal.enemies) if (enemy.hp > 0) { enemy.dormant = false; enemy.active = true; enemy.cooldown = 3; sparks(enemy.position, 40, [0.6, 0.9, 1.0], 22); }
@@ -10449,10 +10459,11 @@
       if (audioContext.state === 'suspended') audioContext.resume();
     }
     // Sliders are squared, so half way sounds about half as loud.
-    const musicVolume = () => musicOn ? option('music') ** 2 : 0;
+    const musicVolume = () => musicOn ? option('music') ** 2 * (talking() ? 0.4 : 1) : 0, effectsVolume = () => option('effects') ** 2 * (talking() ? 0.6 : 1);
     function applyVolumes() {
       if (!musicBus) return;
-      musicBus.gain.setValueAtTime(musicVolume(), audioContext.currentTime); effectsBus.gain.setValueAtTime(option('effects') ** 2, audioContext.currentTime);
+      musicBus.gain.setTargetAtTime(musicVolume(), audioContext.currentTime, 0.06); effectsBus.gain.setTargetAtTime(effectsVolume(), audioContext.currentTime, 0.06);
+      if (talking()) voice.deck.gain.gain.setTargetAtTime(voiceVolume(), audioContext.currentTime, 0.03);
     }
     function wireMusic() {
       musicBus = audioContext.createGain();
@@ -10471,7 +10482,7 @@
       }
       hush.type = 'lowpass'; hush.frequency.value = 2600; blastEcho = audioContext.createGain(); blastEcho.connect(hush); hush.connect(hall); hall.connect(effectsBus);
       forgeSounds();
-      musicBus.gain.value = musicVolume(); effectsBus.gain.value = option('effects') ** 2;
+      musicBus.gain.value = musicVolume(); effectsBus.gain.value = effectsVolume();
       const compressor = audioContext.createDynamicsCompressor();
       compressor.threshold.value = -20; compressor.knee.value = 12; compressor.ratio.value = 4;
       compressor.attack.value = 0.004; compressor.release.value = 0.25;
@@ -11141,8 +11152,104 @@
       if ((!section.hook || section.layered) && (section.arp || heat > 0.6) && !(section.arp === 'soft' && step % 2)) pluck(at, midi(chord.arp[ARP_ORDER[step]] + lift + 12), (section.arp === 'soft' || section.hook ? 0.05 : 0.08) * rich, track.wide ? (step % 2 ? 0.6 : -0.6) : 0);
       if (section.riser && barInPhrase === 6 && step === 0) riser(at, track.step * 32);
     }
+    // ---- Recorded sound: orchestral music and spoken lines, for the sectors that have them (`score`, `spoken` and `say`).
+    // The files lie beside this page and are fetched when they are needed. A page opened from disk may not fetch, so the
+    // download's copies are scripts instead (tools/itch/build.mjs makes them).
+    const AUDIO_PATH = 'audio/', clips = new Map();
+    async function readClip(name) {
+      if (location.protocol !== 'file:') {
+        const response = await fetch(`${AUDIO_PATH}${name}.mp3`);
+        if (!response.ok) throw new Error(`${name}: ${response.status}`);
+        return response.arrayBuffer();
+      }
+      await new Promise((done, fail) => document.head.append(Object.assign(document.createElement('script'), { src: `${AUDIO_PATH}${name}.js`, onload: done, onerror: fail })));
+      const data = Uint8Array.from(atob(window.CLIPS[name]), c => c.charCodeAt(0)).buffer;
+      delete window.CLIPS[name]; return data;
+    }
+    function clip(name) {
+      let found = clips.get(name);
+      if (!found) {
+        clips.set(name, found = { buffer: null, failed: false });
+        readClip(name).then(data => audioContext.decodeAudioData(data)).then(buffer => { found.buffer = buffer; }, () => { found.failed = true; });
+      }
+      return found;
+    }
+    // A deck plays one clip, and can stop part way and carry on from there.
+    const newDeck = () => ({ source: null, gain: null, from: 0, began: 0 });
+    const deckTime = (deck) => deck.source ? deck.from + audioContext.currentTime - deck.began : deck.from;
+    function stopDeck(deck, fade = 0.4) {
+      if (!deck.source) return;
+      if (deck.source.context === audioContext) {
+        const at = audioContext.currentTime;
+        deck.from = deckTime(deck); deck.gain.gain.setTargetAtTime(0, at, fade / 4); deck.source.stop(at + fade);
+      } else deck.source.stop();
+      deck.source = null;
+    }
+    function runDeck(deck, buffer, volume, output) {
+      if (deck.source && deck.source.context !== audioContext) stopDeck(deck);
+      if (deck.source) return;
+      deck.gain = amp(output); deck.gain.gain.value = volume;
+      deck.source = audioContext.createBufferSource(); deck.source.buffer = buffer; deck.source.connect(deck.gain);
+      deck.began = audioContext.currentTime; deck.source.start(0, deck.from);
+    }
+    // Recorded music plays its list round and round, holding only the piece that is on and the next. It gives way to the
+    // menu and boss themes and picks up again where it stopped.
+    const SCORE_VOLUME = 0.42, SCORE_TAIL = 2.2, score = { deck: newDeck(), list: null, k: 0, waiting: 0 };
+    const scoreList = () => menuOpen ? null : screenOpen ? (screenOpen === 'briefing' && level.score?.briefing) || null : (trackName === sectorTrack() && level.score?.flight) || null;
+    // True while the recorded music has the floor; false leaves it to the synths, as when a file will not load.
+    function playScore() {
+      const list = scoreList();
+      if (!list) { stopDeck(score.deck); return false; }
+      if (list !== score.list) { stopDeck(score.deck, 1.2); if (score.list) clips.delete(score.list[score.k % score.list.length]); Object.assign(score, { deck: newDeck(), list, k: 0, waiting: 0 }); }
+      const name = list[score.k % list.length], next = list[(score.k + 1) % list.length], ready = clip(name);
+      if (ready.failed) { if (!list.every(other => clips.get(other)?.failed)) score.k++; return false; }
+      if (!ready.buffer) { score.waiting ||= performance.now(); return performance.now() - score.waiting < 5000; }
+      score.waiting = 0;
+      runDeck(score.deck, ready.buffer, SCORE_VOLUME, musicBus);
+      const left = ready.buffer.duration - deckTime(score.deck);
+      clip(list === level.score.briefing && level.score.flight ? level.score.flight[0] : left < 20 ? next : name);
+      if (left < SCORE_TAIL) { score.deck = newDeck(); score.k++; if (next !== name) clips.delete(name); }
+      return true;
+    }
+    // Spoken lines queue up, one voice at a time, with their words on screen. `after` holds a line back for the noise of
+    // whatever set it off. Each is said once, so a restart does not repeat it.
+    const VOICE_VOLUME = 0.75, voice = { deck: newDeck(), queue: [], said: new Set() };
+    const captionBox = document.getElementById('captionBox'), voiceButton = document.getElementById('voiceButton');
+    const talking = () => !!voice.deck.source, voiceVolume = () => option('voice') ** 2 * VOICE_VOLUME;
+    function say(line, briefing = false) {
+      if (!line || voice.said.has(line.clip)) return;
+      voice.said.add(line.clip); voice.queue.push({ ...line, briefing, due: time + (line.after || 0) });
+      showVoice();
+    }
+    function showVoice(line = null) {
+      captionBox.hidden = !line || line.briefing;
+      if (line) { captionBox.firstChild.textContent = line.who; captionBox.lastChild.textContent = line.text; }
+      voiceButton.textContent = voice.queue.some(other => other.briefing) ? 'STOP VOICE' : 'PLAY VOICE';
+    }
+    // A line cut short by a restart may be said again.
+    function hushVoice() { for (const line of voice.queue) voice.said.delete(line.clip); voice.queue.length = 0; stopDeck(voice.deck, 0.2); voice.deck = newDeck(); applyVolumes(); showVoice(); }
+    function runVoice() {
+      const line = voice.queue[0];
+      if (!line) return;
+      if (destroyed || (line.briefing && !menuOpen && screenOpen !== 'briefing')) { hushVoice(); return; }
+      if (line.briefing ? menuOpen : paused) { if (talking()) { stopDeck(voice.deck, 0.1); applyVolumes(); } return; }
+      if (time < line.due) return;
+      const ready = clip(line.clip);
+      if (!ready.buffer && !ready.failed) return;
+      // Without its sound a line still shows, for as long as it takes to read.
+      if (ready.failed) line.until ??= time + line.text.length / 14;
+      else if (!talking()) { runDeck(voice.deck, ready.buffer, voiceVolume(), audioContext.destination); applyVolumes(); showVoice(line); }
+      if (ready.failed && captionBox.hidden) showVoice(line);
+      if (ready.failed ? time > line.until || line.briefing : deckTime(voice.deck) >= ready.buffer.duration) {
+        voice.queue.shift(); clips.delete(line.clip); stopDeck(voice.deck, 0.05); voice.deck = newDeck(); applyVolumes(); showVoice();
+      }
+    }
+    voiceButton.addEventListener('click', () => { if (voice.queue.length) hushVoice(); else { voice.said.delete(level.spoken?.clip); say(level.spoken, true); } });
     function scheduleMusic() {
+      if (audioContext && audioContext.state === 'running') runVoice();
+      if (score.deck.source && (!musicOn || (paused && !menuOpen && !screenOpen) || destroyed)) stopDeck(score.deck);
       if (!musicOn || (paused && !menuOpen && !screenOpen) || destroyed || !audioContext || audioContext.state !== 'running') return;
+      if (playScore()) return;
       if (musicNextTime < audioContext.currentTime) musicNextTime = audioContext.currentTime + 0.05;
       while (musicNextTime < audioContext.currentTime + 0.2) {
         playMusicStep(musicStep, musicNextTime);
@@ -11221,7 +11328,7 @@
       shots.length = 0; enemyShots.length = 0; fragments.length = 0; scraps.length = 0; freeze = 0; rigScope(); explosions.length = 0; particles.length = 0; impacts.length = 0; trails.length = 0; wakes.length = 0;
       Object.assign(rig, { heat: 0, kick: 0 }); settleRig();
       gameOverText.classList.remove('show'); pausedText.classList.remove('show');
-      bossBlast = null; resetMap(); secondTrack = false; setTrack(menuOpen || screenOpen ? 'menu' : sectorTrack());
+      hushVoice(); if (!level.score) { clips.clear(); score.list = null; stopDeck(score.deck); } bossBlast = null; resetMap(); secondTrack = false; setTrack(menuOpen || screenOpen ? 'menu' : sectorTrack());
       sectorText.textContent = arena ? 'ARENA' : `${index + 1} / ${LEVELS.length}`; levelText.textContent = level.name;
       hullLost = 0;
       if (!arena && !preview) Object.assign(save.sectors[LEVELS[index].title] ||= {}, { weapon: weaponLevel, missiles: missileAmmo, launcher: launcherLevel }); if (!arena && !preview) { save.last = index; save.lastTitle = LEVELS[index].title; noteArsenal(); }
@@ -11244,7 +11351,7 @@
     const save = (() => { try { return JSON.parse(localStorage.getItem(SAVE_KEY)) || {}; } catch { return {}; } })();
     // Options are kept only where they differ from these, which keeps save codes short. Mouse pitch was always inverted before
     // it was an option, so pilots from then keep it that way.
-    const OPTIONS = { music: 1, effects: 1, mouse: 1, stick: 1, shake: 1, invertMouse: false, invertStick: false, view: 'nose' };
+    const OPTIONS = { music: 1, effects: 1, voice: 1, mouse: 1, stick: 1, shake: 1, invertMouse: false, invertStick: false, view: 'nose' };
     if (!save.options || typeof save.options !== 'object') save.options = Object.keys(save).length ? { invertMouse: true } : {};
     const option = (name) => typeof save.options[name] === typeof OPTIONS[name] ? save.options[name] : OPTIONS[name];
     // Where the ship is flown from: the nose, the pilot's seat, or behind the ship.
@@ -11887,8 +11994,10 @@
       briefingTitle.textContent = `SECTOR ${levelIndex + 1} // ${level.name} ${level.title}`;
       // The first sector of an episode opens with a few lines on the episode as a whole.
       episodeText.hidden = levelIndex !== episode.from; episodeText.textContent = episode.intro;
-      briefingText.textContent = BRIEFINGS[level.title] || '';
+      briefingText.textContent = level.spoken ? `${level.spoken.who} // ${level.spoken.text}` : BRIEFINGS[level.title] || '';
       const locked = sectorLocked(levelIndex);
+      hushVoice(); voice.said.clear(); score.list = null; voiceButton.hidden = locked || !level.spoken;
+      if (!locked && level.spoken) { ensureAudio(); say(level.spoken, true); }
       launchButton.hidden = locked; paywall.hidden = !locked; licenseNote.textContent = '';
       briefing.classList.add('show'); (locked ? buyButton : launchButton).focus(); setTrack('menu');
     }
@@ -11942,7 +12051,7 @@
     licenseInput.addEventListener('keydown', (event) => { event.stopPropagation(); if (event.key === 'Enter') unlock(); });
     function launch() {
       if (screenOpen !== 'briefing' || sectorLocked(levelIndex)) return;
-      screenOpen = null; briefing.classList.remove('show');
+      screenOpen = null; briefing.classList.remove('show'); hushVoice();
       started = true; paused = false; lastTime = performance.now();
       ensureAudio(); setTrack(sectorTrack());
       try { const request = canvas.requestPointerLock(); if (request && request.catch) request.catch(() => {}); } catch { /* click the view to capture the mouse */ }
@@ -11996,6 +12105,7 @@
       applyVolumes();
       if (performance.now() - sampleAt > 150) { sampleAt = performance.now(); playShot(1); }
     });
+    slider('soundOptions', 'voice', 'VOICES', 0, 1, applyVolumes);
     slider('flightOptions', 'mouse', 'MOUSE SPEED', 0.2, 3, undefined, 'for-mouse');
     slider('flightOptions', 'stick', 'GAMEPAD SPEED', 0.4, 2);
     slider('flightOptions', 'shake', 'SCREEN SHAKE', 0, 1);
@@ -15653,7 +15763,7 @@
       { style: 'position:fixed;left:8px;bottom:8px;z-index:99;font:12px monospace;color:#9fe;background:#000a;padding:4px 6px;white-space:pre;pointer-events:none' });
     // ?debug exposes the game state on window.radix, for testing sectors from the browser console.
     if (new URLSearchParams(location.search).has('debug'))
-      window.radix = { TRACKS,
+      window.radix = { TRACKS, score, voice, clips, get audio() { return audioContext; },
         // For tools/playtest/shorts.mjs: send all sound into an offline context whose clock is the sim clock, so a
         // clip stepped frame by frame gets its shots, explosions and music exactly in sync. Returns the clock to advance.
         recordAudio(seconds) {

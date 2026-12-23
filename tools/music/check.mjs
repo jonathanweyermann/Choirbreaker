@@ -1,0 +1,11 @@
+// node tools/music/check.mjs: tuning, brightness and attack of every pitched instrument, played alone and dry.
+import { Piece, SR, midi } from './orchestra.mjs';
+const probe = (add) => { const s = new Piece({ bpm: 60, beats: 2, seed: 5, wet: 0, tail: 1 }); add(s); const [l, r] = s.render(); return l.map((v, i) => v + r[i]); };
+const pitch = (x, want) => { // normalised autocorrelation near the wanted period
+  const at = Math.floor(0.75 * SR), n = 16384, f0 = 440 * 2 ** ((want - 69) / 12); let best = -2, bl = 0; const c = lag => { let a = 0, b = 0, d = 0; for (let i = 0; i < n; i++) { const u = x[at + i], v = x[at + i + lag]; a += u * v; b += u * u; d += v * v; } return a / Math.sqrt(b * d + 1e-20); };
+  const k = Math.max(1, Math.round(1500 * 0 + 8)), lo = Math.floor(SR / f0 * k * 0.955), hi = Math.ceil(SR / f0 * k * 1.045); let cs = []; for (let L = lo; L <= hi; L++) { const v = c(L); cs.push(v); if (v > best) { best = v; bl = L; } }
+  return [1200 * Math.log2(SR * k / bl / f0), best]; };
+const centroid = x => { let hi = 0, all = 0; const at = Math.floor(0.6 * SR); for (let i = at; i < at + 20000; i++) { const d = x[i] - x[i - 1]; hi += d * d; all += x[i] * x[i]; } return Math.sqrt(hi / all) * SR / 2 / Math.PI; };
+const rows = { vln1: 'A4', vla: 'D4', vc: 'D3', cb: 'E2', soloVln: 'A4', soloVc: 'D3', hn: 'F3', tpt: 'A4', tbn: 'D3', tba: 'F2', fl: 'A5', ob: 'A4', cl: 'D4', bn: 'D3', duduk: 'D4', sop: 'A4', alt: 'D4', ten: 'A3', bas: 'D3', solSop: 'A4', organ: 'C4', flutes: 'C5', pad: 'A3', cs: 'A3', sub: 'D2', braam: 'E2', glass: 'E5' };
+for (const [n, p] of Object.entries(rows)) { const x = probe(s => s.line(n, `${p}/1.6`, 0.5, { vel: 0.7 })), [c, q] = pitch(x, midi(p)); console.log('line ', n.padEnd(8), p, `${c.toFixed(0)}c`.padStart(6), q.toFixed(2), `bright ${centroid(x).toFixed(0)} Hz`); }
+for (const [n, ps] of Object.entries({ harp: ['D3', 'A4'], guitar: ['A2', 'E4'], piano: ['D3', 'A4'], celesta: ['A5'], glock: ['A6'], marimba: ['A3'], pizz: ['D3', 'A4'], moog: ['A2'], seq: ['A3'], tube: ['D5'] })) for (const p of ps) { const x = probe(s => s.pluck(n, `${p}/1`, 0.52, { vel: 0.7 })), [c, q] = pitch(x, midi(p)); console.log('pluck', n.padEnd(8), p, `${c.toFixed(0)}c`.padStart(6), q.toFixed(2), `bright ${centroid(x).toFixed(0)} Hz`); }

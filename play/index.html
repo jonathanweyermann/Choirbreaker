@@ -1116,6 +1116,7 @@
         // them brings the lights up. The well between the halls is a round shaft that goes down a long way, the reservoir has a
         // frozen shore, and the spire at the end is one tall bore. Smashing the pods bursts the cryo chamber's north wall.
         name: 'EPSILON-5', title: 'CRYO VAULTS', music: 'cryo', music2: 'nadir', score: ['countdown', 'ghost-signal', 'anvil-rebuilt'], top: 80, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 24, 724, true], tint: [0.88, 0.96, 1.1],
+        spoken: { clip: 'cryo-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "The cold's stopped, and the vaults are warming up. There are thousands of fighters racked in there, and we don't want them awake."], [7.65, "The four under the yellow beams wake first, and they wake the rest. Shoot your way into the vault hall and kill them in their sleep."]] },
         sky: { zenith: [0.05, 0.08, 0.14], fog: [0.36, 0.44, 0.54], sun: [0.8, 0.9, 1.0], sunDir: [0.3, 0.6, 0.7] },
         walls: { lower: [['wallIce', 0.5], ['wallLower', 0.2], ['wallComputer', 0.15], ['wallDoor', 0.15]], upper: [['wallIce', 0.6], ['wallWindows', 0.4]] },
         rooms: [
@@ -1203,9 +1204,9 @@
         ],
         objectives: [
           { kind: 'destroy', text: 'DESTROY THE SLEEPING FIGHTERS', done: 'THE VAULTS KNOW YOU ARE HERE // LIGHTS COMING UP', targets: [[-52, 120], [52, 120], [-52, 168], [52, 168]].map(([x, z]) => ['core', x, -9.3, z, 'SLEEPING FIGHTER']) },
-          { kind: 'gate', text: 'SHOOT THE LOCKS ON THE CRYO CHAMBER', gate: 1 },
-          { kind: 'destroy', text: 'SMASH THE CRYO PODS BEFORE THEY WAKE', wake: 18, blows: 8, done: 'THE CHAMBER\'S NORTH WALL HAS BURST // THE COLD IS GETTING OUT', lost: 'THE LAST OF THEM ARE AWAKE // SHOOT THEM DOWN', targets: [-48, 0, 48].map(x => ['core', x, -9.3, 402, 'CRYO POD']) },
-          { kind: 'exit', text: 'CLIMB THE CRYO SPIRE TO THE GATE' },
+          { kind: 'gate', text: 'SHOOT THE LOCKS ON THE CRYO CHAMBER', say: { clip: 'cryo-2-door', after: 2.5, who: 'HALVORSEN', text: "That's all four, and now the vaults know you're here. Keep north, up the stairs and across the cold well. The cryo chamber's behind the chained door on the far side." }, gate: 1 },
+          { kind: 'destroy', text: 'SMASH THE CRYO PODS BEFORE THEY WAKE', say: { clip: 'cryo-3-pods', after: 0.5, who: 'DR. REYES', text: "There are three pods in there, under the beams. They'll start to stir as soon as they see you. Smash them before they open." }, wake: 18, blows: 8, done: 'THE CHAMBER\'S NORTH WALL HAS BURST // THE COLD IS GETTING OUT', lost: 'THE LAST OF THEM ARE AWAKE // SHOOT THEM DOWN', targets: [-48, 0, 48].map(x => ['core', x, -9.3, 402, 'CRYO POD']) },
+          { kind: 'exit', text: 'CLIMB THE CRYO SPIRE TO THE GATE', say: { clip: 'cryo-4-out', after: 2.5, who: 'HALVORSEN', text: "The north wall's burst. Get out through the gap, then left, into the last vault. The spire's behind it, and the updraft will carry you up to the gate." } },
         ],
         zones: [
           { name: 'ENTRY LOCK', area: [-24, -32, 24, 24], barrels: 3 },
@@ -1234,6 +1235,7 @@
         // and the cooling tower and crucibles are round. The smelter is one great hall with a ladle hung over its crucible, open
         // to the sky across the middle; a kiln stands on each flue. When the smelter cores go, so does the works' west wall.
         name: 'EPSILON-5', title: 'MAGMA WORKS', music: 'press', music2: 'magma', score: ['press-rebuilt', 'gorge-rebuilt', 'iron-stride'], top: 80, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 32, 728, true], tint: [1.12, 0.95, 0.85],
+        spoken: { clip: 'works-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "This is where they cast the hulls. Every fighter that burned a city on Earth was poured out of a foundry like this one."], [7.35, "Follow the causeway over the lava, straight ahead, and shoot your way into the smelter. There are two cores in there. Destroy them both."]] },
         sky: { zenith: [0.12, 0.05, 0.03], fog: [0.4, 0.23, 0.14], sun: [1.0, 0.6, 0.35], sunDir: [0.5, 0.35, 0.8] },
         walls: { lower: [['wallBasalt', 0.5], ['wallRust', 0.3], ['wallPipes', 0.2]], upper: [['wallBasalt', 0.6], ['wallRust', 0.4]] },
         rooms: [
@@ -1320,9 +1322,9 @@
           ...alarmsAt(6, 80, [[-48, 312], [48, 312], [0, 366]]), ...alarmsAt(24, 80, [[-50, 470], [50, 470]]), ...alarmsAt(48, 60, [[0, 320, 42], [0, 462]]), ...alarmsAt(14, 40, [[0, 530], [-90, 484]]), ...alarmsAt(2, 40, [[0, 270], [-120, 310], [120, 332]]),
         ],
         objectives: [
-          { kind: 'destroy', text: 'DESTROY THE SMELTER CORES', ward: 'vent', blows: 9, done: 'THE SMELTER IS LOOSE // THE WEST WALL OF THE UPPER WORKS HAS GONE', targets: [['core', -48, -3.3, 310, 'SMELTER CORE'], ['core', 48, -3.3, 310, 'SMELTER CORE']] },
-          { kind: 'destroy', text: 'SMASH THE CASTING MOULDS BEFORE THEY RESET', chain: 24, targets: [['core', -92, 14.7, 700, 'CASTING MOULD'], ['core', 90, 2.7, 680, 'CASTING MOULD'], ['core', -8, -9.3, 676, 'CASTING MOULD']] },
-          { kind: 'exit', text: 'REACH THE GATE ON THE CROWN FORGE' },
+          { kind: 'destroy', text: 'DESTROY THE SMELTER CORES', say: { clip: 'works-2-cores', near: 60, who: 'DR. REYES', text: "Same trick as the vats. When they glow, they're open. And mind the pool in the middle. That's molten hull." }, ward: 'vent', blows: 9, done: 'THE SMELTER IS LOOSE // THE WEST WALL OF THE UPPER WORKS HAS GONE', targets: [['core', -48, -3.3, 310, 'SMELTER CORE'], ['core', 48, -3.3, 310, 'SMELTER CORE']] },
+          { kind: 'destroy', text: 'SMASH THE CASTING MOULDS BEFORE THEY RESET', say: [{ clip: 'works-3-pit', after: 2.5, who: 'HALVORSEN', text: "The smelter's running loose. It's taken out the west wall of the works upstairs, so use the gap, and follow the cinder walk north to the casting pit." }, { clip: 'works-4-moulds', near: 75, who: 'DR. REYES', text: "Three moulds, out on the rocks in the lava. Break one and the others recast it, so find all three before you shoot." }], chain: 24, targets: [['core', -92, 14.7, 700, 'CASTING MOULD'], ['core', 90, 2.7, 680, 'CASTING MOULD'], ['core', -8, -9.3, 676, 'CASTING MOULD']] },
+          { kind: 'exit', text: 'REACH THE GATE ON THE CROWN FORGE', say: { clip: 'works-5-out', after: 2.5, who: 'HALVORSEN', text: "That's all three. Nothing gets cast here again. The gate's on the crown forge, the high rock at the north end of the pit." } },
         ],
         zones: [
           { name: 'STAGING PAD', area: [-24, -32, 24, 32], barrels: 3 },
@@ -1352,6 +1354,7 @@
         // The magma gorge under Epsilon-5's foundry: a plateau of slag cut by a winding gorge a hundred units deep with a river
         // of lava along its floor, smelters and gun pads on its rims, and girder bridges across it.
         name: 'EPSILON-5', title: 'MAGMA GORGE', music: 'rivet', music2: 'gorge', score: ['gorge-rebuilt', 'rivet-rebuilt', 'kill-switch'], top: 100, width: 256, start: [-296, 40, -24], yaw: 0, exit: [120, -55, 600, true], since: 'six', canyon: true,
+        spoken: { clip: 'gorge-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "The foundry's dead, but the fire that fed it isn't. It comes up from the moon's core, along a gorge a hundred metres deep."], [8.1, "Start up on the rims. There are four smelter valves, each one on top of a smelter, under a yellow beam. Hit them when they glow."]] },
         sky: { zenith: [0.06, 0.03, 0.085], fog: [0.27, 0.095, 0.07], sun: [1.35, 0.7, 0.36], sunDir: [0.35, 0.22, 0.9], fogGlow: [0.75, 0.24, 0.04], ambient: [0.4, 0.33, 0.42], bounce: [0.5, 0.17, 0.05],
           nebula: { a: [0.3, 0.06, 0.02], b: [0.6, 0.2, 0.05], glow: [1.0, 0.5, 0.18], strength: 0.12, dust: 0, planet: [-0.42, 0.42, 0.8, 0.26] },
           range: { height: 0.24, rough: 3, haze: 0.6, rock: [0.14, 0.05, 0.035] }, clouds: { cover: 0.78, scale: 0.9, streak: 0.4, lit: [0.8, 0.27, 0.12], dark: [0.06, 0.03, 0.06] } },
@@ -1399,14 +1402,14 @@
         ],
         objectives: [
           { kind: 'destroy', text: 'DESTROY THE SMELTER VALVES', ward: 'vent', targets: [['core', -220, 63.7, 32, 'SMELTER VALVE'], ['core', 120, 55.7, 248, 'SMELTER VALVE'], ['core', 328, 55.7, 420, 'SMELTER VALVE'], ['core', -280, 51.7, 520, 'SMELTER VALVE']] },
-          { kind: 'reach', text: 'DIVE INTO THE GORGE', at: [200, -50, 170], radius: 26 },
-          { kind: 'destroy', text: 'DESTROY THE MAGMA PUMPS', ward: 'lob', targets: [['core', 0, -62.3, 60, 'MAGMA PUMP'], ['core', -80, -62.3, 332, 'MAGMA PUMP'], ['core', -432, -62.3, 588, 'MAGMA PUMP']] },
-          { kind: 'chase', text: 'CATCH THE COURIER IN THE GORGE', targets: [['courier', 0, -40, 60, 'COURIER']],
+          { kind: 'reach', text: 'DIVE INTO THE GORGE', say: { clip: 'gorge-2-dive', after: 2, who: 'HALVORSEN', text: "The valves are gone. Now go down after the fire. Drop into the gorge at the yellow beam, and stay off the lava." }, at: [200, -50, 170], radius: 26 },
+          { kind: 'destroy', text: 'DESTROY THE MAGMA PUMPS', say: { clip: 'gorge-3-pumps', after: 1.5, who: 'DR. REYES', text: "There are three pumps standing in the lava, and they'll throw it at you. Shoot it down, or keep moving." }, ward: 'lob', targets: [['core', 0, -62.3, 60, 'MAGMA PUMP'], ['core', -80, -62.3, 332, 'MAGMA PUMP'], ['core', -432, -62.3, 588, 'MAGMA PUMP']] },
+          { kind: 'chase', text: 'CATCH THE COURIER IN THE GORGE', say: { clip: 'gorge-4-courier', after: 0.5, who: 'HALVORSEN', text: "There's a courier in the gorge, running with word of us. If it gets out, they'll know what you are. Bring it down." }, targets: [['courier', 0, -40, 60, 'COURIER']],
             path: [[-480, -44, 40], [-220, -42, 110], [0, -40, 60], [200, -40, 170], [420, -42, 130], [470, -40, 300], [220, -40, 380], [-80, -42, 330], [-360, -40, 420], [-430, -42, 590], [-170, -40, 660], [120, -36, 600]],
             start: 'A COURIER IS RUNNING WITH WORD OF YOU // SHOOT IT DOWN BEFORE IT GETS OUT OF THE GORGE',
             done: 'COURIER DOWN // TAU-3 STILL DOES NOT KNOW WHAT YOU ARE', lost: 'THE COURIER GOT AWAY // IT HAS CALLED HUNTERS DOWN ON YOU' },
-          { kind: 'destroy', text: 'SILENCE THE FOUNDRY GUNS', targets: [['sentry', -120, 37.4, 192], ['sentry', 328, 37.4, 240], ['sentry', -260, 37.4, 380], ['sentry', 40, 37.4, 680]] },
-          { kind: 'exit', text: 'REACH THE GATE IN THE GORGE' },
+          { kind: 'destroy', text: 'SILENCE THE FOUNDRY GUNS', say: { clip: 'gorge-5-guns', after: 2.5, who: 'HALVORSEN', text: "Now climb out of there. There are four foundry guns up on the rims, and I want them quiet before you leave." }, targets: [['sentry', -120, 37.4, 192], ['sentry', 328, 37.4, 240], ['sentry', -260, 37.4, 380], ['sentry', 40, 37.4, 680]] },
+          { kind: 'exit', text: 'REACH THE GATE IN THE GORGE', say: { clip: 'gorge-6-out', after: 2.5, who: 'HALVORSEN', text: "That's the last gun. The gate's back down in the gorge, just above the lava. Dive for the green beam." } },
         ],
         zones: [
           // Down in the cut, whichever band of the map it runs through, the ship is in the gorge itself.
@@ -1421,6 +1424,7 @@
         // square, but the summit hall is a rounded nave open at its crown, the observatory has its telescope under a slit dome
         // and the array its dishes. Cutting the turret relays puts the summit hall in the dark with the overseer.
         name: 'EPSILON-5', title: 'SIGNAL SPIRE', music: 'spire', music2: 'ascent', score: ['nadir-rebuilt', 'ghost-signal', 'redline'], top: 120, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 52, 724, true], tint: [0.95, 0.95, 1.06],
+        spoken: { clip: 'spire-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "That tower runs every gun on Epsilon-5, and the thing at the top runs the tower. We call it the Overseer. Kill it, and this moon goes deaf and blind."], [10.95, "Go round the spire and climb the terraces behind it. The summit hall's at the top, past a chained door."]] },
         sky: { zenith: [0.015, 0.015, 0.05], fog: [0.12, 0.12, 0.2], sun: [0.5, 0.56, 0.9], sunDir: [-0.4, 0.55, 0.7] },
         walls: { lower: [['wallTech', 0.4], ['wallComputer', 0.3], ['wallDoor', 0.3]], upper: [['wallTech', 0.4], ['wallWindows', 0.4], ['wallSign', 0.2]] },
         rooms: [
@@ -1457,9 +1461,9 @@
         extras: {},
         brief: 'THE SPIRE OVERSEER HOLDS THE SUMMIT HALL',
         objectives: [
-          { kind: 'destroy', text: 'DESTROY THE TWO TURRET RELAYS', done: 'THE SUMMIT HALL HAS LOST POWER // THE OVERSEER HAS NOT', targets: [['relay', -48, 12, 452], ['relay', 48, 12, 452]] },
-          { kind: 'destroy', text: 'DESTROY THE SPIRE OVERSEER', targets: [['overseer', 0, 21, 488, 'SPIRE OVERSEER']] },
-          { kind: 'exit', text: 'CLIMB TO THE GATE ON THE ANTENNA CROWN' },
+          { kind: 'destroy', text: 'DESTROY THE TWO TURRET RELAYS', say: { clip: 'spire-2-relays', near: 75, who: 'DR. REYES', text: "There it is. It's shielded, and two relays are feeding the shield, one on either side of the hall. Take those out first." }, done: 'THE SUMMIT HALL HAS LOST POWER // THE OVERSEER HAS NOT', targets: [['relay', -48, 12, 452], ['relay', 48, 12, 452]] },
+          { kind: 'destroy', text: 'DESTROY THE SPIRE OVERSEER', say: { clip: 'spire-3-overseer', after: 2, who: 'HALVORSEN', text: "The shield's down, and so are the lights. When it stops firing, it's lining up the big one. Don't be there." }, targets: [['overseer', 0, 21, 488, 'SPIRE OVERSEER']] },
+          { kind: 'exit', text: 'CLIMB TO THE GATE ON THE ANTENNA CROWN', say: { clip: 'spire-4-out', after: 3, who: 'HALVORSEN', text: "The Overseer's dead, and Epsilon-5 just went deaf. The door behind it is open. Climb to the antenna crown and take the gate. Tau-3's next. I hear it's wet." } },
         ],
         blocks: [
           [-80, 80, -72, 88, COLUMN], [72, 80, 80, 88, COLUMN], [-80, 160, -72, 168, COLUMN], [72, 160, 80, 168, COLUMN],

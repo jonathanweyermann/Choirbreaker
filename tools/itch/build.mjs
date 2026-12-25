@@ -1,7 +1,7 @@
 // Builds the itch.io uploads from play/index.html:
 //   dist/itch/choirbreaker-demo.zip   the browser demo (sectors 1-4), uploaded as "This file will be played in the browser"
 //   dist/itch/choirbreaker-full.zip   the paid download, every sector open
-//   dist/itch/cover.png               630x500 cover image, and screenshots at 1920x1080
+//   dist/itch/cover.png               630x500 cover image, and screenshots at 1920x1080, both copied from tools/itch/art
 //   node tools/itch/build.mjs
 import { readFile, writeFile, mkdir, rm, copyFile, readdir } from 'node:fs/promises';
 import { join, dirname, resolve } from 'node:path';
@@ -56,8 +56,7 @@ const testDir = join(root, 'play', 'testingzaqwsxcde');
 await mkdir(testDir, { recursive: true });
 await writeFile(join(testDir, 'index.html'), game.replace(LINE, "const EDITION = 'itch-full';").replace(PATH_LINE, "const AUDIO_PATH = '../audio/'").replace('<meta charset="utf-8">', '<meta charset="utf-8">\n  <meta name="robots" content="noindex, nofollow">'));
 
-// Cover (630x500, itch's size) and screenshots, cut from the landing page art.
-const ff = (args) => run('ffmpeg', ['-y', '-loglevel', 'error', ...args]);
-ff(['-i', join(root, 'img', 'hero.jpg'), '-vf', "crop=iw*0.62:ih*0.66:iw*0.02:ih*0.08,scale=630:500:force_original_aspect_ratio=increase,crop=630:500,drawbox=x=0:y=ih-190:w=iw:h=190:color=black@0.62:t=fill,drawtext=text='CHOIRBREAKER':fontfile='C\\:/Windows/Fonts/consolab.ttf':fontsize=58:fontcolor=white:x=(w-tw)/2:y=h-150:shadowcolor=0x75edff:shadowx=0:shadowy=0:borderw=2:bordercolor=0x14394a,drawtext=text='HUMANITY’S LAST STAND':fontfile='C\\:/Windows/Fonts/consola.ttf':fontsize=20:fontcolor=0xffb35c:x=(w-tw)/2:y=h-80", join(dist, 'cover.png')]);
-for (const shot of ['hero', 'shot1', 'shot2', 'shot3', 'shot4']) await copyFile(join(root, 'img', `${shot}.jpg`), join(dist, `screenshot-${shot}.jpg`));
+// Cover (630x500, itch's size) and screenshots (1920x1080, numbered in the order they go on the page), taken from the game.
+const art = join(root, 'tools', 'itch', 'art');
+for (const file of await readdir(art)) await copyFile(join(art, file), join(dist, file));
 console.log(`Built ${dist}`);

@@ -7,7 +7,7 @@
   <meta name="description" content="A six-degrees-of-freedom space shooter in your browser. Fly the one human ship that wears the swarm's signature into the system that burned the Earth. First four sectors free.">
   <meta property="og:title" content="Choirbreaker: Humanity's Last Stand">
   <meta property="og:description" content="Fly the one human ship that wears the swarm's signature. 36 sectors, three episodes, in your browser. First four sectors free.">
-  <meta property="og:image" content="img/hero.jpg">
+  <meta property="og:image" content="https://jonathanweyermann.github.io/Choirbreaker/img/hero.jpg">
   <style>
     :root {
       --bg: #02060b; --panel: #06121c; --line: #3f7f90; --cyan: #75edff; --text: #d7f9ff;
@@ -19,9 +19,15 @@
     a { color: var(--cyan); }
     .wrap { max-width: 1080px; margin: 0 auto; padding: 0 16px; }
     .hero { position: relative; min-height: 92vh; display: grid; align-items: end; overflow: hidden; border-bottom: 1px solid var(--line); }
-    .hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .55; }
-    .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 30%, var(--bg) 96%); }
+    .hero img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; opacity: .9; }
+    .hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent 34%, #02060bc0 62%, var(--bg) 96%); }
     .hero .wrap { position: relative; z-index: 1; padding-bottom: 64px; }
+    .hero .kicker, .hero .tag { text-shadow: 0 0 3px var(--bg), 0 0 8px var(--bg), 0 0 14px var(--bg); }
+    /* On a phone held upright the picture sits above the words instead of behind them. */
+    @media (max-width: 640px) {
+      .hero img { height: 58%; object-position: 44% 0; }
+      .hero::after { background: linear-gradient(transparent 22%, #02060bb0 34%, var(--bg) 57%); }
+    }
     .kicker { color: var(--amber); letter-spacing: .3em; font-size: 12px; text-transform: uppercase; }
     h1 { margin: 8px 0 12px; font-size: clamp(40px, 9vw, 96px); line-height: 1; letter-spacing: .12em; color: #fff; text-shadow: 0 0 24px #75edff66; }
     .tag { max-width: 640px; font-size: clamp(16px, 2.2vw, 20px); color: var(--text); }
@@ -51,7 +57,7 @@
 </head>
 <body>
   <header class="hero">
-    <img src="img/hero.jpg" alt="The ship flying past a glowing spire inside a Choir station">
+    <img src="img/hero.jpg" alt="Your ship blowing up a swarm fighter over an ice moon, with a burning orange planet behind">
     <div class="wrap">
       <div class="kicker">A space shooter for your browser</div>
       <h1>CHOIRBREAKER</h1>
@@ -77,10 +83,12 @@
       <div class="wrap">
         <h2>What you fly into</h2>
         <div class="shots">
-          <img src="img/shot1.jpg" alt="Screenshot from a sector of Choirbreaker" loading="lazy">
-          <img src="img/shot2.jpg" alt="Screenshot from a sector of Choirbreaker" loading="lazy">
-          <img src="img/shot3.jpg" alt="Screenshot from a sector of Choirbreaker" loading="lazy">
-          <img src="img/shot4.jpg" alt="Screenshot from a sector of Choirbreaker" loading="lazy">
+          <img src="img/shot1.jpg" alt="The Hive Queen, a giant red spider, seen from the cockpit" loading="lazy">
+          <img src="img/shot2.jpg" alt="Swarm fighters coming in over a glacier in a snowstorm" loading="lazy">
+          <img src="img/shot3.jpg" alt="Shooting a crystal on a moon under a dark planet" loading="lazy">
+          <img src="img/shot4.jpg" alt="A meadow and a lake on the inside of a huge spinning drum" loading="lazy">
+          <img src="img/shot5.jpg" alt="The Void Herald firing in every direction" loading="lazy">
+          <img src="img/shot6.jpg" alt="The Relay Station's shield generator, guarded by swarm fighters" loading="lazy">
         </div>
       </div>
     </section>

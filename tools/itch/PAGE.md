@@ -58,7 +58,7 @@ Build the uploads with `node tools/itch/build.mjs`; everything lands in `dist/it
 ## Media
 
 - Cover image: `cover.png` (630 x 500)
-- Screenshots: the five `screenshot-*.jpg` files
+- Screenshots: the six `screenshot-*.jpg` files (1920 x 1080), in number order. To change them or the cover, replace the files in `tools/itch/art`.
 - Gameplay video: a YouTube link, once the first video is up
 
 ## Revenue share

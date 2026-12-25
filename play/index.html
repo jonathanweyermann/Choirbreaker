@@ -5804,7 +5804,7 @@
     const MASK_CALM = 8;
     // dressBoxes: the solid boxes of a level's dressing, gathered per piece with a bounding sphere round each; dressCells holds
     // the same boxes by the coarse cells they reach into, for anything up to DRESS_PAD wide.
-    let dressBoxes = [], dressCells = new Map();
+    let dressBoxes = [], dressCells = new Map(), sectorBuilt = false;
     const DRESS_CELL = 16, DRESS_PAD = 4, dressKey = (x, y, z) => ((x + 512) * 1024 + y + 512) * 1024 + z + 512;
     // Load what a level's dressing is made of and work out its solid boxes, sorted into coarse cells so that looking one up
     // stays quick however many pieces stand about. Called again once the sculpted structures are unpacked.
@@ -10192,7 +10192,9 @@
       // The same shape cut from another stone.
       for (const [name, look] of Object.entries(STRUCTURES)) if (look.of && WRECKS[look.of]) WRECKS[name] = { ...WRECKS[look.of], ...look, parts: WRECKS[look.of].parts.map(part => ({ ...part, material: look.material })) };
     }
-    unpackCraft().then(() => setDressing()).catch(() => {});
+    // Quick machines unpack these before the first sector is built. There is no ground to stand things on yet, and starting the
+    // sector sets its dressing anyway. On slow ones the sector is up already, and may have something standing where a piece goes.
+    unpackCraft().then(() => { if (sectorBuilt) { setDressing(); freeTrapped(); } }).catch(() => {});
     const { box, prism, wing, ball } = SHAPE;
     // Objective targets that are machines rather than data cores: a target's title picks its look, built from the same
     // kit as the hulls, standing on its base (model y = -1.6) with its working parts glowing. Unlisted titles stay crystals.
@@ -11990,7 +11992,7 @@
       // The set pieces stand first, so nothing spawns inside them.
       for (const spinner of spinners) for (const mesh of spinner.meshes) if (mesh) { gl.deleteBuffer(mesh.buffer); gl.deleteVertexArray(mesh.vao); }
       spinners = (level.spinners || []).map(buildSpinner);
-      setRocks(level); carve(level); setDressing(); setupGates(level); setupHazards(level); spawnLevel(level);
+      setRocks(level); carve(level); sectorBuilt = true; setDressing(); setupGates(level); setupHazards(level); spawnLevel(level);
       radarEdges.length = 0; beacons.length = 0;
       curve = level.moon ? 1 / level.moon.radius : level.cylinder ? -1 / AXIS : 0;
       levelMeshes = buildLevel(level);

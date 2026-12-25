@@ -62,6 +62,8 @@
     .caption { position: absolute; left: 50%; bottom: 262px; transform: translateX(-50%); width: max-content; max-width: min(620px, 88vw); padding: 8px 16px; background: #000b; border-left: 3px solid #75edff; color: #e6f7ff; font-size: 14px; line-height: 1.5; text-align: left; }
     .caption[hidden], .spoken[hidden] { display: none; }
     .menu .brief.spoken { color: #9fe8f7; }
+    #resultsVoice { min-height: 3em; }
+    body.touch #resultsVoice { margin: 8px 0 0; font-size: 12px; line-height: 1.35; } body.touch #resultsNote:has(+ #resultsVoice:not([hidden])) { display: none; }
     .caption b { display: block; color: #75edff; font-size: 11px; letter-spacing: .2em; }
     .controls { position: absolute; left: 28px; right: 28px; bottom: 9px; color: #8a9ca6; font-size: 10px; line-height: 1.4; letter-spacing: .05em; text-align: center; white-space: nowrap; overflow: hidden; }
     .controls b { color: #e1faff; font-weight: normal; }
@@ -322,6 +324,7 @@
       <h1 class="briefing-title" id="resultsTitle"></h1>
       <div class="medal-rows" id="resultsRows"></div>
       <p id="resultsNote"></p>
+      <p class="brief spoken" id="resultsVoice" hidden></p>
       <div class="row" style="margin-top: 22px"><button class="primary" id="resultsDone">CONTINUE</button></div>
     </div>
   </div>
@@ -6235,10 +6238,10 @@
       record.medals = rows.map(([, , grade], k) => Math.max(old[k], grade)).join('');
       return { rows, record, newer: rows.filter(([, , grade], k) => grade > old[k]).length };
     }
-    const resultsScreen = document.getElementById('results'), resultsDone = document.getElementById('resultsDone');
+    const resultsScreen = document.getElementById('results'), resultsDone = document.getElementById('resultsDone'), resultsVoice = document.getElementById('resultsVoice');
     function showResults() {
       const medals = LEVELS.reduce((sum, def) => sum + medalsOf(save.sectors[def.title]).filter(Boolean).length, 0);
-      screenOpen = 'results'; paused = true; mouseFiring = false; keys.clear(); releaseTouch(); releasePad();
+      screenOpen = 'results'; resultsVoice.hidden = true; paused = true; mouseFiring = false; keys.clear(); releaseTouch(); releasePad();
       if (document.pointerLockElement) document.exitPointerLock();
       const episode = EPISODES[episodeIndexOf(levelIndex)], closed = !LEVELS[levelIndex + 1] || EPISODES[episodeIndexOf(levelIndex + 1)] !== episode;
       document.getElementById('resultsKicker').textContent = `SECTOR ${levelIndex + 1} CLEAR${closed ? ` // ${episode.name} COMPLETE // ${episode.title}` : ''}`;
@@ -11303,6 +11306,7 @@
     const captionOf = (line, at) => line.text || line.parts.findLast(([from]) => from <= Math.max(0, at))[1];
     function showVoice(line = null, at = 0) {
       captionBox.hidden = !line || line.briefing;
+      if (line && screenOpen === 'results') { resultsVoice.hidden = false; setText(resultsVoice, `${line.who} // ${captionOf(line, at)}`); }
       if (line) { captionBox.firstChild.textContent = line.who; setText(captionBox.lastChild, captionOf(line, at)); }
       voiceButton.textContent = voice.queue.some(other => other.briefing) ? 'STOP VOICE' : 'PLAY VOICE';
     }
@@ -11315,8 +11319,9 @@
       if (!line) return;
       if (line.goal < objectiveIndex && (!line.spoken || voice.queue.some(other => other.goal === objectiveIndex && time >= other.due))) { nextLine(); return; }
       if (destroyed || (line.briefing && !menuOpen && screenOpen !== 'briefing')) { hushVoice(); return; }
-      if (line.briefing ? menuOpen : paused) { if (talking()) { stopDeck(voice.deck, 0.1); applyVolumes(); } return; }
-      if (time < line.due) return;
+      // The sector's last words go on over the results.
+      if (line.briefing ? menuOpen : paused && screenOpen !== 'results') { if (talking()) { stopDeck(voice.deck, 0.1); applyVolumes(); } return; }
+      if (time < line.due && screenOpen !== 'results') return;
       const ready = clip(line.clip);
       if (!ready.buffer && !ready.failed) return;
       line.spoken = true;
@@ -11347,25 +11352,31 @@
       ['quiet-2', 'DR. REYES', "I built that ship to take a beating. That wasn't a dare."],
       ['quiet-3', 'HALVORSEN', 'Forty thousand people are waiting on you. No pressure.'],
       ['quiet-4', 'DR. REYES', 'Every fighter you drop out here is one that never finds Ceres.'],
-    ].map(([name, who, text]) => [name, { clip: `radio-${name}`, who, text }]));
+    ].map(([name, who, text]) => [name, { who, text }]));
     const LULL = 90;
     let lastTalk = 0;
-    const react = (name, after = 0.6) => { if (level.spoken) say({ ...RADIO[name], after }); };
-    const reacted = (name) => voice.said.has(`radio-${name}`);
+    // Sectors 23 to 36 are read by stand-in voices for now, and so is what is said in them.
+    const radioClip = (name) => `radio-${name}${levelIndex > 21 ? '-b' : ''}`;
+    const react = (name, after = 0.6) => { if (level.spoken) say({ ...RADIO[name], clip: radioClip(name), after }); };
+    const reacted = (name) => voice.said.has(radioClip(name));
     function watchFlight(goal) {
       if (!level.spoken || arena) return;
       if (voice.queue.length || sectorTime < 1) { lastTalk = time; return; }
       const quiet = time - lastTalk, left = goal.enemies.filter(enemy => enemy.hp > 0), boss = left.find(enemy => ENEMY_TYPES[enemy.type].boss);
       if (quiet < 2.5 || destroyed) return;
+      const calm = quiet > LULL && !boss && shield > shieldMax() * 0.4 && enemies.filter(enemy => enemy.hp > 0 && enemy.active && !enemy.target && Math.hypot(...gapBetween(enemy.position, ship.position)) < 75).length < 3;
+      // A pilot who has got nowhere since being told the way is told it once more.
+      const lost = !goal.again && !['chase', 'defend'].includes(goal.kind) && left.length === goal.enemies.length && [goal.say || []].flat().findLast(line => !line.near && voice.said.has(line.clip));
       const wants = [
         ['hull', health < 35], [levelIndex % 2 ? 'shield-2' : 'shield-1', shield <= 0],
-        ['mask', !!level.mask && !mask.on], [goal.enemies.length === 3 ? 'chain' : 'chain-all', goal.slips > 0 && left.length === goal.enemies.length],
+        ['mask', !!level.mask && !mask.on && !goal.held], [goal.enemies.length === 3 ? 'chain' : 'chain-all', goal.slips > 0 && left.length === goal.enemies.length],
         ['drones', boss?.type === 'overseer' && boss.hp <= boss.maxHp * 0.4], ['boss', !!boss && boss.type !== 'overseer' && boss.hp <= boss.maxHp * 0.5],
         [reacted('one-1') ? 'one-2' : 'one-1', goal.kind === 'destroy' && goal.enemies.length > 2 && !goal.chain && !goal.wake && left.length === 1],
-        [`quiet-${levelIndex % 4 + 1}`, quiet > LULL && !boss && shield > shieldMax() * 0.4 && enemies.filter(enemy => enemy.hp > 0 && enemy.active && !enemy.target && Math.hypot(...gapBetween(enemy.position, ship.position)) < 75).length < 3],
+        ['again', calm && !!lost], [`quiet-${levelIndex % 4 + 1}`, calm], [`quiet-${(levelIndex + 2) % 4 + 1}`, calm && quiet > LULL + 60],
       ];
       const found = wants.find(([name, now]) => now && !reacted(name) && !(name === 'one-2' && goal.counted));
       if (!found) return;
+      if (found[0] === 'again') { goal.again = true; voice.said.delete(lost.clip); say({ ...lost, after: 0 }); return; }
       if (found[0].startsWith('one')) goal.counted = true;
       react(found[0]);
     }
@@ -12179,6 +12190,8 @@
     function launch() {
       if (screenOpen !== 'briefing' || sectorLocked(levelIndex)) return;
       screenOpen = null; briefing.classList.remove('show'); carryVoice();
+      // Opening the briefing cleared what the first goal had to say.
+      for (const line of [objectives[objectiveIndex]?.say || []].flat()) if (!line.near) say(line);
       started = true; paused = false; lastTime = performance.now();
       ensureAudio(); setTrack(sectorTrack());
       try { const request = canvas.requestPointerLock(); if (request && request.catch) request.catch(() => {}); } catch { /* click the view to capture the mouse */ }

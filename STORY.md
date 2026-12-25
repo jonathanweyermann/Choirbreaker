@@ -47,9 +47,9 @@ The outer worlds, where the swarm is fuelled, cast, frozen and grown. It ends un
 
 #### Delta-9
 
-1. **Relay Station.** The Dissonance drops onto Delta-9 under the Requiem's shadow. The relay station carries the Choir's signals across the system; cut it, and the strike stays a rumor for a few more hours.
+1. **Relay Station.** The Dissonance drops onto Delta-9 under the Requiem's shadow. The relay station carries the Choir's signals across the system, behind a shield fed from the plain outside. Break in and cut it, and the strike stays a rumor for a few more hours.
 2. **Launch Silos.** North of the relay, Delta-9's launch silos fuel finished fighters and fire them into orbit, fed by a pipeline from the refinery. Kill the pumps, then go down the silos after the fighters racked at the bottom.
-3. **Toxin Refinery.** Delta-9's air is poison, and the Choir drink it. The refinery that fed the silos turns the atmosphere into fuel for the swarm. Every tank that burns is a fighter that never launches.
+3. **Toxin Refinery.** Delta-9's air is poison, and the Choir drink it. The refinery that fed the silos turns the atmosphere into fuel for the swarm, through an intake big enough to fly a ship down. Every tank that burns is a fighter that never launches.
 
 #### Epsilon-5, the forge moon
 
@@ -144,9 +144,9 @@ Then she turns the Requiem toward Sol. There is a root in the ground back there,
 
 **EPISODE I // LANDFALL**
 
-1. **DELTA-9 RELAY STATION**: The Requiem crossed fourteen months of dark and now hides in the shadow of an outer moon, unseen. Your first target is the relay station on Delta-9, which passes the Choir's signals between their worlds. Shut down the relay control in its hub and the backup reactor in the coolant hall, destroy the mast relays on the antenna field, then climb to the uplink dish and kill its emitter, and they won't know what is hitting them for a while longer.
+1. **DELTA-9 RELAY STATION**: The Requiem crossed fourteen months of dark and now hides in the shadow of an outer moon, unseen. Your first target is the relay station on Delta-9, which passes the Choir's signals between their worlds. A shield seals its hangar, so destroy the three generators out on the plain and fight your way inside. Then shut down the relay control in its hub and the backup reactor in the coolant hall, destroy the mast relays on the antenna field, then climb to the uplink dish and kill its emitter, and they won't know what is hitting them for a while longer.
 2. **DELTA-9 LAUNCH SILOS**: The Delta-9 relay is dark: they know something is wrong, but not what. Delta-9's launch silos are where finished fighters are fuelled and fired into orbit, fed by a pipeline from the refinery to the south. Destroy the fuel pumps along the pipeline, dive into the silos to kill the fighters racked at the bottom, then break into the launch bunker and wreck its control core.
-3. **DELTA-9 TOXIN REFINERY**: Delta-9's silos are smoking holes, but the refinery that fed them still runs, turning the moon's poison air into fuel for the swarm. Burn the fuel vats in the refinery hall and destroy the scrubber cores beyond it, because every tank that burns is a fighter that never launches, then ride the flare stack out.
+3. **DELTA-9 TOXIN REFINERY**: Delta-9's silos are smoking holes, but the refinery that fed them still runs, turning the moon's poison air into fuel for the swarm. The only way in is the way the air goes: shoot out the motors of the intake fan and dive down its shaft. Burn the fuel vats in the refinery hall and destroy the scrubber cores beyond it, because every tank that burns is a fighter that never launches, then ride the flare stack out.
 4. **EPSILON-5B GLACIER MOON**: The refinery is burning, and the fire can be seen from orbit. Next is Epsilon-5, the forge moon, where finished fighters sleep in cryo vaults. The cold that keeps them comes from Epsilon-5's glacier moon, a frozen world of crystal spires and buried ice. Shatter the cryo pylons in the spire fields, go down into the ice caves to wreck the coolant pumps, then break into the research base and destroy its core samples.
 5. **EPSILON-5 CRYO VAULTS**: The glacier moon is dark, and its cold has stopped flowing. On Epsilon-5 itself the vaults are warming, and the fighters sleeping in them, waiting for the next world to be found, will wake. Destroy the sleeping fighters in the vault hall, then break into the cryo chamber and smash the pods before they wake.
 6. **EPSILON-5 MAGMA WORKS**: The cryo vaults are wrecked, and nothing in them will wake. Epsilon-5's magma works cast the swarm's hulls from rivers of molten slag. Destroy the smelter cores in the yard, then smash the casting moulds in the pit, and the swarm stops growing.

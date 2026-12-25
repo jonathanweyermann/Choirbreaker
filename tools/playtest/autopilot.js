@@ -75,26 +75,32 @@
     if (start < 0) return null;
     const { cost, from, closed } = G;
     cost.fill(Infinity); from.fill(-1); closed.fill(0);
-    const heap = [], push = (n, c) => {
-      heap.push([c + 2 * toward(nodePos(n)), n, c]);
-      for (let i = heap.length - 1; i > 0;) { const p = (i - 1) >> 1; if (heap[p][0] <= heap[i][0]) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; }
+    // The heap is kept in flat arrays: a search of a whole open sector holds millions of entries, too many for objects.
+    const heap = G.heap ||= { size: 0, rank: new Float32Array(1 << 16), node: new Int32Array(1 << 16), cost: new Float32Array(1 << 16) };
+    heap.size = 0;
+    const swap = (i, j) => { for (const list of [heap.rank, heap.node, heap.cost]) { const v = list[i]; list[i] = list[j]; list[j] = v; } };
+    const push = (n, c) => {
+      if (heap.size === heap.rank.length) for (const [key, Kind] of [['rank', Float32Array], ['node', Int32Array], ['cost', Float32Array]]) { const more = new Kind(heap.size * 2); more.set(heap[key]); heap[key] = more; }
+      let i = heap.size++;
+      heap.rank[i] = c + 2 * toward(nodePos(n)); heap.node[i] = n; heap.cost[i] = c;
+      while (i > 0) { const p = (i - 1) >> 1; if (heap.rank[p] <= heap.rank[i]) break; swap(p, i); i = p; }
     }, pop = () => {
-      const top = heap[0], last = heap.pop();
-      if (heap.length) {
-        heap[0] = last;
+      const top = [heap.node[0], heap.cost[0]]; heap.size--;
+      if (heap.size) {
+        swap(0, heap.size);
         for (let i = 0; ;) {
           const l = i * 2 + 1, r = l + 1; let m = i;
-          if (l < heap.length && heap[l][0] < heap[m][0]) m = l;
-          if (r < heap.length && heap[r][0] < heap[m][0]) m = r;
-          if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m;
+          if (l < heap.size && heap.rank[l] < heap.rank[m]) m = l;
+          if (r < heap.size && heap.rank[r] < heap.rank[m]) m = r;
+          if (m === i) break; swap(m, i); i = m;
         }
       }
       return top;
     };
     cost[start] = 0; push(start, 0);
     let seen = 0;
-    while (heap.length && seen < limit) {
-      const [, n, c] = pop();
+    while (heap.size && seen < limit) {
+      const [n, c] = pop();
       if (closed[n] || c > cost[n]) continue;
       closed[n] = 1; seen++;
       const p = nodePos(n);
@@ -200,7 +206,8 @@
     const goals = R.objectives.map(g => g.text);
     return { title: R.level.title, name: R.level.name, index, mode, objectives: goals, start: event('start') };
   }
-  function sealedCount() { let n = 0; for (const v of R.sealed) n += v; return n; }
+  // What stands in the way: sealed cells, and fans that have not torn themselves apart.
+  function sealedCount() { let n = 0; for (const v of R.sealed) n += v; return n + (R.spinners || []).filter(s => s.kind === 'fan' && !s.gone).length; }
 
   // ---- Choosing what to do next --------------------------------------------------------------------------------------
   // The current goal as a task: a thing to shoot (with where it is), a place to reach, or the exit.
@@ -256,7 +263,7 @@
       const near = (p) => locks.some(l => dist(p, l.position) < 26 && los(l.position, p));
       const toward = (p) => Math.max(0, Math.min(...locks.map(l => dist(p, l.position))) - 26);
       // Past a squeeze the coarse grid can't see: search finely for the locks instead.
-      const path = plan(ship().position, near, toward, 600000)?.path || finePlan(ship().position, near, toward, 600000);
+      const path = plan(ship().position, near, toward, 600000)?.path || finePlan(ship().position, near, toward, 250000);
       if (!path) continue;
       const end = path[path.length - 1];
       const lock = locks.filter(l => dist(end, l.position) < 26 && los(l.position, end)).sort((a, b) => dist(end, a.position) - dist(end, b.position))[0];
@@ -285,6 +292,7 @@
     if (task.kind === 'wait') return true;
     // A gate is still sliding open: wait for it, rather than search a whole open sector for a way round.
     if (R.gates.some(g => g.opening && g.open < 1)) { S.task = { kind: 'wait', label: 'GATE OPENING' }; return true; }
+    if ((R.spinners || []).some(s => s.kind === 'fan' && !s.gone && !R.enemies.some(e => e.title === s.motor && live(e)))) { S.task = { kind: 'wait', label: 'FAN BREAKING UP' }; return true; }
     // Already in place?
     if (goalTest(task)(ship().position)) { S.path = [ship().position.slice()]; return true; }
     // A quick search first: A* finds a reachable goal fast. If it fails, look for a chain gate to break, and only then
@@ -488,6 +496,10 @@
       // A gate opened somewhere: the open space changed, so forget what was learned about it.
       const sealedNow = sealedCount();
       if (sealedNow !== S.sealedSum) { S.sealedSum = sealedNow; G.state.fill(0); replan('gate opened'); }
+      // Wearing down the foe it is fighting is progress too, however long that takes.
+      const foeNow = S.fightFoe && live(S.fightFoe) ? S.fightFoe.hp : 0;
+      if (foeNow < S.wornHp && S.fightFoe === S.wornFoe) { S.progressAt = S.t; S.stalled = 0; }
+      S.wornFoe = S.fightFoe; S.wornHp = foeNow;
       // A new named area.
       const zone = zoneAt(ship().position);
       if (zone && !S.zones.has(zone.name)) { S.zones.add(zone.name); S.lastShot = S.t; return { shot: true, ...event('zone', { name: zone.name }) }; }
@@ -560,8 +572,9 @@
           const blocker = R.enemies.filter(e => live(e) && dist(e.position, ship().position) < 14).sort((a, b) => dist(a.position, ship().position) - dist(b.position, ship().position))[0];
           event('stalled', { tries: S.stalled, toward: S.task.label, blocker: blocker ? blocker.type : null });
           if (S.stalled >= 6) return finish('stuck', { why: `no progress toward ${S.task.label}` });
-          // A gate whose locks it can't get at is set aside for a while, so the next plan tries another.
-          if (S.task.detour && S.task.gate) S.ignore.set(S.task.gate, S.t + 60);
+          // A gate whose locks it still can't get at after shaking loose is set aside for a while, so the next plan tries another.
+          if (S.task.detour && S.task.gate && (S.balked === S.task.gate || !S.task.gate.locks.some(live))) S.ignore.set(S.task.gate, S.t + 60);
+          S.balked = S.task.gate || null;
           // Shake loose: shoot whatever is in the way and slide sideways or up for a moment.
           S.unstick = { until: S.t + 2.5, key: ['a', 'd', 'w'][S.stalled % 3], foe: blocker || null };
           if (!replan('stalled')) return finish('stuck', { why: `no route to ${goalTask().label}` });

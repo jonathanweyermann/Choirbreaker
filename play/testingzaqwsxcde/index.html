@@ -482,7 +482,7 @@
     //   objectives: goals completed in order, each { text, kind, done } (done: a line of story shown when it completes) where kind is 'reach' (fly within `radius` of `at`),
     //     'destroy' (kill every enemy in `targets`, given as [type, x, y, z]), 'gate' (open gates[`gate`]) or 'exit' (fly
     //     through the exit gate, which stays locked until every goal before it is done). Three more play differently:
-    //     'scan' (stay within `radius` of `at` for `hold` seconds), 'chase' (one target flees along `path`; `lost` is said if it
+    //     'scan' (stay within `radius` of `at` for `hold` seconds), 'chase' (one target flees along `path`, starting `ahead` units in front of the ship, 115 if not given; `lost` is said if it
     //     gets to the end) and 'defend' (the Requiem crosses `from` one point `to` another in `seconds`, set on by `waves` of
     //     [second, type, count]). Any goal can have a `start` line, said as it begins; a destroy goal's targets can be `dormant`,
     //     frozen where they lie until it begins; and an exit can have `escape: seconds` to get out before the place blows up
@@ -500,20 +500,23 @@
     //     mask comes back once nobody hunting it has seen it for a while
     //   moon: { radius } wraps the sector around a small moon with no walls at its edge, airless sky and open ground beyond
     //   interior: the sector is sealed inside a hull, with a ceiling at the top over every open space
-    //   weather: { rain, lightning, motes: [r, g, b] }: rain driven past the ship, lightning in the clouds now and then,
+    //   weather: { rain, snow, lightning, motes: [r, g, b] }: rain or snow driven past the ship, lightning in the clouds now and then,
     //     or motes (spores, ash, dust) drifting round it
     //   flames: [x, y, z, size] fires burning in place, such as a flare stack's lip
     //   fumes: false leaves out the smoke, vapour, mist and steam that floors of lava, sludge, water, cave ice and vents give off
+    //   gates: see setupGates; a 'shut' one is opened only by the goal that names it in `opens`, and so is a 'field'
     //   south: how far south the map runs, in design units (-48 as usual, down to -528); the north edge is always at 752
+    //   far: how far off things are drawn, in metres (900 as usual)
     //   outdoors: { to, deep, fog, haze } the sector starts in the open: everything south of z = `to` is open ground (or air) out to
     //     the horizon, lit and misted like it, in front of a building that fills the map from there on. From outside the building
-    //     hides whatever lies beyond z = `deep`, and from beyond there nothing of the outside shows, so neither is drawn
+    //     hides whatever lies beyond z = `deep`, and from beyond there nothing of the outside shows, so neither is drawn.
+    //     `airless`: 1 has the stars out right down to the horizon, 2 all round, as in open space
     //   feeds: [{ title, to: [x, y, z] or axis: [x, z] or up: height, color or spectrum, width }] beams of power running from
     //     every live target with that title to a point (or straight across to an upright line at its own height, or straight
     //     up), each going out as its target dies; `spectrum` gives each source its own hue, and `mast` sends the beam up that far first
     //     A goal with `checkpoint` is where a pilot who is shot down later starts again; `sends` brings out defenders as it begins,
     //     each [type, from, to]; `hp` is how much its targets can take.
-    //   extras: { enemies: [[type, x, y, z]], pickups: [[type, x, z]] } placed by hand on top of what the zones scatter
+    //   extras: { enemies: [[type, x, y, z, title]], (the title only for craft in CRAFT_OF_TITLE) pickups: [[type, x, z]] } placed by hand on top of what the zones scatter
     //   builds: { surface: [texture builds] } which builds of a surface this sector uses, in place of the ones its turn would give it
     //   beacons: [x, z, height] small amber lights, such as those along a road; bare: areas [x0, z0, x1, z1] where no props stand
     //   dimLights: 0-1, how many whole banks of painted lights are dark (a sector running on reserve power)
@@ -581,6 +584,8 @@
     //     sphere a little inside its corners, and a rock a sphere a little inside its bumps. With `motor: 'TITLE'` it turns only while
     //     the nearest machine of that title is alive, and runs down after. A 'fan' (`blades`, `inner` its hub) fills a shaft: it is turned by
     //     every machine of its motor's title, slows as they die, and tears itself apart once the last is gone, leaving the shaft open.
+    //     A part that `falls` hangs from all of those machines, and drops that far once the last is gone; one that `bursts` breaks up that
+    //     many seconds after they are.
     //   water: how the sector's water looks, any of { chop (0.3 a still pool, 1 open water, 2 a storm), deep and shallow (its
     //     colours), foam (how much it raises), glow (light it gives off where it is stirred) }; WATER_LOOK has the defaults
     //   terrain: natural ground for rooms of MOON or GRASS floor with the terrain's `side` texture (default 'wallMoon'):
@@ -620,6 +625,14 @@
         .filter(([x, z]) => !open.some(([ox, oz, r]) => Math.hypot(x - ox, z - oz) < r)).map(([x, z, yaw]) => ['buttress', x, floor, z, yaw, (top - floor) / 3 * WORLD_SCALE]);
     };
     // Lamps hung at one height: each spot is [x, z] or [x, z, a height of its own]. `alarmsAt` does the same for alarms.
+    // The guns over the canyons outside the drift foundry, the sea forts outside the drowned docks, and the round of the ore train outside the magma works.
+    // The standing stones in the lake before the mirror archive ([x, z, width, depth, height, face]), and the columns its mirrors stand on.
+    const MIRRORS_ARCHIVE = [[-110, -330], [110, -270], [-96, -190]];
+    const STONES_ARCHIVE = [[-44, -410, 8, 20, 52, 'wallVoid'], [44, -410, 8, 20, 60, 'wallComputer'], [-44, -360, 8, 20, 64, 'wallComputer'], [44, -350, 8, 20, 48, 'wallVoid'], [-44, -262, 8, 20, 72, 'wallVoid'], [44, -196, 8, 20, 66, 'wallComputer'], [-44, -160, 8, 20, 58, 'wallComputer'], [44, -140, 8, 20, 76, 'wallVoid'],
+      [-120, -396, 20, 8, 74, 'wallVoid'], [124, -372, 20, 8, 84, 'wallVoid'], [-196, -330, 8, 24, 80, 'wallComputer'], [196, -250, 8, 24, 70, 'wallVoid'], [-160, -200, 20, 8, 88, 'wallVoid'], [150, -176, 24, 8, 82, 'wallComputer'], [-120, -128, 16, 8, 62, 'wallVoid'], [104, -120, 8, 16, 54, 'wallVoid'], [-80, -300, 12, 8, 34, 'wallVoid'], [80, -320, 12, 8, 40, 'wallComputer']];
+    const CANYON_GUNS = [[-86, -300], [-80, -210], [84, -300], [96, -214], [-54, -104], [54, -104]];
+    const FORTS_DOCKS = [[-146, -334], [128, -316], [-100, -168], [106, -156]];
+    const RAIL_MAGMA = [[-130, -190], [-124, -270], [-86, -322], [-10, -334], [70, -326], [118, -286], [130, -210], [120, -128], [84, -92], [24, -88], [-24, -88], [-84, -90], [-122, -122]];
     const lampsAt = (y, reach, color, spots, bare) => spots.map(([x, z, up = y]) => [x, up, z, reach, color, bare]);
     const alarmsAt = (y, reach, spots) => spots.map(([x, z, up = y]) => [x, up, z, reach]);
     const GLOW = { warm: [1.3, 0.86, 0.46], bulb: [1.0, 0.72, 0.42], cold: [0.65, 0.9, 1.45], ice: [0.72, 1.0, 1.25], green: [0.4, 0.8, 0.68], acid: [0.62, 1.0, 0.28],
@@ -1244,11 +1257,37 @@
         // The fighters sleep in racks five high under a barrel vault, in the dark, by the blue light of their own berths. Killing
         // them brings the lights up. The well between the halls is a round shaft that goes down a long way, the reservoir has a
         // frozen shore, and the spire at the end is one tall bore. Smashing the pods bursts the cryo chamber's north wall.
-        name: 'EPSILON-5', title: 'CRYO VAULTS', music: 'cryo', music2: 'nadir', score: ['countdown', 'ghost-signal', 'anvil-rebuilt'], top: 80, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 24, 724, true], tint: [0.88, 0.96, 1.1],
-        spoken: { clip: 'cryo-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "The cold's stopped, and the vaults are warming up. There are thousands of fighters racked in there, and we don't want them awake."], [7.65, "The four under the yellow beams wake first, and they wake the rest. Shoot your way into the vault hall and kill them in their sleep."]] },
-        sky: { zenith: [0.05, 0.08, 0.14], fog: [0.36, 0.44, 0.54], sun: [0.8, 0.9, 1.0], sunDir: [0.3, 0.6, 0.7] },
+        // The vaults are dug into the headwall of a glacier, and the sector starts out on the ice in a blizzard. A battery holds the top of
+        // it; a crevasse winds under the guns, through an ice cave, to the bowl in front of the vault's door. The door is frozen
+        // shut, and only the swarm's own siege gun will break it.
+        name: 'EPSILON-5', title: 'CRYO VAULTS', builds: { wallGlacier: ['wallGlacierB'] }, music: 'cryo', music2: 'nadir', score: ['countdown', 'ghost-signal', 'anvil-rebuilt'], top: 80, roundBlocks: true, south: -448, start: [44, 40, -424], yaw: 0, exit: [0, 24, 724, true], tint: [0.88, 0.96, 1.1],
+        outdoors: { to: -48, deep: 90, fog: [70, 560, 0.93], haze: 0.3 }, weather: { snow: true }, bare: [[-30, -140, 30, -40]],
+        beacons: [150, 180, 210].flatMap(a => [[Math.sin(a * Math.PI / 180) * 56, -92 + Math.cos(a * Math.PI / 180) * 44, 1.6]]),
+        spoken: { clip: 'cryo-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "The cold's stopped, and the vaults are warming up. There are thousands of fighters racked in there, and we don't want them awake."]] },
+        sky: { zenith: [0.1, 0.14, 0.2], fog: [0.36, 0.44, 0.54], sun: [0.8, 0.9, 1.0], sunDir: [-0.5, 0.5, -0.6], ambient: [0.4, 0.5, 0.64], bounce: [0.2, 0.26, 0.34],
+          range: { height: 0.2, rough: 5, haze: 0.8, rock: [0.4, 0.5, 0.62] }, clouds: { cover: 1.1, scale: 0.8, streak: 0.5, speed: 5, lit: [0.6, 0.68, 0.78], dark: [0.2, 0.26, 0.34] } },
+        terrain: {
+          side: 'wallGlacier', hills: 9, boulders: 50, cliff: 400, water: -36, liquid: 'floorIce',
+          craters: [], ridges: [], lakes: [],
+          // The crevasse, broken by the ice cave; two blind cracks off it, and one that opens onto the bowl further along.
+          canyons: [[40, 23, [44, -400, 20], [36, -372, 40], [-34, -344], [-66, -312], [-62, -296]], [40, 23, [14, -222], [26, -204], [64, -186], [54, -150], [22, -132, 27]],
+            [34, 12, [-66, -312], [-120, -300], [-176, -326, 26]], [36, 12, [64, -186], [118, -196], [168, -160], [176, -120, 24]], [30, 9, [-34, -344], [-20, -392, 20]]],
+          // The glacier's headwall, with the valley's shoulders running down either side of it.
+          berms: [[118, 66, [-256, -420, 20], [-250, -280, 70], [-236, -140, 104], [-160, -58], [-70, -44]], [118, 66, [256, -420, 24], [250, -260, 76], [236, -140, 104], [160, -58], [70, -44]],
+            [20, 40, [-150, -250, 10], [-60, -262, 22], [0, -262, 22], [60, -270, 10]]],
+          clear: [[-40, -64, 40, 752]],
+        },
         walls: { lower: [['wallIce', 0.5], ['wallLower', 0.2], ['wallComputer', 0.15], ['wallDoor', 0.15]], upper: [['wallIce', 0.6], ['wallWindows', 0.4]] },
         rooms: [
+          // The glacier, and the ice cave the crevasse runs through, under the battery's ridge.
+          [-256, -448, 256, -40, ICE, 16, SKY, 'wallGlacier'],
+          tube([[-62, -300], [-40, -276], [-14, -254], [14, -218]], 26, ICE, -24, -10, { dome: 7, wobble: 3, grain: 16, side: 'wallGlacier', buried: true }),
+          // The battery: three gun drums along the ridge, and one either side of the bowl.
+          ...[[-84, -254], [30, -270], [84, -268], [-92, -112], [96, -104]].flatMap(([x, z]) => [oval(x, z, 13, 13, PLATE, 40, undefined, { raise: true, side: 'wallTech' }), oval(x, z, 8, 8, PAD, 45, undefined, { raise: true, side: 'wallRust' })]),
+          // The bowl in front of the door, cut down to the vaults' floor, and the vaults' face.
+          oval(0, -92, 66, 52, ICE, BASE, SKY, { side: 'wallIce' }), oval(0, -84, 34, 30, PAD, BASE + 2, undefined, { raise: true, side: 'wallTech' }), [-20, -84, 20, -56, PAD, BASE, SKY],
+          [-72, -60, 72, -40, PLATE, 30, SKY, 'wallLower'], [-52, -64, 52, -40, PLATE, 56, SKY, 'wallIce'], [-52, -72, -28, -40, PLATE, 74, SKY, 'wallTech'], [28, -72, 52, -40, PLATE, 74, SKY, 'wallTech'],
+          [-20, -64, 20, -40, PLATE, BASE, 20, null, 56], [-20, -40, 20, -32, PLATE, BASE, 20],
           // The roofs round the reservoir, the breach and the spire.
           oval(204, 290, 56, 98, ICE, 22, SKY, { power: 4, side: 'wallIce' }), [20, 456, 124, 516, ICE, 24, SKY, 'wallIce'], [-76, 640, 76, 752, ICE, 32, SKY, 'wallIce'],
           [-24, -32, 24, 24, PAD, BASE, 36], [-12, -20, 12, 12, PAD, BASE],
@@ -1283,6 +1322,10 @@
           ...[3.9, 13.9, 23.9, 33.9].flatMap(y => [-62, 62].flatMap(x => [104, 120, 136, 152, 168, 184].map(z => ['sleeping', x, y, z, x < 0 ? 0.2 : -0.2]))),
           ...[378, 434].flatMap(z => [-72, -60, -48, -36, -24, -12, 0, 12, 24, 36, 48, 60, 72].filter(x => z !== 378 || Math.abs(x) > 12).map(x => ['pod', x, -9.3, z, z > 406 ? Math.PI : 0])),
           ...[8.7, 20.7].flatMap(y => [-72, -60, -48, -36, -24, -12, 0, 12, 24, 36, 48, 60, 72].map(x => ['pod', x, y, 434, Math.PI])),
+          // Out on the ice: blades and an arch of it, masts by the guns, an outpost nobody has dug out, and a wreck.
+          ['icearch', -14, null, -352, 1.2, 9 * WORLD_SCALE], ['iceblades', -130, null, -372, 0.4, 13 * WORLD_SCALE], ['iceblades', 128, null, -330, 1.4, 14 * WORLD_SCALE], ['iceblades', -140, null, -200, 2.2, 14 * WORLD_SCALE], ['iceblades', 130, null, -236, 3, 11 * WORLD_SCALE], ['iceblades', -20, null, -300, 0.9, 8 * WORLD_SCALE],
+          ['commmast', -96, null, -246, 0, 6 * WORLD_SCALE], ['commmast', 104, null, -254, 1, 7 * WORLD_SCALE], ['outpost', 120, null, -384, 0.4, 4 * WORLD_SCALE], ['radome', -118, null, -146, 0.3, 5 * WORLD_SCALE], ['wreckship', -92, null, -404, 0.8, 6 * WORLD_SCALE],
+          ...[-46, -34, 34, 46].map(x => ['buttress', x, BASE, -72, 0, 26 * WORLD_SCALE]), ['iceblades', -58, BASE, -70, 0.3, 6 * WORLD_SCALE], ['iceblades', 58, BASE, -72, 1.9, 6 * WORLD_SCALE],
         ],
         blocks: [
           [-40, 120, -32, 128, CRYSTAL], [32, 120, 40, 128, CRYSTAL], [-40, 160, -32, 168, CRYSTAL], [32, 160, 40, 168, CRYSTAL],
@@ -1297,16 +1340,20 @@
           [-8, 88, 8, 92, 'south', 'chain'], [-8, 364, 8, 368, 'south', 'chain'], [-84, 384, -80, 400, 'west', 'chain'],
           [-8, 440, 8, 444, 'south', 'chain'], [-180, 160, -176, 176, 'east', 'secret'], [80, 400, 84, 416, 'west', 'cracked'],
           [132, 160, 136, 176, 'west', 'chain'], [-16, 620, 16, 624, 'south', 'chain'],
-          [40, 440, 60, 444, 'south', 'blast'],
+          [40, 440, 60, 444, 'south', 'blast'], [-20, -56, 20, -52, 'south', 'chain'],
         ],
         lasers: [[184, 410, 200, 410, -10.4, 5, 4, 0]],
+        extras: { enemies: [...[[-92, -112], [96, -104]].map(([x, z]) => ['sentry', x, 47.7, z]), ['hunter', -40, -10, -340], ['drone', -58, -8, -318], ['drone', -36, -16, -272], ['skimmer', 0, -14, -238], ['drone', 40, -8, -194], ['hunter', 58, -8, -172]],
+          pickups: [['health', -30, -276], ['missile', -168, -322], ['health', -174, -326], ['missile', 170, -152], ['health', -36, -120], ['health', 38, -116]] },
         // The racks' own light, blue and steady, is all there is until the fighters are dead; it dies with the pods.
-        power: [[0.28, 0.9], [1, 0.55], [1, 0.55], [0.5, 0]], alarmLook: { color: [0.42, 0.8, 1.35], steady: true, bare: true },
+        power: [[0.28, 0.9], [0.28, 0.9], [0.28, 0.9], [1, 0.55], [1, 0.55], [0.5, 0]], alarmLook: { color: [0.42, 0.8, 1.35], steady: true, bare: true },
         alarms: [
           ...alarmsAt(0, 46, [[-40, 108], [40, 108], [-40, 144], [40, 144], [-40, 182], [40, 182]]), ...alarmsAt(34, 48, [[-22, 124], [22, 124], [-22, 166], [22, 166]]),
           ...alarmsAt(-2, 44, [[-50, 418], [-20, 418], [20, 418], [50, 418]]), ...alarmsAt(-50, 60, [[0, 320]]), ...alarmsAt(4, 44, [[-144, 130], [-144, 222]]), ...alarmsAt(-4, 30, [[0, 40], [0, 76]]),
         ],
         lamps: [
+          // In the ice cave, blue off the ice; floodlights in the bowl, and the door's own lamps.
+          ...lampsAt(-16, 40, [0.3, 0.75, 1.3], [[-50, -288], [-22, -262], [4, -236]], true), ...lampsAt(16, 60, GLOW.warm, [[-40, -80], [40, -80]], true), ...lampsAt(17, 34, GLOW.amber, [[-10, -44], [10, -44]]),
           ...lampsAt(33, 56, GLOW.warm, [[-18, -26], [18, -26], [-18, 18], [18, 18]]), ...lampsAt(3, 24, GLOW.bulb, [[0, 40], [0, 76]]),
           ...lampsAt(50, 70, GLOW.ice, [[-40, 112], [40, 112], [-40, 176], [40, 176]]), ...lampsAt(8, 44, GLOW.ice, [[-30, 144], [30, 144]]),
           ...lampsAt(5, 28, GLOW.bulb, [[-74, 136], [-100, 136], [76, 168], [104, 168], [148, 168]]),
@@ -1332,7 +1379,9 @@
           pipeAt('z', 150, 38, 500, 78, 2.5), pipeAt('z', 202, 28, 500, 78, 2.5), pipeAt('x', 0, 36, 580, 78, 2.5),
         ],
         objectives: [
-          { kind: 'destroy', text: 'DESTROY THE SLEEPING FIGHTERS', done: 'THE VAULTS KNOW YOU ARE HERE // LIGHTS COMING UP', targets: [[-52, 120], [52, 120], [-52, 168], [52, 168]].map(([x, z]) => ['core', x, -9.3, z, 'SLEEPING FIGHTER']) },
+          { kind: 'destroy', text: 'DESTROY THE GUNS ON THE RIDGE', say: { clip: 'cryo-1b-guns', after: 2.5, who: 'FLIGHT DECK', text: "Flight deck here. There are three big guns on top of that glacier. Get down in the crevasse and use it for cover. Pop up, hit one, and drop back before the others get a line on you." }, ward: 'lance', hp: 7, targets: [[-84, -254], [30, -270], [84, -268]].map(([x, z]) => ['core', x, 46.7, z, 'RIDGE GUN']), done: 'THE RIDGE IS CLEAR // GO ON TO THE VAULT DOOR' },
+          { kind: 'gate', text: 'LET THEIR SIEGE GUN BREAK THE DOOR', say: { clip: 'cryo-1c-door', after: 1, who: 'FLIGHT DECK', text: "That door's frozen solid, and you've nothing that'll cut it. But there's a siege gun coming for you. Put the door behind you, wait for the red beam, and dodge." }, gate: 9, how: 'bait' },
+          { kind: 'destroy', text: 'DESTROY THE SLEEPING FIGHTERS', checkpoint: true, say: { clip: 'cryo-1d-sleepers', after: 1.5, who: 'HALVORSEN', text: "The four under the yellow beams wake first, and they wake the rest. Shoot your way into the vault hall and kill them in their sleep." }, sends: [['drone', [-8, 0, 16], [-10, 6, -20]], ['hunter', [8, 0, 16], [10, 8, -20]], ['drone', [0, 6, 20], [0, 12, -10]]], done: 'THE VAULTS KNOW YOU ARE HERE // LIGHTS COMING UP', targets: [[-52, 120], [52, 120], [-52, 168], [52, 168]].map(([x, z]) => ['core', x, -9.3, z, 'SLEEPING FIGHTER']) },
           { kind: 'gate', text: 'SHOOT THE LOCKS ON THE CRYO CHAMBER', say: { clip: 'cryo-2-door', after: 2.5, who: 'HALVORSEN', text: "That's all four, and now the vaults know you're here. Keep north, up the stairs and across the cold well. The cryo chamber's behind the chained door on the far side." }, gate: 1 },
           { kind: 'destroy', text: 'SMASH THE CRYO PODS BEFORE THEY WAKE', say: { clip: 'cryo-3-pods', after: 0.5, who: 'DR. REYES', text: "There are three pods in there, under the beams. They'll start to stir as soon as they see you. Smash them before they open." }, wake: 18, blows: 8, done: 'THE CHAMBER\'S NORTH WALL HAS BURST // THE COLD IS GETTING OUT', lost: 'THE LAST OF THEM ARE AWAKE // SHOOT THEM DOWN', targets: [-48, 0, 48].map(x => ['core', x, -9.3, 402, 'CRYO POD']) },
           { kind: 'exit', text: 'CLIMB THE CRYO SPIRE TO THE GATE', say: { clip: 'cryo-4-out', after: 2.5, who: 'HALVORSEN', text: "The north wall's burst. Get out through the gap, then left, into the last vault. The spire's behind it, and the updraft will carry you up to the gate." } },
@@ -1357,17 +1406,45 @@
           { name: 'STORAGE LINK', area: [40, 524, 136, 540], hunters: 1 },
           { name: 'CRYO SPIRE', area: [-40, 620, 40, 700], drones: 2, lancers: 1, high: true },
           { name: 'EXIT LEDGE', area: [-40, 700, 40, 744], barrels: 3, strikers: 1, wardens: 1 },
+          { name: 'THE CREVASSE', area: [-200, -420, 200, -124], below: 6 },
+          { name: 'VAULT DOOR', area: [-66, -144, 66, -40], barrels: 6, drones: 3, hunters: 1, health: 1 },
+          { name: 'GUN RIDGE', area: [-130, -300, 130, -230], drones: 2, lancers: 2, high: true },
+          { name: 'WEST ICEFIELD', area: [-210, -400, -90, -120], drones: 2, strikers: 1, barrels: 4, missile: 1 },
+          { name: 'EAST ICEFIELD', area: [90, -400, 210, -120], drones: 2, hunters: 1, barrels: 4, health: 1 },
+          { name: 'ICEFIELD', area: [-256, -448, 256, -40] },
         ],
       },
       {
         // Molten metal doesn't keep to rectangles: the lava lies in wandering pools, the flues are round bores through the rock,
         // and the cooling tower and crucibles are round. The smelter is one great hall with a ladle hung over its crucible, open
         // to the sky across the middle; a kiln stands on each flue. When the smelter cores go, so does the works' west wall.
-        name: 'EPSILON-5', title: 'MAGMA WORKS', music: 'press', music2: 'magma', score: ['press-rebuilt', 'gorge-rebuilt', 'iron-stride'], top: 80, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 32, 728, true], tint: [1.12, 0.95, 0.85],
-        spoken: { clip: 'works-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "This is where they cast the hulls. Every fighter that burned a city on Earth was poured out of a foundry like this one."], [7.35, "Follow the causeway over the lava, straight ahead, and shoot your way into the smelter. There are two cores in there. Destroy them both."]] },
-        sky: { zenith: [0.12, 0.05, 0.03], fog: [0.4, 0.23, 0.14], sun: [1.0, 0.6, 0.35], sunDir: [0.5, 0.35, 0.8] },
+        // Outside is a plain of slag with a volcano on it, and the ore train going round the foot of that on its causeway, over the
+        // lava and past the works' doors. The doors open only when help is sent out to the train.
+        name: 'EPSILON-5', title: 'MAGMA WORKS', builds: { wallCliff: ['wallCliff'] }, music: 'press', music2: 'magma', score: ['press-rebuilt', 'gorge-rebuilt', 'iron-stride'], top: 80, roundBlocks: true, south: -448, start: [-40, 22, -428], yaw: 8 * Math.PI / 180, exit: [0, 32, 728, true], tint: [1.12, 0.95, 0.85],
+        outdoors: { to: -48, deep: 230, fog: [110, 640, 0.92], haze: 0.35 }, weather: { motes: [1.0, 0.5, 0.2] }, bare: [[-60, -100, 60, -40]],
+        beacons: [[-24, -78, 2], [24, -78, 2], [-24, -66, 2], [24, -66, 2], [-60, -62, 2], [60, -62, 2]],
+        spoken: { clip: 'works-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "This is where they cast the hulls. Every fighter that burned a city on Earth was poured out of a foundry like this one."]] },
+        sky: { zenith: [0.12, 0.05, 0.03], fog: [0.4, 0.23, 0.14], sun: [1.0, 0.6, 0.35], sunDir: [-0.6, 0.42, -0.5], ambient: [0.5, 0.36, 0.32], bounce: [0.4, 0.17, 0.08],
+          range: { height: 0.2, rough: 4, haze: 0.75, rock: [0.12, 0.07, 0.06] }, clouds: { cover: 1.05, scale: 0.7, streak: 0.4, speed: 2, lit: [0.62, 0.3, 0.17], dark: [0.12, 0.06, 0.05] } },
+        terrain: {
+          side: 'wallCliff', hills: 7, boulders: 90, small: 6, cliff: 400, water: -5, liquid: 'floorLava',
+          craters: [[-196, -390, 30, 9], [190, -384, 26, 8]], ridges: [], lakes: [[150, -190, 62, 14], [-170, -120, 44, 12], [40, -392, 34, 10], [-60, -262, 20, 4]],
+          canyons: [[13, 15, [-256, -300], [-190, -270], [-150, -236], [-172, -180], [-170, -120]], [12, 13, [150, -190], [186, -270], [140, -330], [90, -392], [40, -392]], [12, 12, [-60, -448], [-84, -396], [-150, -350], [-150, -236]]],
+          // The volcano, the hills round the plain, and the rock the works are dug into.
+          berms: [[74, 82, [-14, -214], [10, -206]], [96, 60, [-256, -430, 30], [-250, -330, 60], [-246, -200, 90], [-220, -90], [-150, -50], [-104, -44]], [96, 60, [256, -430, 34], [250, -330, 64], [246, -180, 90], [220, -90], [150, -50], [104, -44]],
+            [34, 34, [-120, -430, 20], [-196, -340]], [30, 30, [120, -430, 22], [200, -320]]],
+          clear: [[-100, -110, 100, 752]],
+        },
         walls: { lower: [['wallBasalt', 0.5], ['wallRust', 0.3], ['wallPipes', 0.2]], upper: [['wallBasalt', 0.6], ['wallRust', 0.4]] },
         rooms: [
+          // The slag plain, the pool in the volcano's crater, and the railway's causeway, on a trestle where it meets the lava.
+          [-256, -448, 256, -40, SLAG, BASE, SKY, 'wallCliff'],
+          oval(-2, -210, 30, 26, LAVA, 38, undefined, { raise: true, side: 'wallCliff', wobble: 4, grain: 20 }),
+          tube([...RAIL_MAGMA, RAIL_MAGMA[0]], 14, PLATE, BASE + 3, undefined, { raise: true, side: 'wallRust' }),
+          // The works' face: the great doors in the middle, a furnace house on either side, stacks behind.
+          [-40, -96, 40, -56, PAD, BASE + 3, undefined, 'wallRust'], [-24, -64, 24, -56, PLATE, BASE, SKY],
+          [-92, -64, 92, -40, SLAG, 34, SKY, 'wallRust'], [-60, -72, 60, -40, PLATE, 52, SKY, 'wallRust'], ...[-76, 76].map(x => oval(x, -62, 15, 15, PLATE, 74, SKY, { side: 'wallPipes' })), ...[-46, 46].map(x => [x - 14, -80, x + 14, -40, PLATE, 66, SKY, 'wallBasalt']),
+          [-24, -72, 24, -40, PLATE, BASE, 24, null, 52], [-24, -40, 24, -32, PLATE, BASE, 24],
           // The rock round the lava field, the falls, the pour deck and the casting pit.
           oval(0, 164, 112, 66, SLAG, 26, SKY, { power: 4, side: 'wallBasalt' }), [-256, 164, -184, 376, SLAG, 26, SKY, 'wallBasalt'],
           [-72, 568, 72, 632, SLAG, 34, SKY, 'wallRust'], [-132, 656, 132, 752, SLAG, 38, SKY, 'wallBasalt'], [-56, 388, 56, 432, PLATE, 30, SKY, 'wallRust'],
@@ -1422,7 +1499,15 @@
           [-12, 220, 12, 224, 'south', 'chain'], [80, 320, 84, 340, 'east', 'chain'], [-84, 300, -80, 320, 'west', 'chain'],
           [-24, 500, 24, 504, 'south', 'chain'], [160, 152, 164, 168, 'west', 'secret'], [160, 260, 164, 276, 'west', 'chain'],
           [-200, 232, -196, 248, 'east', 'chain'], [-16, 640, 16, 644, 'south', 'chain'], [104, 672, 108, 688, 'west', 'cracked'],
-          [-84, 476, -80, 492, 'east', 'blast'],
+          [-84, 476, -80, 492, 'east', 'blast'], [-24, -56, 24, -52, 'south', 'shut'],
+        ],
+        extras: { enemies: [['sentry', -76, 77.4, -62], ['sentry', 76, 77.4, -62], ['skimmer', -60, 4, -120], ['drone', 40, 10, -110], ['drone', -46, 12, -100]], pickups: [['health', -40, -262], ['missile', 60, -240], ['health', 190, -384], ['missile', -196, -390], ['weapon', 0, -150]] },
+        dressing: [
+          // The works' chimneys and roof machinery, the railway's gantries, and what stands about on the plain.
+          ...[-46, 46].flatMap(x => [['stackcluster', x, 66, -52, x, 8 * WORLD_SCALE], ['buttress', x * 0.72, BASE, -76, 0, 11 * WORLD_SCALE], ['spheretank', x * 1.95, BASE + 1, -84, x, 6 * WORLD_SCALE]]), ['roofplant', 0, 52, -56, 0, 8 * WORLD_SCALE],
+          ['launcharch', 0, BASE + 3, -334, Math.PI / 2, 8 * WORLD_SCALE], ['launcharch', 130, BASE + 3, -206, 0, 8 * WORLD_SCALE],
+          ['smelter', -200, null, -210, 0.5, 9 * WORLD_SCALE], ['smelter', 196, null, -110, 2.4, 9 * WORLD_SCALE], ['ashhoodoos', -196, null, -330, 1, 11 * WORLD_SCALE], ['ashhoodoos', 60, null, -420, 2, 9 * WORLD_SCALE], ['basaltarch', -130, null, -392, 0.9, 10 * WORLD_SCALE],
+          ['basaltbutte', 196, null, -300, 0.6, 11 * WORLD_SCALE], ['basaltarch', 34, null, -290, 2.0, 7 * WORLD_SCALE], ['drillrig', 70, null, -160, 0.4, 7 * WORLD_SCALE], ['ashhoodoos', -86, null, -150, 2, 7 * WORLD_SCALE],
         ],
         lasers: [[120, 404, 120, 420, 22, 31.5, 3, 0], [-232, 460, -216, 460, 14, 25.5, 3.6, 0]],
         // The ladle over the smelter's crucible, hung from its crane, and the pipes and stacks of the works.
@@ -1437,8 +1522,9 @@
             { kind: 'ring', at: [x, 14, z], axis: [0, 1, 0], radius: 21, inner: 18, length: 3, speed: k ? 0.3 : -0.3, materials: ['wallBasalt', 'wallBasalt', 'crown'] }]),
         ],
         // Fire is the works' own light. When the cores burst it floods the hall and the lamps give out.
-        power: [[1, 0], [0.45, 1]], alarmLook: { color: [1.6, 0.62, 0.18], pace: 1.7, bare: true },
+        power: [[1, 0], [1, 0], [1, 0], [0.45, 1]], alarmLook: { color: [1.6, 0.62, 0.18], pace: 1.7, bare: true },
         lamps: [
+          ...lampsAt(21, 40, GLOW.ember, [[-14, -48], [14, -48]]), ...lampsAt(20, 60, GLOW.warm, [[-34, -84], [34, -84]], true), ...lampsAt(50, 80, GLOW.lava, [[-2, -210]], true),
           ...lampsAt(1, 30, GLOW.ember, [[0, 232], [0, 262], [0, 290]]), ...lampsAt(3, 26, GLOW.ember, [[-108, 160], [-134, 160], [108, 160], [134, 160], [-150, 240], [-150, 274], [-132, 308], [150, 252], [150, 284], [140, 330]]),
           ...lampsAt(44, 60, [1.7, 0.75, 0.3], [[-150, 202], [150, 210]], true), ...lampsAt(3, 34, GLOW.lava, [[-150, 202], [150, 210]], true), ...lampsAt(6, 26, GLOW.bulb, [[180, 268], [-180, 240], [188, 172]]),
           // The smelter: the crucible's glare from below, tungsten lamps under the roof.
@@ -1451,11 +1537,19 @@
           ...alarmsAt(6, 80, [[-48, 312], [48, 312], [0, 366]]), ...alarmsAt(24, 80, [[-50, 470], [50, 470]]), ...alarmsAt(48, 60, [[0, 320, 42], [0, 462]]), ...alarmsAt(14, 40, [[0, 530], [-90, 484]]), ...alarmsAt(2, 40, [[0, 270], [-120, 310], [120, 332]]),
         ],
         objectives: [
-          { kind: 'destroy', text: 'DESTROY THE SMELTER CORES', say: { clip: 'works-2-cores', near: 60, who: 'DR. REYES', text: "Same trick as the vats. When they glow, they're open. And mind the pool in the middle. That's molten hull." }, ward: 'vent', blows: 9, done: 'THE SMELTER IS LOOSE // THE WEST WALL OF THE UPPER WORKS HAS GONE', targets: [['core', -48, -3.3, 310, 'SMELTER CORE'], ['core', 48, -3.3, 310, 'SMELTER CORE']] },
+          { kind: 'convoy', text: 'WRECK THE ORE TRAIN', called: 'ORE TRAIN', say: { clip: 'works-1b-train', after: 2.5, who: 'FLIGHT DECK', text: "Flight deck here. The works are locked up tight. But there's an ore train going round that volcano, and they can't cast a thing without it. Wreck it. Cars first, then the engine. They'll have to open those doors to send help." }, ward: ['lance', 'lance', '', '', 'lob'], opens: 10,
+            targets: [['warden', -10, 4, -334, 'ORE HAULER'], ['warden', -10, 4, -334, 'GUN CAR'], ['warden', -10, 4, -334, 'CARGO CAR'], ['warden', -10, 4, -334, 'FUEL CAR'], ['warden', -10, 4, -334, 'CARGO CAR']], path: RAIL_MAGMA },
+          { kind: 'reach', text: 'GET IN THROUGH THE WORKS DOORS', say: { clip: 'works-1c-doors', after: 2, who: 'FLIGHT DECK', text: "There go the doors, and here comes the help. Fly straight through them." }, at: [0, 2, 8], radius: 26, sends: [['striker', [-8, 6, 0], [-18, 16, -110]], ['hunter', [8, 6, 0], [18, 14, -110]], ['drone', [-6, 2, 16], [-8, 22, -100]], ['drone', [6, 2, 16], [8, 24, -100]], ['warden', [0, 8, 24], [0, 14, -92]]], done: 'YOU ARE INSIDE // THE SMELTER IS ACROSS THE LAVA' },
+          { kind: 'destroy', checkpoint: true, text: 'DESTROY THE SMELTER CORES', say: [{ clip: 'works-1d-cores', after: 1, who: 'HALVORSEN', text: "Follow the causeway over the lava, straight ahead, and shoot your way into the smelter. There are two cores in there. Destroy them both." }, { clip: 'works-2-cores', near: 60, who: 'DR. REYES', text: "Same trick as the vats. When they glow, they're open. And mind the pool in the middle. That's molten hull." }], ward: 'vent', blows: 9, done: 'THE SMELTER IS LOOSE // THE WEST WALL OF THE UPPER WORKS HAS GONE', targets: [['core', -48, -3.3, 310, 'SMELTER CORE'], ['core', 48, -3.3, 310, 'SMELTER CORE']] },
           { kind: 'destroy', text: 'SMASH THE CASTING MOULDS BEFORE THEY RESET', say: [{ clip: 'works-3-pit', after: 2.5, who: 'HALVORSEN', text: "The smelter's running loose. It's taken out the west wall of the works upstairs, so use the gap, and follow the cinder walk north to the casting pit." }, { clip: 'works-4-moulds', near: 75, who: 'DR. REYES', text: "Three moulds, out on the rocks in the lava. Break one and the others recast it, so find all three before you shoot." }], chain: 24, targets: [['core', -92, 14.7, 700, 'CASTING MOULD'], ['core', 90, 2.7, 680, 'CASTING MOULD'], ['core', -8, -9.3, 676, 'CASTING MOULD']] },
           { kind: 'exit', text: 'REACH THE GATE ON THE CROWN FORGE', say: { clip: 'works-5-out', after: 2.5, who: 'HALVORSEN', text: "That's all three. Nothing gets cast here again. The gate's on the crown forge, the high rock at the north end of the pit." } },
         ],
         zones: [
+          { name: 'WORKS DOORS', area: [-60, -110, 60, -52], barrels: 6, drones: 2 },
+          { name: 'THE VOLCANO', area: [-80, -290, 80, -130], drones: 3, strikers: 1, high: true },
+          { name: 'WEST PLAIN', area: [-216, -400, -80, -110], drones: 2, hunters: 1, barrels: 6, skimmers: 1 },
+          { name: 'EAST PLAIN', area: [80, -400, 216, -110], drones: 2, hunters: 1, barrels: 6, lancers: 1 },
+          { name: 'SLAG PLAIN', area: [-256, -448, 256, -40] },
           { name: 'STAGING PAD', area: [-24, -32, 24, 32], barrels: 3 },
           { name: 'CAUSEWAY', area: [-12, 32, 12, 120], barrels: 3, drones: 2 },
           { name: 'LAVA FIELD', area: [-96, 120, 96, 220], drones: 4, strikers: 2, skimmers: 2, health: 1, missile: 1, high: true },
@@ -1733,11 +1827,31 @@
         // Quays, cranes and container yards are straight. The dry dock is a covered hall sixty units high with the carrier under
         // its skylights. What isn't straight: the fuel tanks, the arched roof of the submarine pen with a boat moored in it, the
         // storm seawall curving round the outer harbour, and the lighthouse at the end of it.
-        name: 'TAU-3', title: 'DROWNED DOCKS', music: 'docks', music2: 'furnace', score: ['iron-stride', 'red-alarm', 'press-rebuilt'], top: 70, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 36, 728, true], tint: [0.92, 1.02, 1.05],
-        spoken: { clip: 'docks-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "This is where they load the swarm for the crossing between stars. There's a new carrier in the dry dock, and it isn't going to sail."], [6, "Go in over the harbor and through the chained door on the far side. There are three charges on its keel. Shoot them all."]] },
-        sky: { zenith: [0.08, 0.12, 0.14], fog: [0.3, 0.36, 0.38], sun: [0.7, 0.75, 0.8], sunDir: [0.2, 0.5, 0.8] },
+        // It starts out at sea, in a storm. Two moles run out from the port to four sea forts, and a winch in each of those holds
+        // up the sea gate, which is the only way in.
+        name: 'TAU-3', title: 'DROWNED DOCKS', builds: { wallCliff: ['wallCliffC'], floorSand: ['floorSandB'] }, music: 'docks', music2: 'furnace', score: ['iron-stride', 'red-alarm', 'press-rebuilt'], top: 70, roundBlocks: true, south: -448, start: [0, 8, -430], yaw: 0, exit: [0, 36, 728, true], tint: [0.92, 1.02, 1.05],
+        outdoors: { to: -48, deep: 250, fog: [90, 600, 0.93], haze: 0.5 }, weather: { rain: true, lightning: true }, water: { chop: 1.5 },
+        beacons: FORTS_DOCKS.flatMap(([x, z]) => [[x - 15, z, 1.5], [x + 15, z, 1.5]]),
+        spoken: { clip: 'docks-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "This is where they load the swarm for the crossing between stars. There's a new carrier in the dry dock, and it isn't going to sail."]] },
+        sky: { zenith: [0.08, 0.12, 0.14], fog: [0.3, 0.36, 0.38], sun: [0.7, 0.75, 0.8], sunDir: [-0.55, 0.42, -0.45], fogGlow: [0.2, 0.22, 0.2], ambient: [0.42, 0.52, 0.58], bounce: [0.12, 0.19, 0.21],
+          range: { height: 0.07, rough: 6, mesa: 0.5, haze: 0.86, rock: [0.14, 0.2, 0.21] }, clouds: { cover: 1.1, scale: 0.8, streak: 0.35, speed: 4, lit: [0.46, 0.54, 0.56], dark: [0.05, 0.07, 0.085] } },
+        // The sea lies over a floor of sand; the coast comes round to the port in cliffs on either side.
+        terrain: {
+          side: 'wallCliff', hills: 6, terrace: 6, terraceSoft: 0.35, boulders: 30, cliff: 400, water: 11,
+          craters: [], lakes: [], ridges: [[-30, -420, -414, 26, 15], [56, -372, -368, 20, 13], [-196, -260, -250, 34, 22], [186, -236, -226, 30, 20], [16, -236, -230, 18, 13]],
+          berms: [[104, 62, [-256, -330, 20], [-256, -220, 60], [-250, -130, 90], [-190, -50]], [104, 62, [256, -360, 24], [256, -240, 64], [250, -140, 90], [190, -50]]],
+          clear: [[-120, -110, 120, 752]],
+        },
         walls: { lower: [['wallContainer', 0.25], ['wallContainerB', 0.2], ['wallPipes', 0.25], ['wallRust', 0.3]], upper: [['wallContainer', 0.2], ['wallContainerB', 0.2], ['wallUpper', 0.3], ['wallRust', 0.3]] },
         rooms: [
+          // The sea bed, the two moles, and the sea forts on them.
+          [-256, -448, 256, -40, SAND, -30, SKY, 'wallCliff'],
+          tube([[-62, -56], [-66, -110], [-100, -168], [-150, -236], [-146, -334]], 13, PLATE, -13, undefined, { raise: true, side: 'wallContainer' }), tube([[62, -56], [68, -104], [106, -156], [150, -226], [128, -316]], 13, PLATE, -13, undefined, { raise: true, side: 'wallContainer' }),
+          ...FORTS_DOCKS.flatMap(([x, z]) => [oval(x, z, 19, 19, PLATE, -7, undefined, { raise: true, side: 'wallTech' }), oval(x, z, 13, 13, PLATE, 9, undefined, { raise: true, side: 'wallRust' }), oval(x, z, 9, 9, PAD, 13, undefined, { raise: true, side: 'wallTech' })]),
+          // The port's sea wall, containers stacked along it, the gate's two towers and the tide way under the wall between them.
+          [-190, -64, 190, -40, PLATE, 30, SKY, 'wallTech'], [-150, -76, -92, -64, PLATE, 3, SKY, 'wallContainer'], [-136, -76, -108, -64, PLATE, 15, SKY, 'wallContainerB'], [96, -76, 160, -64, PLATE, 3, SKY, 'wallContainerB'], [112, -76, 132, -64, PLATE, 15, SKY, 'wallContainer'], [-100, -64, 100, -40, PLATE, 42, SKY, 'wallUpper'],
+          [-56, -80, -28, -40, PLATE, 60, SKY, 'wallTech'], [28, -80, 56, -40, PLATE, 60, SKY, 'wallTech'], [-28, -64, 28, -40, PLATE, 50, SKY, 'wallRust'],
+          [-24, -64, 24, -40, WATER, -19, 20, null, 50], [-24, -40, 24, -32, WATER, -19, 20],
           // The port's roofs, stepping back from the water.
           [-128, 84, 128, 236, PLATE, 22, SKY, 'wallContainer'], [140, 104, 232, 232, PLATE, 22, SKY, 'wallContainerB'], [-124, 440, 124, 516, PLATE, 32, SKY, 'wallContainer'],
           [136, 404, 256, 576, PLATE, 38, SKY, 'wallContainerB'], [-68, 564, 68, 628, PLATE, 34, SKY, 'wallTech'], [-140, 656, 140, 752, PLATE, 34, SKY, 'wallContainer'], [-76, 408, 76, 440, PLATE, 26, SKY, 'wallRust'],
@@ -1788,17 +1902,29 @@
           [-116, 160, -112, 172, 'east', 'chain'], [112, 160, 116, 172, 'west', 'chain'], [-12, 240, 12, 244, 'south', 'chain'],
           [-12, 500, 12, 504, 'south', 'chain'], [216, 160, 220, 176, 'west', 'secret'], [100, 464, 104, 480, 'west', 'cracked'],
           [148, 320, 152, 336, 'west', 'chain'], [232, 236, 244, 240, 'north', 'cracked'], [-16, 640, 16, 644, 'south', 'chain'],
-          [100, 440, 104, 452, 'west', 'blast'],
+          [100, 440, 104, 452, 'west', 'blast'], [-24, -60, 24, -56, 'south', 'shut'],
+        ],
+        extras: { enemies: [['warden', -40, -17, -250, 'PICKET SHIP'], ['warden', 60, -17, -200, 'PICKET SHIP'], ['sentry', -42, 63.4, -66], ['sentry', 42, 63.4, -66], ['skimmer', 0, -10, -150], ['drone', -20, 4, -130], ['drone', 24, 6, -120]],
+          pickups: [['health', -100, -140], ['missile', 150, -240], ['health', 66, -96], ['weapon', -152, -250]] },
+        dressing: [
+          // The gate towers' masts and the cranes over the containers; stacks, an arch and wrecks out in the water; claws on the forts.
+          ['commmast', -42, 60, -50, 0, 6 * WORLD_SCALE], ['commmast', 42, 60, -50, 1.4, 6 * WORLD_SCALE], ['roofplant', 0, 50, -52, 0, 8 * WORLD_SCALE], ['derrick', -122, 30, -52, 0, 9 * WORLD_SCALE], ['derrick', 122, 30, -52, 0.4, 9 * WORLD_SCALE], ['stackcluster', 170, 30, -52, 1, 7 * WORLD_SCALE], ['stackcluster', -172, 30, -52, 2, 7 * WORLD_SCALE],
+          ['seastack', -70, -26, -400, 0.4, 13 * WORLD_SCALE], ['seastack', 84, -26, -396, 2, 11 * WORLD_SCALE], ['seastack', 196, -26, -300, 1, 14 * WORLD_SCALE], ['seastack', -200, -26, -386, 3, 14 * WORLD_SCALE], ['seastack', 14, -26, -286, 4, 8 * WORLD_SCALE], ['cliffarch', 20, -26, -356, 0.3, 8 * WORLD_SCALE], ['cliffarch', -196, -26, -180, 1.2, 7 * WORLD_SCALE],
+          ['wreckship', -34, -19, -190, 0.7, 7 * WORLD_SCALE], ['wreckbody', 60, -19, -262, 2.2, 5 * WORLD_SCALE],
         ],
         lasers: [[216, 610, 232, 610, -6.4, 4, 3.4, 0]],
         objectives: [
-          { kind: 'destroy', text: 'SCUTTLE THE CARRIER HULL IN THE DRY DOCK', done: 'THE HULL IS BURNING // DOCK POWER IS OUT', targets: [['core', -24.5, -5.3, 338, 'KEEL CHARGE'], ['core', 24.5, -5.3, 338, 'KEEL CHARGE'], ['core', 0, 14.7, 350, 'KEEL CHARGE']] },
+          { kind: 'destroy', text: 'SHOOT OUT THE WINCHES THAT HOLD UP THE SEA GATE', say: { clip: 'docks-1b-winches', after: 2.5, who: 'FLIGHT DECK', text: "Flight deck here. The only way in is that sea gate, and four winches are holding it up. They're out on the sea forts, under the yellow beams. Shoot them all, and the gate will drop." }, ward: ['', 'lance', 'ring', 'lob'], hp: 8, opens: 10, targets: FORTS_DOCKS.map(([x, z]) => ['core', x, 14.7, z, 'GATE WINCH']) },
+          { kind: 'reach', text: 'GET IN THROUGH THE SEA GATE', say: { clip: 'docks-1c-gate', after: 2, who: 'FLIGHT DECK', text: "The gate's down, and everyone in the port knows it. Get in there before they find a way to close it." }, at: [0, 2, 8], radius: 26, sends: [['striker', [-8, 6, 0], [-18, 16, -110]], ['hunter', [8, 6, 0], [18, 12, -110]], ['drone', [-6, 2, 16], [-8, 20, -100]], ['drone', [6, 2, 16], [8, 22, -100]], ['hunter', [0, 8, 24], [0, 14, -92]]], done: 'YOU ARE INSIDE THE PORT // THE DRY DOCK IS ACROSS THE HARBOR' },
+          { kind: 'destroy', checkpoint: true, text: 'SCUTTLE THE CARRIER HULL IN THE DRY DOCK', say: { clip: 'docks-1d-keel', after: 1, who: 'HALVORSEN', text: "Go in over the harbor and through the chained door on the far side. There are three charges on its keel. Shoot them all." }, done: 'THE HULL IS BURNING // DOCK POWER IS OUT', targets: [['core', -24.5, -5.3, 338, 'KEEL CHARGE'], ['core', 24.5, -5.3, 338, 'KEEL CHARGE'], ['core', 0, 14.7, 350, 'KEEL CHARGE']] },
           { kind: 'destroy', text: 'DESTROY THE LOADING CRANES', say: { clip: 'docks-2-cranes', after: 2.5, who: 'HALVORSEN', text: "That one's never leaving port. Now the loading cranes, on the deck just past the carrier. They'll throw cargo at you, so keep moving." }, ward: 'lob', blows: 9, done: 'THE CRANES HAVE TAKEN THE QUAY WALL WITH THEM // THE CRANE YARD IS OPEN', targets: [['core', -50, 11, 452, 'LOADING CRANE'], ['core', 50, 11, 452, 'LOADING CRANE'], ['core', 0, 11, 462, 'LOADING CRANE']] },
           { kind: 'exit', text: 'REACH THE GATE BY THE LIGHTHOUSE', say: { clip: 'docks-3-out', after: 2.5, who: 'HALVORSEN', text: "The cranes took the quay wall with them. Go through the hole on the right, then follow the seawall round to the lighthouse." } },
         ],
         // Sodium lamps over the docks, cold ones in the pen; the dock's power goes with the carrier.
-        power: [[1, 0], [0.4, 1]], alarmLook: { color: [1.5, 0.42, 0.14], pace: 2.6 },
+        power: [[1, 0], [1, 0], [1, 0], [0.4, 1]], alarmLook: { color: [1.5, 0.42, 0.14], pace: 2.6 },
         lamps: [
+          // The tide way's lamps, and floodlights at the gate and on the forts.
+          ...lampsAt(17, 36, GLOW.amber, [[-14, -48], [14, -48]]), ...lampsAt(26, 70, GLOW.warm, [[-30, -84], [30, -84]], true), ...FORTS_DOCKS.map(([x, z]) => [x, 24, z - 12, 44, GLOW.amber, true]),
           ...lampsAt(6, 28, GLOW.amber, [[-124, 166], [-140, 166], [124, 166], [140, 166], [220, 168], [240, 168], [238, 216, 2]]), ...lampsAt(4, 28, GLOW.amber, [[0, 252], [0, 284]]),
           ...lampsAt(51, 66, GLOW.amber, [[-206, 138], [-158, 138], [-206, 214], [-158, 214]]), ...lampsAt(10, 40, GLOW.cold, [[-210, 164], [-154, 190]]),
           // The dry dock, under its skylights.
@@ -1822,6 +1948,11 @@
           pipeAt('z', -210, 44, 176, 92, 3), pipeAt('z', -154, 24, 176, 92, 3), pipeAt('z', 156, 26, 320, 130, 2.5), pipeAt('z', 248, 26, 320, 130, 2.5),
         ],
         zones: [
+          { name: 'SEA GATE', area: [-60, -120, 60, -52], drones: 2, miners: 1 },
+          { name: 'HARBOR MOUTH', area: [-90, -330, 90, -120], drones: 3, skimmers: 2, high: true, miners: 1 },
+          { name: 'WEST MOLE', area: [-200, -360, -90, -110], drones: 2, hunters: 1, barrels: 4, high: true },
+          { name: 'EAST MOLE', area: [90, -360, 200, -110], drones: 2, strikers: 1, barrels: 4, high: true },
+          { name: 'STORM WATER', area: [-256, -448, 256, -40] },
           { name: 'MOORING PAD', area: [-24, -32, 24, 32], barrels: 3 },
           { name: 'PIER', area: [-12, 32, 12, 96], barrels: 2, drones: 1 },
           { name: 'HARBOR BASIN', area: [-112, 96, 112, 240], drones: 4, strikers: 2, hunters: 1, miners: 2, health: 1, missile: 1, high: true },
@@ -2169,12 +2300,30 @@
         // The foot of a space elevator. The anchor ring is a rotunda a hundred units high round a flooded pit, open at its crown.
         // The tether itself comes down through the middle of the anchor well, a round pit of sea
         // with the spoke deck curving round its south side and the summit deck round its north, and climbs out of sight.
-        name: 'TAU-3', title: 'TETHER ANCHOR', music: 'anvil', music2: 'tether', score: ['anvil-rebuilt', 'countdown', 'relay-rebuilt'], top: 110, start: [0, -4, 0], yaw: 0, exit: [0, 54, 728, true], tint: [1.0, 1.0, 1.04],
-        spoken: { clip: 'tether-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "Every pilot they grow rides up this cable to the orbital yards. Cut it, and the yards have hulls and nobody to put in them."], [6, "Four clamps hold the cable down, in the well north of the anchor ring. You'll have to shoot your way through a chained door."]] },
-        sky: { zenith: [0.12, 0.22, 0.42], fog: [0.62, 0.7, 0.8], sun: [1.0, 0.95, 0.85], sunDir: [0.3, 0.7, 0.6] },
+        // It stands in a bright sea among cliffs and arches, and its door is high up on a landing stage. A shuttle of new pilots
+        // is on its way in and knows the codes: brought down or not, it gets the door open.
+        name: 'TAU-3', title: 'TETHER ANCHOR', builds: { wallCliff: ['wallCliffB'] }, music: 'anvil', music2: 'tether', score: ['anvil-rebuilt', 'countdown', 'relay-rebuilt'], top: 110, south: -448, far: 1500, start: [0, 6, -432], yaw: 0, exit: [0, 54, 728, true], tint: [1.0, 1.0, 1.04],
+        outdoors: { to: -48, deep: 440, fog: [150, 1100, 0.86], haze: 0.25 }, water: { chop: 1, deep: [0.008, 0.075, 0.12], shallow: [0.05, 0.3, 0.32] },
+        beacons: [[-56, -114, 2], [56, -114, 2], [-28, -114, 2], [28, -114, 2], [-56, -76, 2], [56, -76, 2]],
+        spoken: { clip: 'tether-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "Every pilot they grow rides up this cable to the orbital yards. Cut it, and the yards have hulls and nobody to put in them."]] },
+        sky: { zenith: [0.1, 0.22, 0.46], fog: [0.56, 0.68, 0.8], sun: [1.05, 0.98, 0.85], sunDir: [-0.45, 0.6, -0.5], ambient: [0.46, 0.56, 0.7], bounce: [0.16, 0.27, 0.3],
+          range: { height: 0.06, rough: 5, haze: 0.84, rock: [0.3, 0.38, 0.44] }, clouds: { cover: 0.55, scale: 1, streak: 0.2, speed: 1.5, lit: [0.95, 0.96, 1.0], dark: [0.5, 0.58, 0.7] } },
+        // Grass-topped cliffs standing out of the sea, which lies nearly fifty units under the landing stage.
+        terrain: {
+          side: 'wallCliff', hills: 8, terrace: 9, terraceSoft: 0.4, boulders: 40, cliff: 400, water: 9,
+          craters: [], lakes: [], ridges: [],
+          berms: [[84, 34, [-110, -352], [-78, -330, 70]], [96, 40, [112, -300], [138, -262, 80]], [76, 30, [-140, -210], [-116, -180, 60]], [88, 32, [34, -196], [62, -186, 66]], [60, 26, [-30, -262]], [104, 52, [-256, -400, 40], [-250, -250, 90], [-226, -120]], [104, 52, [256, -420, 40], [250, -180, 96], [228, -96]]],
+          clear: [[-90, -130, 90, 752]],
+        },
         walls: { lower: [['wallTech', 0.4], ['wallDoor', 0.2], ['wallPipes', 0.2], ['wallComputer', 0.2]], upper: [['wallTech', 0.4], ['wallWindows', 0.4], ['wallSign', 0.2]] },
         roundBlocks: true,
         rooms: [
+          // The sea bed and its cliffs; the anchor's sea wall in steps; the landing stage, with the way in at the back of it.
+          [-256, -448, 256, -40, GRASS, -56, SKY, 'wallCliff'],
+          [-196, -64, 196, -40, PLATE, 20, SKY, 'wallTech'], [-150, -74, 150, -40, PLATE, 56, SKY, 'wallWindows'], [-90, -84, 90, -40, PLATE, 84, SKY, 'wallTech'],
+          ...[-140, 140].map(x => oval(x, -78, 20, 20, PLATE, 72, SKY, { side: 'wallPipes' })), ...[-196, 196].map(x => oval(x, -66, 16, 16, PLATE, 44, SKY, { side: 'wallTech' })),
+          [-64, -120, 64, -72, PAD, BASE, SKY, 'wallTech'], ...[-40, 40].map(x => [x - 12, -96, x + 12, -72, PLATE, 40, SKY, 'wallUpper']),
+          [-24, -84, 24, -40, PLATE, BASE, 24, null, 84], [-24, -40, 24, -16, PLATE, BASE, 24],
           // The anchor's upper decks, round the well, the counterweight shaft and the lift.
           oval(0, 408, 156, 140, PLATE, 52, SKY, { power: 5, side: 'wallWindows' }), [-88, 676, 88, 752, PLATE, 62, SKY, 'wallWindows'],
           // Door frames and straight bores, cut by the curves of the rooms they open into.
@@ -2227,10 +2376,24 @@
           [-12, 224, 12, 228, 'south', 'chain'], [-124, 224, -104, 228, 'south', 'chain'], [128, 152, 132, 168, 'west', 'chain'],
           [-12, 520, 12, 524, 'south', 'chain'], [216, 152, 220, 168, 'west', 'secret'], [-132, 432, -128, 448, 'east', 'cracked'],
           [128, 320, 132, 336, 'west', 'chain'], [220, 236, 236, 240, 'north', 'cracked'], [-20, 660, 20, 664, 'south', 'chain'],
+          [-24, -60, 24, -56, 'south', 'shut'],
+        ],
+        extras: { enemies: [['sentry', -40, 43.4, -84], ['sentry', 40, 43.4, -84], ['sentry', -140, 75.4, -78], ['sentry', 140, 75.4, -78], ['drone', -30, 4, -110], ['drone', 30, 4, -110], ['hunter', 0, 12, -100]],
+          pickups: [['health', -48, -108], ['missile', 48, -108]] },
+        dressing: [
+          // Arches and stacks in the sea, pylons and masts on the cliffs, and the machinery on the anchor's roofs.
+          ['cliffarch', -4, -52, -318, 0.2, 13 * WORLD_SCALE], ['cliffarch', 88, -52, -230, 1.3, 11 * WORLD_SCALE], ['cliffarch', -84, -52, -262, 0.9, 11 * WORLD_SCALE], ['cliffarch', -60, -52, -160, -0.4, 10 * WORLD_SCALE],
+          ['seastack', 58, -52, -368, 1, 15 * WORLD_SCALE], ['seastack', -170, -52, -300, 2, 15 * WORLD_SCALE], ['seastack', 186, -52, -330, 3, 16 * WORLD_SCALE], ['seastack', 150, -52, -170, 0.4, 14 * WORLD_SCALE], ['seastack', -184, -52, -140, 4, 14 * WORLD_SCALE], ['seastack', -46, -52, -398, 5, 12 * WORLD_SCALE],
+          ['commmast', -72, 84, -56, 0, 7 * WORLD_SCALE], ['commmast', 72, 84, -56, 1.2, 7 * WORLD_SCALE], ['radome', 0, 84, -62, 0.4, 9 * WORLD_SCALE], ['roofplant', -120, 56, -56, 0, 8 * WORLD_SCALE], ['roofplant', 120, 56, -56, 1, 8 * WORLD_SCALE], ['bigdish', -140, 72, -78, 2.6, 8 * WORLD_SCALE], ['bigdish', 140, 72, -78, 3.6, 8 * WORLD_SCALE],
+          ['launcharch', 0, BASE, -112, 0, 8 * WORLD_SCALE],
         ],
         lasers: [[200, 460, 216, 460, 22, 32.3, 3.2, 0]],
         objectives: [
-          { kind: 'destroy', text: 'BREAK THE FOUR TETHER CLAMPS TOGETHER', say: { clip: 'tether-2-clamps', near: 80, who: 'DR. REYES', text: "Four clamps, all round the cable. Break one and you've got a few seconds before it grabs hold again, so take them in one run." }, chain: 12, targets: [[20, 400], [-20, 400], [0, 380], [0, 420]].map(([x, z]) => ['core', x, 26, z, 'TETHER CLAMP']), done: 'THE TETHER IS LOOSE // THE STATION IS ON ALERT' },
+          { kind: 'chase', text: 'CATCH THE PILOT SHUTTLE', say: { clip: 'tether-1b-shuttle', after: 0.5, who: 'FLIGHT DECK', text: "Flight deck here. See that shuttle? It's full of new pilots, and it's got the codes for the anchor's door. Shoot it down before it gets home." }, opens: 9, targets: [['courier', 0, 4, -340, 'PILOT SHUTTLE']],
+            path: [[0, 4, -440], [-4, 2, -318], [-40, -6, -290], [-84, -14, -262], [-150, -4, -262], [-176, 10, -200], [-120, 14, -140], [-60, -12, -160], [0, -2, -210], [88, -14, -230], [170, 0, -230], [190, 14, -310], [150, 20, -370], [80, 10, -330], [20, -4, -262], [-10, -2, -190], [0, 10, -130], [0, 6, -92]],
+            start: 'A SHUTTLE IS RUNNING FOR THE ANCHOR // SHOOT IT DOWN BEFORE IT DOCKS', done: 'SHUTTLE DOWN // ITS CODES ARE OPENING THE DOOR', lost: 'THE SHUTTLE HAS DOCKED AND CALLED FOR HELP // BUT THE DOOR IS STILL OPEN' },
+          { kind: 'reach', text: 'GET IN THROUGH THE ANCHOR DOOR', say: { clip: 'tether-1c-door', after: 2, who: 'FLIGHT DECK', text: "That's got the door open. It's high up on the landing stage. Get in there before they think to shut it." }, at: [0, 2, 4], radius: 26, sends: [['striker', [-8, 6, 0], [-18, 16, -110]], ['hunter', [8, 6, 0], [18, 12, -110]], ['drone', [-6, 2, 10], [-8, 20, -100]], ['drone', [6, 2, 10], [8, 22, -100]], ['warden', [0, 6, 16], [0, 14, -96]]], done: 'YOU ARE INSIDE // THE TETHER IS PAST THE ANCHOR RING' },
+          { kind: 'destroy', checkpoint: true, text: 'BREAK THE FOUR TETHER CLAMPS TOGETHER', say: [{ clip: 'tether-1d-clamps', after: 1, who: 'HALVORSEN', text: "Four clamps hold the cable down, in the well north of the anchor ring. You'll have to shoot your way through a chained door." }, { clip: 'tether-2-clamps', near: 80, who: 'DR. REYES', text: "Four clamps, all round the cable. Break one and you've got a few seconds before it grabs hold again, so take them in one run." }], chain: 12, targets: [[20, 400], [-20, 400], [0, 380], [0, 420]].map(([x, z]) => ['core', x, 26, z, 'TETHER CLAMP']), done: 'THE TETHER IS LOOSE // THE STATION IS ON ALERT' },
           { kind: 'destroy', text: 'DESTROY THE LIFT CAR GRIPS IN THE CRADLE', say: { clip: 'tether-3-grips', after: 2.5, who: 'HALVORSEN', text: "The cable's loose. Now go north to the cradle, where the lift cars dock. There are two grips, with shields turning round them. Shoot through the gap." }, ward: 'ring', targets: [['core', -12, 30.7, 600, 'CAR GRIP'], ['core', 12, 30.7, 600, 'CAR GRIP']] },
           { kind: 'gate', text: 'CUT THROUGH THE LIFT ACCESS DOOR', say: { clip: 'tether-4-door', after: 2, who: 'DR. REYES', text: "There are no locks on that lift door. Fly up and plant a charge, then hold them off while it burns through." }, gate: 8, how: 'charge' },
           { kind: 'exit', text: 'REACH THE GATE IN THE LIFT', say: { clip: 'tether-5-out', after: 2, who: 'HALVORSEN', text: "You're through. Climb the lift shaft to the gate. Nobody else is riding this thing." } },
@@ -2238,8 +2401,9 @@
         // Each clamp's grip on the tether shows, and goes with it.
         feeds: [{ title: 'TETHER CLAMP', axis: [0, 400], color: [1.0, 0.75, 0.3], width: 1.2 }, { title: 'CAR GRIP', up: 60, color: [1.0, 0.75, 0.3], width: 1 }],
         // White deck lamps. With the clamps gone the tether is loose and the station goes to amber alert.
-        power: [[1, 0], [0.45, 1], [0.3, 1]], alarmLook: { color: [1.5, 0.72, 0.14], pace: 2.4 },
+        power: [[1, 0], [1, 0], [1, 0], [0.45, 1], [0.3, 1]], alarmLook: { color: [1.5, 0.72, 0.14], pace: 2.4 },
         lamps: [
+          ...lampsAt(21, 40, GLOW.white, [[-14, -70], [14, -70], [-14, -34], [14, -34]]),
           ...lampsAt(52, 78, GLOW.white, [[-88, 160], [88, 160], [-46, 196], [46, 196], [-46, 124], [46, 124]]), ...lampsAt(10, 46, GLOW.warm, [[-116, 160], [116, 146], [-56, 108], [56, 108], [-60, 212], [60, 212]]), ...lampsAt(-20, 56, [0.35, 0.8, 1.1], [[-30, 174], [30, 146]], true), [18, 74, 160, 64, [0.9, 1.0, 1.2], true],
           ...lampsAt(56, 66, GLOW.white, [[160, 146], [192, 146], [176, 184]]), ...lampsAt(8, 42, GLOW.warm, [[146, 170], [206, 150]]), ...lampsAt(7, 28, GLOW.bulb, [[134, 160], [214, 160], [240, 160]]), ...lampsAt(19, 34, GLOW.bulb, [[228, 218], [228, 250], [-156, 440], [-122, 440]]),
           ...lampsAt(7, 26, GLOW.bulb, [[0, 236], [-104, 200], [-114, 232]]), ...lampsAt(12, 26, GLOW.bulb, [[-116, 272, 7], [-116, 304, 11], [-107, 334, 15]]), ...lampsAt(19, 28, GLOW.bulb, [[100, 328], [146, 328]]),
@@ -2259,10 +2423,15 @@
           // The counterweight on its cable.
           { kind: 'core', at: [206, 52, 322], axis: [0, 1, 0], radius: 13, inner: 0, length: 34, speed: 0.1, materials: ['wallContainer', null, 'crown'] },
           { kind: 'ring', at: [206, 52, 322], axis: [0, 1, 0], radius: 16, inner: 13, length: 5, speed: 0.1, materials: ['crown', 'wallTech', 'crown'] }, pipeAt('y', 206, 129, 322, 120, 1.6),
-          { kind: 'core', at: [0, 130, 400], axis: [0, 1, 0], radius: 8, inner: 0, length: 420, speed: 0.12, materials: ['wallPipes', null, 'crown'] },
+          { kind: 'core', at: [0, 130, 400], axis: [0, 1, 0], radius: 8, inner: 0, length: 420, speed: 0.12, materials: ['wallPipes', null, 'crown'] }, { kind: 'core', at: [0, 780, 400], axis: [0, 1, 0], radius: 8, inner: 0, length: 880, speed: 0.12, materials: ['wallPipes', null, 'crown'] },
           ...[20, 62, 104, 150, 200].map((y, k) => ({ kind: 'ring', at: [0, y, 400], axis: [0, 1, 0], radius: 15, inner: 8.5, length: 4, speed: k % 2 ? 0.5 : -0.5, materials: ['wallTech', 'crown', 'crown'] })),
         ],
         zones: [
+          { name: 'LANDING STAGE', area: [-64, -124, 64, -72], barrels: 6 },
+          { name: 'THE ARCHES', area: [-110, -330, 110, -130], drones: 4, hunters: 2, strikers: 1, altitude: [-20, 26] },
+          { name: 'WEST CLIFFS', area: [-220, -400, -110, -110], drones: 2, skimmers: 1, lancers: 1, altitude: [-16, 36] },
+          { name: 'EAST CLIFFS', area: [110, -400, 220, -110], drones: 2, skimmers: 1, lancers: 1, altitude: [-16, 36] },
+          { name: 'BRIGHT SEA', area: [-256, -448, 256, -40] },
           { name: 'BASE PAD', area: [-24, -32, 24, 32], barrels: 3 },
           { name: 'ANCHOR RAMP', area: [-12, 32, 12, 96], barrels: 2, drones: 1 },
           { name: 'ANCHOR RING', area: [-128, 96, 128, 224], barrels: 10, drones: 4, strikers: 2, turrets: 2, health: 1, missile: 1, high: true },
@@ -3623,14 +3792,30 @@
         // The first thing inside the Void: a world bored out to its core. The shafts are round, rough-edged and very deep, with
         // ledges left in their walls, and the tall crystals grow from their floors and light them. The cistern lies under a
         // vault with two holes in it. When the relays die the signal's light goes out all the way down.
-        name: 'VOID-1', title: 'ABYSS SHAFT', music: 'furnace', music2: 'abyss', score: ['void-rebuilt', 'iron-stride', 'press-rebuilt'], top: 140, start: [0, 52, 0], yaw: 0, exit: [0, 68, 728, true], tint: [0.95, 0.92, 1.08],
-        spoken: { clip: 'shaft-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "They dug this whole moon out, right down to the core, and ground it up to make that dust."], [6, "The signal runs down the shaft. Follow it, and break the four relays that carry it. They're shielded, so wait for the gap."]] },
+        // It starts on top, on what is left of the moon's face: an open mine in terraces, and at the bottom of it the shaft, capped
+        // over, with the great drill still hanging above it from four arms.
+        name: 'VOID-1', title: 'ABYSS SHAFT', builds: { wallMoon: ['wallMoonB'], floorMoon: ['floorMoon'] }, music: 'furnace', music2: 'abyss', score: ['void-rebuilt', 'iron-stride', 'press-rebuilt'], top: 140, south: -448, start: [0, 108, -430], yaw: 0, exit: [0, 68, 728, true], tint: [0.95, 0.92, 1.08],
+        outdoors: { to: -44, deep: 270, fog: [130, 720, 0.9], haze: 0.35 }, weather: { motes: [0.55, 0.45, 0.65] },
+        beacons: [0, 1, 2, 3, 4, 5, 6, 7].map(k => [Math.sin(k * Math.PI / 4) * 24, -210 + Math.cos(k * Math.PI / 4) * 24, 1.6]),
+        spoken: { clip: 'shaft-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "They dug this whole moon out, right down to the core, and ground it up to make that dust."]] },
         // Each relay is tied into the signal line down the shaft's middle; its link dies with it.
         feeds: [{ title: 'SIGNAL RELAY', axis: [-4, 182], color: [0.4, 0.95, 1.2], width: 1.2 }],
-        sky: { zenith: [0.02, 0.02, 0.06], fog: [0.11, 0.1, 0.17], sun: [0.6, 0.55, 0.9], sunDir: [0.2, 0.85, 0.4] },
+        sky: { zenith: [0.02, 0.02, 0.06], fog: [0.11, 0.1, 0.17], sun: [0.95, 0.85, 1.25], sunDir: [-0.42, 0.62, -0.5], ambient: [0.27, 0.25, 0.42], bounce: [0.12, 0.1, 0.18],
+          range: { height: 0.12, rough: 4, mesa: 0.6, haze: 0.7, rock: [0.1, 0.09, 0.15] }, nebula: { a: [0.16, 0.08, 0.3], b: [0.04, 0.16, 0.24], strength: 0.55, dust: 0.6 } },
         walls: { lower: [['wallVoid', 0.7], ['wallPipes', 0.3]], upper: [['wallVoid', 0.8], ['wallUpper', 0.2]] },
         posts: false, roundBlocks: true,
+        terrain: {
+          side: 'wallMoon', hills: 9, terrace: 8, terraceSoft: 0.3, boulders: 70, small: 14, cliff: 400,
+          craters: [[-186, -330, 34, 13], [196, -360, 28, 10], [170, -110, 26, 9]], ridges: [], lakes: [[0, -210, 152, 40]],
+          berms: [[70, 58, [-256, -120, 50], [-160, -56], [0, -40], [160, -56], [256, -120, 50]], [44, 40, [-256, -420], [-240, -260, 36], [-256, -120]], [44, 40, [256, -420], [240, -260, 36], [256, -120]]],
+          clear: [[-40, -40, 40, 752]],
+        },
         rooms: [
+          // The moon's face and the mine in it; the drill's four towers; the shaft, and the tunnel from the bottom of that.
+          [-256, -448, 256, -40, MOON, 84, SKY, 'wallMoon'],
+          ...[[-58, -210], [58, -210], [0, -268], [0, -152]].flatMap(([x, z]) => [oval(x, z, 11, 11, PLATE, 66, undefined, { raise: true, side: 'wallVoid' }), oval(x, z, 7, 7, PLATE, 94, undefined, { raise: true, side: 'wallRust' })]),
+          oval(0, -210, 24, 24, PAD, 45, undefined, { raise: true, side: 'wallRust' }),
+          tube([[0, -206], [0, -110], [0, -20]], 20, PLATE, [-2, 45], undefined, { head: 15, dome: 4, side: 'wallMoon', buried: true }), oval(0, -210, 16, 16, VOID, -2, SKY, { side: 'wallVoid' }),
           // Door frames and straight bores.
           [-156, 140, -70, 156, PLATE, 25, 37], [80, 200, 146, 216, PLATE, 5, 17], [-12, 258, 12, 334, PLATE, -43, -31], [-150, 240, -44, 256, PLATE, -27, -15],
           [148, 240, 164, 264, PLATE, 5, 17], [-12, 448, 12, 520, PLATE, 37, 51], [-20, 596, 20, 612, PAD, 37, 53],
@@ -3669,17 +3854,26 @@
           [-208, 252, -200, 260, BULKHEAD], [-176, 252, -168, 260, BULKHEAD], [-208, 312, -200, 320, BULKHEAD], [-176, 312, -168, 320, BULKHEAD],
         ],
         shards: [[-44, 216, 4, 90], [40, 120, 4, 110], [-32, 132, 3, 70], [32, 228, 4, 80], [-196, 304, 3, 60], [-164, 330, 3, 50], [52, 716, 4, 90]],
-        girders: [],
+        // The drill's arms, out from its towers.
+        girders: [[-54, 89, -212, -11, 93, -208], [11, 89, -212, 54, 93, -208], [-2, 89, -264, 2, 93, -221], [-2, 89, -199, 2, 93, -156]],
+        extras: { enemies: [['sentry', -58, 97.4, -210], ['sentry', 58, 97.4, -210], ['drone', -26, 70, -230], ['drone', 26, 70, -190], ['skimmer', 0, 66, -240], ['hunter', -80, 92, -180], ['hunter', 84, 92, -240]],
+          pickups: [['health', -60, -140], ['missile', 64, -276], ['health', 170, -110], ['missile', -186, -330], ['weapon', 196, -360]] },
+        dressing: [
+          ['massdriver', -168, null, -232, 0.5, 11 * WORLD_SCALE], ['drillrig', 150, null, -300, 0.4, 9 * WORLD_SCALE], ['drillrig', -110, null, -120, 2, 7 * WORLD_SCALE], ['stackcluster', 118, null, -130, 1, 7 * WORLD_SCALE], ['smelter', -150, null, -396, 0.8, 8 * WORLD_SCALE],
+          ['moonarch', 118, null, -384, 0.4, 11 * WORLD_SCALE], ['moonbutte', -104, null, -384, 1.2, 10 * WORLD_SCALE], ['moonbutte', 204, null, -210, 2, 11 * WORLD_SCALE], ['moonarch', -206, null, -160, 1.3, 9 * WORLD_SCALE], ['crystalblades', 40, null, -330, 1, 5 * WORLD_SCALE], ['crystalblades', -52, null, -330, 2, 6 * WORLD_SCALE], ['commmast', 86, null, -196, 0, 7 * WORLD_SCALE],
+        ],
         gates: [
           [-92, 140, -88, 156, 'east', 'secret'], [88, 200, 92, 216, 'west', 'chain'],
           [-12, 264, 12, 268, 'south', 'chain'], [-12, 456, 12, 460, 'south', 'chain'], [148, 248, 164, 252, 'south', 'chain'],
-          [-92, 240, -88, 256, 'east', 'chain'], [-240, 288, -236, 304, 'east', 'cracked'], [-20, 600, 20, 604, 'south', 'chain'],
+          [-92, 240, -88, 256, 'east', 'chain'], [-240, 288, -236, 304, 'east', 'cracked'], [-20, 600, 20, 604, 'south', 'shut'],
         ],
         lasers: [[-12, 284, 12, 284, -42, -31.5, 3.2, 0], [-12, 300, 12, 300, -42, -31.5, 3.2, 1.6], [-12, 316, 12, 316, -42, -31.5, 2.6, 0.8], [-120, 240, -120, 256, -26.4, -16.1, 3, 0]],
         // Crystal light: blue-green off the signal and the shards, violet from the rock itself, which is most of what is left later, and
         // the amber work lamps the miners never came back for.
-        power: [[1, 0.35], [0.45, 1], [0.45, 1], [0.6, 1]], alarmLook: { color: [0.78, 0.6, 1.15], steady: true, bare: true },
+        power: [[1, 0.35], [1, 0.35], [1, 0.35], [0.45, 1], [0.45, 1], [0.6, 1]], alarmLook: { color: [0.78, 0.6, 1.15], steady: true, bare: true },
         lamps: [
+          // Down the shaft and along the tunnel from it, and work lights round the drill.
+          [0, 20, -210, 46, [0.3, 0.85, 1.1], true], ...[[-176, 14], [-140, 24], [-104, 33], [-68, 43], [-40, 51]].map(([z, y]) => [0, y, z, 34, [0.5, 0.9, 1.2]]), ...lampsAt(86, 60, GLOW.amber, [[-44, -210], [44, -210], [0, -254], [0, -166]], true),
           ...lampsAt(52, 34, [0.5, 0.9, 1.2], [[0, 8], [2, 48], [0, 80]]),
           ...lampsAt(-24, 74, [0.3, 0.9, 1.1], [[-28, 182], [6, 206]], true), ...lampsAt(30, 74, [0.3, 0.85, 1.1], [[-10, 172], [4, 194]], true), ...lampsAt(80, 70, [0.35, 0.8, 1.1], [[-4, 174]], true),
           ...lampsAt(-30, 46, [0.55, 0.5, 1.4], [[-36, 208], [32, 128], [-26, 140], [24, 220]], true),
@@ -3699,18 +3893,30 @@
         // The signal line, glowing down the middle of the shaft, and the drill heads left in its walls by the miners who
         // ground Void-1 into the shroud's dust.
         spinners: [
+          // The drill over the shaft: its string, collar and bit, and the cap it comes down on.
+          ...[['core', 106, 8, 0, 92, 'wallPipes'], ['ring', 91, 11, 8, 6, 'wallRust'], ['ring', 128, 12, 8, 8, 'wallRust'], ['core', 58, 12, 0, 8, 'wallRust'], ['core', 51.5, 8, 0, 5, 'wallPipes'], ['core', 48, 4, 0, 3, 'crown']].map(([kind, y, radius, inner, length, skin]) =>
+            ({ kind, at: [0, y, -210], axis: [0, 1, 0], radius, inner, length, speed: 1.6, motor: 'DRILL BRACE', falls: 170, materials: [skin, 'crown', 'crown'] })),
+          { kind: 'core', at: [0, 44, -210], axis: [0, 1, 0], radius: 17, inner: 0, length: 4, speed: 0, motor: 'DRILL BRACE', bursts: 0.9, materials: ['wallRust', null, 'wallRust'] },
           { kind: 'core', at: [-4, 62, 182], axis: [0, 1, 0], radius: 1.5, inner: 0, length: 154, speed: 0.3, materials: ['reactor', null, 'crown'] },
           { kind: 'core', at: [-78, 70, 200], axis: [1, 0, 0.3], radius: 4, inner: 0, length: 22, speed: 2, materials: ['wallPipes', null, 'crown'] },
           { kind: 'core', at: [70, 90, 140], axis: [1, 0, -0.4], radius: 4, inner: 0, length: 22, speed: -2, materials: ['wallPipes', null, 'crown'] },
           { kind: 'core', at: [30, -30, 250], axis: [0.4, 0, 1], radius: 3.5, inner: 0, length: 20, speed: 2, materials: ['wallPipes', null, 'crown'] },
         ],
         objectives: [
-          { kind: 'destroy', text: 'FOLLOW THE SIGNAL DOWN // DESTROY ITS RELAYS', done: 'THE SIGNAL HAS GONE OUT // ONLY THE ROCK IS SHINING NOW', ward: 'ring', targets: [['core', -80, 26.7, 150, 'SIGNAL RELAY'], ['core', 76, 6.7, 200, 'SIGNAL RELAY'], ['core', 8, -13.3, 182, 'SIGNAL RELAY'], ['core', -48, -25.3, 240, 'SIGNAL RELAY']] },
+          { kind: 'destroy', text: 'CUT THE DRILL LOOSE FROM ITS BRACES', say: { clip: 'shaft-1b-drill', after: 2.5, who: 'FLIGHT DECK', text: "Flight deck here. They've capped the shaft, and left the drill hanging right over it. Four braces hold it up, under the yellow beams. Shoot them all, and let it open the door for you." }, ward: ['lob', ''], hp: 12, targets: [[-15, -210], [15, -210], [0, -225], [0, -195]].map(([x, z]) => ['core', x, 94.7, z, 'DRILL BRACE']), done: 'THE DRILL HAS GONE THROUGH THE CAP // THE SHAFT IS OPEN' },
+          { kind: 'reach', text: 'DIVE DOWN THE SHAFT AFTER IT', say: { clip: 'shaft-1c-dive', after: 3, who: 'FLIGHT DECK', text: "Well, they'll have heard that. Go down after it, right to the bottom, then take the tunnel north." }, at: [0, 52, 0], radius: 26, sends: [['phantom', [-5, 8, -210], [-20, 88, -196]], ['skimmer', [5, 8, -210], [20, 92, -220]], ['drone', [0, 16, -180], [0, 96, -190]], ['drone', [0, 30, -110], [8, 100, -212]], ['hunter', [0, 38, -80], [0, 8, -206]]], done: 'YOU ARE IN THE SHAFTS // THE SIGNAL IS JUST AHEAD' },
+          { kind: 'destroy', checkpoint: true, text: 'FOLLOW THE SIGNAL DOWN // DESTROY ITS RELAYS', say: { clip: 'shaft-1d-relays', after: 1, who: 'HALVORSEN', text: "The signal runs down the shaft. Follow it, and break the four relays that carry it. They're shielded, so wait for the gap." }, done: 'THE SIGNAL HAS GONE OUT // ONLY THE ROCK IS SHINING NOW', ward: 'ring', targets: [['core', -80, 26.7, 150, 'SIGNAL RELAY'], ['core', 76, 6.7, 200, 'SIGNAL RELAY'], ['core', 8, -13.3, 182, 'SIGNAL RELAY'], ['core', -48, -25.3, 240, 'SIGNAL RELAY']] },
           { kind: 'gate', text: 'SHOOT THE LOCKS ON THE DEEP TUNNEL', say: { clip: 'shaft-2-tunnel', after: 2.5, who: 'HALVORSEN', text: "The signal's gone out. There's a tunnel at the bottom of the shaft, on the north side. It's chained, so shoot the locks." }, gate: 2 },
           { kind: 'reach', text: 'RIDE THE UPDRAFT TO THE LANDING', say: { clip: 'shaft-3-updraft', after: 2, who: 'DR. REYES', text: "There's an updraft in the chimney up ahead. Get into it and let it lift you. The ship can take it." }, at: [0, 43, 442], radius: 22 },
+          { kind: 'destroy', text: 'CUT THE POWER TO THE SKYWELL DOOR', say: { clip: 'shaft-3b-spire', after: 1.5, who: 'FLIGHT DECK', text: "The skywell's right ahead of you, behind a door with no locks. What holds it shut is in the west spire. Turn left at the hall, and shoot both power cores." }, ward: ['ring', 'lance'], hp: 10, opens: 7, targets: [['core', -178, 26.7, 490, 'POWER CORE'], ['core', -142, 26.7, 532, 'POWER CORE']], sends: [['phantom', [0, 60, 570], [-10, 60, 545]], ['striker', [0, 64, 580], [10, 58, 550]]] },
           { kind: 'exit', text: 'REACH THE GATE ABOVE THE SKYWELL', say: { clip: 'shaft-4-out', after: 2.5, who: 'HALVORSEN', text: "Keep north and keep climbing. The gate's at the top of the skywell." } },
         ],
         zones: [
+          { name: 'THE DRILL', area: [-70, -280, 70, -140], drones: 2, phantoms: 1, lancers: 1, high: true },
+          { name: 'WEST TERRACES', area: [-200, -360, -70, -90], drones: 2, skimmers: 2, strikers: 1, barrels: 5, high: true },
+          { name: 'EAST TERRACES', area: [70, -360, 200, -90], drones: 2, hunters: 2, aegis: 1, barrels: 5, high: true },
+          { name: 'THE OPEN MINE', area: [-256, -448, 256, -56] },
+          { name: 'CAPPED TUNNEL', area: [-12, -180, 12, -40] },
           { name: 'START LEDGE', area: [-24, -32, 24, 24], barrels: 3 },
           { name: 'RIM PASSAGE', area: [-12, 24, 12, 88], hunters: 1 },
           { name: 'GREAT SHAFT', area: [-88, 88, 88, 264], phantoms: 2, drones: 3, skimmers: 3, lancers: 2, aegis: 1, health: 1, missile: 1, high: true },
@@ -4022,14 +4228,31 @@
         // The Crucible is a round pit with a true crucible at its heart, and the Mega Forge a great round pool of lava with a
         // walkway round its rim and the anvil standing in the middle under open launch doors. The atrium and the assembly yard are
         // square halls ninety units high. The reserve power fails as the smelters go, and leaves the melt to light the place.
-        name: 'VOID-3', title: 'DRIFT FOUNDRY', music: 'rivet', music2: 'drift', score: ['press-rebuilt', 'kill-switch', 'gorge-rebuilt'], top: 105, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 68, 724, true], tint: [1.08, 0.96, 0.9],
-        spoken: { clip: 'foundry-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "This is the foundry those mirrors were feeding. It doesn't make fighters. It made one ship, and we'd like to know where it is."], [6, "Go north up the slag channel to the atrium. There are three smelting cores. They open when they vent, and they throw things."]] },
+        // The melt runs out of it into a maze of canyons, and the way in is upstream, through the outfall. One hauler still knows
+        // the word for the outfall's gate, and it has seen you.
+        name: 'VOID-3', title: 'DRIFT FOUNDRY', music: 'rivet', music2: 'drift', score: ['press-rebuilt', 'kill-switch', 'gorge-rebuilt'], top: 105, roundBlocks: true, south: -448, start: [0, 2, -392], yaw: -0.72, exit: [0, 68, 724, true], tint: [1.08, 0.96, 0.9],
+        outdoors: { to: -48, deep: 250, fog: [90, 560, 0.93], haze: 0.45 }, weather: { motes: [1.0, 0.55, 0.25] },
+        spoken: { clip: 'foundry-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "This is the foundry those mirrors were feeding. It doesn't make fighters. It made one ship, and we'd like to know where it is."]] },
         // With the suncatcher dark the foundry runs on reserve power: whole banks of lights are out.
         dimLights: 0.8,
-        sky: { zenith: [0.1, 0.05, 0.05], fog: [0.34, 0.2, 0.16], sun: [1.0, 0.65, 0.45], sunDir: [-0.4, 0.6, 0.6] },
+        sky: { zenith: [0.1, 0.05, 0.05], fog: [0.34, 0.2, 0.16], sun: [1.0, 0.65, 0.45], sunDir: [-0.5, 0.66, -0.4], ambient: [0.36, 0.27, 0.27], bounce: [0.42, 0.17, 0.07],
+          range: { height: 0.16, rough: 5, haze: 0.75, rock: [0.12, 0.07, 0.07] }, clouds: { cover: 1.1, scale: 0.8, streak: 0.5, speed: 2.5, lit: [0.42, 0.24, 0.18], dark: [0.09, 0.05, 0.05] } },
+        // A plateau of slag cut by canyons, with the melt running along the bottom of them.
+        terrain: {
+          side: 'wallCave', hills: 10, boulders: 60, small: 8, cliff: 400, water: -51, liquid: 'floorLava',
+          craters: [], ridges: [], lakes: [],
+          canyons: [[60, 30, [0, -408], [0, -372], [-50, -340], [-124, -318], [-166, -252], [-120, -172], [-44, -138], [0, -104], [0, -40]], [60, 27, [0, -372], [74, -346], [146, -304], [158, -222], [104, -160], [44, -138], [0, -104]], [60, 24, [-166, -252], [-84, -262], [0, -246], [80, -258], [158, -222]]],
+          berms: [[60, 60, [-256, -440, 30], [-250, -260, 50], [-256, -90]], [60, 60, [256, -440, 30], [250, -260, 50], [256, -90]]],
+          clear: [[-60, -60, 60, 752]],
+        },
         walls: { lower: [['wallBasalt', 0.4], ['wallPipes', 0.3], ['wallTech', 0.3]], upper: [['wallBasalt', 0.5], ['wallRust', 0.3], ['wallUpper', 0.2]] },
         brief: 'WRECK THE SMELTING CORES // UPDRAFTS RISE FROM THE VENTS',
         rooms: [
+          // The plateau, guns on drums at the bends, the foundry's face, and the outfall at the foot of it.
+          [-256, -448, 256, -40, SLAG, 32, SKY, 'wallCave'],
+          ...CANYON_GUNS.flatMap(([x, z]) => [oval(x, z, 11, 11, PLATE, 40, undefined, { raise: true, side: 'wallRust' }), oval(x, z, 7, 7, PAD, 44, undefined, { raise: true, side: 'wallTech' })]),
+          [-190, -64, 190, -40, PLATE, 54, SKY, 'wallBasalt'], [-110, -76, 110, -40, PLATE, 76, SKY, 'wallRust'], ...[-86, 86].map(x => oval(x, -74, 18, 18, PLATE, 92, SKY, { side: 'wallPipes' })), ...[-44, 44].map(x => [x - 14, -88, x + 14, -40, PLATE, 88, SKY, 'wallTech']),
+          [-24, -76, 24, -44, LAVA, -19, 20, null, 76], [-24, -44, 24, -32, LAVA, -19, 20, null, 105],
           [-24, -32, 24, 24, SLAG],
           [-16, 24, 16, 104, LAVA, -19], [-16, 24, -8, 104, PLATE, -7, SKY, 'wallBasalt'], [8, 24, 16, 104, PLATE, -7, SKY, 'wallBasalt'],
           [-72, 104, 72, 232, LAVA, -27, 90],
@@ -4070,11 +4293,19 @@
         ],
         girders: [],
         gates: [[-12, 232, 12, 236, 'south', 'chain'], [-12, 392, 12, 396, 'south', 'chain'], [-60, 336, -56, 352, 'east', 'secret'],
-          [-16, 520, 16, 524, 'south', 'chain'], [104, 336, 108, 352, 'west', 'chain'], [224, 236, 240, 240, 'north', 'cracked']],
+          [-16, 520, 16, 524, 'south', 'chain'], [104, 336, 108, 352, 'west', 'chain'], [224, 236, 240, 240, 'north', 'cracked'], [-24, -56, 24, -52, 'south', 'shut']],
+        extras: { enemies: [...CANYON_GUNS.map(([x, z]) => ['sentry', x, 47.4, z]), ['skimmer', -110, -6, -186], ['skimmer', 130, -6, -190], ['drone', 0, -4, -248], ['hunter', -14, 0, -100], ['hunter', 14, 0, -100]],
+          pickups: [['health', 0, -246], ['missile', 158, -222]] },
+        dressing: [
+          ...[-44, 44].map(x => ['stackcluster', x, 88, -62, x, 7 * WORLD_SCALE]), ['roofplant', 0, 76, -58, 0, 8 * WORLD_SCALE], ['smelter', -150, 54, -52, 0, 7 * WORLD_SCALE], ['smelter', 150, 54, -52, 1, 7 * WORLD_SCALE],
+          ['basaltarch', -86, -20, -329, 1.3, 11 * WORLD_SCALE], ['basaltarch', 154, -20, -262, 0.2, 10 * WORLD_SCALE], ['basaltarch', -76, -20, -152, 1.1, 10 * WORLD_SCALE],
+          ['basaltbutte', -60, null, -300, 0.5, 10 * WORLD_SCALE], ['ashhoodoos', 70, null, -316, 1, 10 * WORLD_SCALE], ['ashhoodoos', -60, null, -204, 2, 9 * WORLD_SCALE], ['basaltbutte', 66, null, -204, 3, 9 * WORLD_SCALE], ['drillrig', -210, null, -330, 1, 9 * WORLD_SCALE], ['drillrig', 214, null, -150, 2, 9 * WORLD_SCALE], ['ashhoodoos', 206, null, -340, 0, 11 * WORLD_SCALE], ['smelter', -212, null, -160, 0, 8 * WORLD_SCALE],
+        ],
         lasers: [[-12, 256, 12, 256, 42.8, 53.2, 3, 0], [-12, 276, 12, 276, 42.8, 53.2, 3, 1.5], [122, 336, 122, 352, 10, 20.3, 3.2, 0]],
         // Reserve lamps, cold and few, and the melt. Every smelter that goes takes more of the power with it.
-        power: [[0.75, 0.6], [0.4, 0.85], [0.16, 1]], alarmLook: { color: [1.5, 0.66, 0.24], steady: true, bare: true },
+        power: [[0.75, 0.6], [0.75, 0.6], [0.75, 0.6], [0.4, 0.85], [0.16, 1]], alarmLook: { color: [1.5, 0.66, 0.24], steady: true, bare: true },
         lamps: [
+          ...lampsAt(17, 36, GLOW.warm, [[-14, -66], [14, -66], [-14, -40], [14, -40]]), ...lampsAt(-12, 60, GLOW.lava, [[-140, -300], [-146, -210], [130, -190], [0, -120], [0, -366], [110, -326], [0, -248]], true),
           ...lampsAt(84, 88, [0.7, 0.9, 1.3], [[-58, 124], [58, 124], [-58, 212], [58, 208]]), ...lampsAt(22, 40, [0.7, 0.9, 1.3], [[-66, 200], [-66, 140]]), ...lampsAt(38, 40, [0.7, 0.9, 1.3], [[66, 180], [66, 136]]), ...lampsAt(52, 40, [0.7, 0.9, 1.3], [[-30, 226], [40, 226], [0, 246, 51]]), [0, 51, 288, 30, [0.7, 0.9, 1.3]],
           ...lampsAt(66, 74, [0.7, 0.9, 1.3], [[-34, 320], [34, 320], [-20, 374], [20, 374]]), ...lampsAt(48, 56, GLOW.warm, [[70, 322], [90, 366], [70, 366]]), ...lampsAt(56, 44, GLOW.warm, [[-70, 326], [-90, 362]]), ...lampsAt(18, 30, GLOW.warm, [[118, 344], [232, 212]]),
           ...lampsAt(86, 90, [0.7, 0.9, 1.3], [[158, 256], [230, 256], [150, 344], [230, 350], [158, 424], [230, 424]]), ...lampsAt(24, 54, GLOW.warm, [[146, 310], [242, 270], [146, 430], [206, 398]]), ...lampsAt(57, 30, GLOW.warm, [[208, 528], [170, 528], [130, 528], [90, 534]]),
@@ -4098,12 +4329,21 @@
           pipeAt('y', -74, 30, 576, 114, 6, 'wallRust'), pipeAt('y', 74, 30, 576, 114, 6, 'wallRust'), pipeAt('y', -74, 30, 650, 114, 6, 'wallRust'), pipeAt('y', 74, 30, 650, 114, 6, 'wallRust'),
         ],
         objectives: [
-          { kind: 'destroy', text: 'WRECK THE SMELTING CORES IN THE ATRIUM', ward: 'vent lob', done: 'RESERVE POWER IS FAILING // STEER BY THE MELT', targets: [['core', -60, 10.7, 176, 'SMELTING CORE'], ['core', 60, 26.7, 160, 'SMELTING CORE'], ['core', 0, 42.7, 224, 'SMELTING CORE']] },
+          { kind: 'chase', text: 'CATCH THE LAST HAULER', hp: 120, ahead: 200, say: { clip: 'foundry-1b-hauler', after: 0.5, who: 'FLIGHT DECK', text: "Flight deck here. Something's still flying down there. It's a hauler, and it's making for the outfall gate, which won't open for anyone else. Chase it down the canyon." }, opens: 6, targets: [['courier', 0, -4, -330, 'LAST HAULER']],
+            path: [[0, -4, -408], [0, -4, -372], [-50, -3, -340], [-124, -6, -318], [-166, -4, -252], [-120, -2, -172], [-44, -5, -138], [0, -3, -116], [44, -5, -138], [104, -2, -160], [158, -5, -222], [80, -4, -258], [0, -3, -246], [-84, -5, -262], [-166, -3, -252], [-120, -5, -172], [-44, -2, -138], [0, -4, -104], [0, -4, -66]],
+            start: 'A HAULER IS RUNNING FOR THE OUTFALL // CATCH IT IN THE CANYONS', done: 'HAULER DOWN // THE OUTFALL GATE HAS HEARD ITS LAST CALL', lost: 'THE HAULER GOT HOME AND WOKE THE GUARD // BUT THE GATE IS STILL OPEN' },
+          { kind: 'reach', text: 'GO IN THROUGH THE OUTFALL', say: { clip: 'foundry-1c-outfall', after: 2, who: 'FLIGHT DECK', text: "The gate's opening. It's at the north end of the canyon, where the melt comes out. Keep off the bottom." }, at: [0, 0, 0], radius: 26, sends: [['striker', [-8, 4, 4], [-10, 10, -96]], ['hunter', [8, 4, 4], [10, 6, -100]], ['phantom', [0, 2, 16], [0, 14, -104]], ['drone', [-6, 0, 16], [-8, 2, -110]], ['drone', [6, 0, 16], [8, 2, -110]]], done: 'YOU ARE INSIDE // THE ATRIUM IS UP THE SLAG CHANNEL' },
+          { kind: 'destroy', checkpoint: true, text: 'WRECK THE SMELTING CORES IN THE ATRIUM', say: { clip: 'foundry-1d-atrium', after: 1, who: 'HALVORSEN', text: "Go north up the slag channel to the atrium. There are three smelting cores. They open when they vent, and they throw things." }, ward: 'vent lob', done: 'RESERVE POWER IS FAILING // STEER BY THE MELT', targets: [['core', -60, 10.7, 176, 'SMELTING CORE'], ['core', 60, 26.7, 160, 'SMELTING CORE'], ['core', 0, 42.7, 224, 'SMELTING CORE']] },
           { kind: 'destroy', text: 'DESTROY THE CRUCIBLE CORES', say: { clip: 'foundry-2-crucible', after: 2.5, who: 'DR. REYES', text: "The power's failing, so steer by the glow. The crucible's through the chained door to the north. Two cores, high up, both shielded." }, ward: 'ring', targets: [['core', -20, 38.7, 330, 'CRUCIBLE CORE'], ['core', 20, 38.7, 358, 'CRUCIBLE CORE']] },
           { kind: 'reach', text: 'FIND THE BERTH IN THE MEGA FORGE', say: { clip: 'foundry-3-berth', after: 2.5, who: 'HALVORSEN', text: "Now find that ship. Keep north to the big forge, and get up high over the middle of it." }, at: [0, 54, 626], radius: 14, done: 'THE BERTH IS EMPTY // WHATEVER WAS BUILT HERE HAS ALREADY LEFT' },
           { kind: 'exit', text: 'PICK UP THE TRAIL AT THE LAUNCH CRADLE', say: { clip: 'foundry-4-out', after: 3, who: 'HALVORSEN', text: "The berth's empty. Whatever was in there was kilometers long, and it's already gone. Get up to the launch cradle, and we'll follow it." } },
         ],
         zones: [
+          { name: 'THE OUTFALL', area: [-30, -110, 30, -52] },
+          { name: 'WEST CANYON', area: [-190, -350, -60, -130], drones: 3, skimmers: 1, hunters: 1, altitude: [-8, 20] },
+          { name: 'EAST CANYON', area: [60, -350, 184, -130], drones: 3, skimmers: 1, phantoms: 1, altitude: [-8, 20] },
+          { name: 'THE PLATEAU', area: [-200, -330, 200, -100], lancers: 3, strikers: 2, altitude: [46, 76] },
+          { name: 'MELT CANYONS', area: [-256, -448, 256, -40] },
           { name: 'INTAKE BAY', area: [-24, -32, 24, 24], barrels: 4 },
           { name: 'SLAG CHANNEL', area: [-16, 24, 16, 104], drones: 2, hunters: 1 },
           { name: 'THE ATRIUM', area: [-72, 104, 72, 232], phantoms: 1, drones: 4, skimmers: 2, lancers: 2, miners: 1, aegis: 1, health: 1, missile: 1, high: true },
@@ -4128,14 +4368,27 @@
         // around a crackling column caged by turning rings, which lights it. No light comes in from outside: every room is lit
         // by its own lamps, and they fail as the governors and the regulators go. The spin section is a true horizontal bore round the drum, and the
         // reactor hall a round well.
-        name: 'THE ARK', title: 'REACTOR SPINE', music: 'anvil', music2: 'ark', score: ['countdown', 'anvil-rebuilt', 'overrun'], top: 100, start: [0, -2, -24], yaw: 0, exit: [0, 12, 736, true],
-        spoken: { clip: 'spine-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "That's what they built. It's an ark, kilometers long, and it's got somewhere to be."], [6, "You're in its docking bay. Shoot the two locks at the north end and go in."]] },
+        // The way in is over the ark's back: a deck of hull plating out in space with a trench cut along it, forking round an
+        // island of armour, up to the docking bay's door.
+        name: 'THE ARK', title: 'REACTOR SPINE', music: 'anvil', music2: 'ark', score: ['countdown', 'anvil-rebuilt', 'overrun'], top: 100, south: -448, start: [0, 66, -432], yaw: 0, exit: [0, 12, 736, true],
+        outdoors: { to: -40, deep: 146, fog: [220, 1100, 0.5], haze: 0, airless: 2 },
+        beacons: [[-420, 0], [-396, 0], [-330, -40], [-300, -84], [-254, -84], [-330, 40], [-300, 84], [-254, 84], [-160, 0], [-130, 0], [-100, 0]].flatMap(([z, x]) => [[x - 34, z, 1.6], [x + 34, z, 1.6]]),
+        spoken: { clip: 'spine-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "That's what they built. It's an ark, kilometers long, and it's got somewhere to be."]] },
         // Each regulator holds the core column steady through a link that dies with it.
         feeds: [{ title: 'REGULATOR', axis: [0, 590], color: [0.5, 0.85, 1.3], width: 1.4 }],
         interior: true, gloom: true, roof: 'floorPlate', tint: [0.86, 0.9, 1.0],
-        sky: { zenith: [0.01, 0.015, 0.03], fog: [0.03, 0.045, 0.07], sun: [0.3, 0.34, 0.42], sunDir: [0.2, 1, 0.15] },
+        sky: { zenith: [0.01, 0.015, 0.03], fog: [0.03, 0.045, 0.07], sun: [1.5, 1.3, 1.1], sunDir: [-0.52, 0.6, -0.5], ambient: [0.26, 0.3, 0.42], bounce: [0.12, 0.13, 0.18],
+          nebula: { a: [0.05, 0.12, 0.34], b: [0.6, 0.24, 0.3], glow: [1.0, 0.78, 0.5], strength: 0.42, dust: 0.9, planet: [0.46, 0.3, 0.84, 0.34], ring: [0.3, 0.88, 0.3, 2.3], ringColor: [0.9, 0.7, 0.55] } },
         walls: { lower: [['wallTech', 0.35], ['wallComputer', 0.25], ['wallPipes', 0.25], ['wallVent', 0.15]], upper: [['wallUpper', 0.5], ['wallTech', 0.3], ['wallWindows', 0.2]] },
         rooms: [
+          // The ark's back, the trench in it, the guns' mounts, and the wall the docking bay's door is in.
+          [-256, -448, 256, -40, PLATE, 40, SKY, 'wallTech'],
+          [-216, -420, -130, -372, GRATE, 46, SKY, 'wallVent'], [130, -420, 216, -372, GRATE, 46, SKY, 'wallVent'], [-226, -330, -150, -100, PLATE, 50, SKY, 'wallPipes'], [150, -330, 226, -100, PLATE, 50, SKY, 'wallPipes'], [-210, -300, -170, -140, GRATE, 58, SKY, 'wallTech'], [170, -300, 210, -140, GRATE, 58, SKY, 'wallTech'],
+          tube([[0, -372], [84, -318], [84, -236], [0, -182]], 44, GRATE, -27), tube([[0, -470], [0, -372], [-84, -318], [-84, -236], [0, -182], [0, -40]], 58, GRATE, -27),
+          oval(0, -277, 26, 26, PLATE, 48, undefined, { raise: true, side: 'wallPipes' }), oval(0, -277, 12, 12, PAD, 56, undefined, { raise: true, side: 'wallTech' }),
+          oval(-84, -277, 11, 11, PAD, -12, undefined, { raise: true, side: 'wallPipes' }), oval(84, -277, 10, 10, PAD, -8, undefined, { raise: true, side: 'wallPipes' }), oval(0, -196, 11, 11, PAD, -6, undefined, { raise: true, side: 'wallPipes' }),
+          [-200, -60, 200, -40, PLATE, 84, SKY, 'wallWindows'], [-96, -72, 96, -40, PLATE, 97, SKY, 'wallTech'], ...[-64, 64].map(x => oval(x, -76, 20, 16, PLATE, 92, SKY, { side: 'wallPipes' })),
+          [-24, -72, 24, -40, PLATE, BASE, 24, null, 97],
           // Docking bay, with cargo stacked along its sides.
           [-48, -40, 48, 48, PAD, BASE, BASE + 66],
           [-44, -32, -28, -8, PLATE, BASE + 6, BASE + 66, 'wallContainer'], [28, 8, 44, 32, PLATE, BASE + 8, BASE + 66, 'wallContainerB'], [-44, 20, -32, 36, PLATE, BASE + 4, BASE + 66, 'wallContainerB'],
@@ -4175,11 +4428,13 @@
         ],
         stairs: [],
         blocks: [],
-        girders: [],
-        gates: [[-8, 48, 8, 52, 'south', 'chain'], [-140, 240, -136, 256, 'east', 'secret']],
+        // Beams across the trench, at every height a ship might fly.
+        girders: [[-114, 8, -302, -54, 13, -297], [-114, -14, -256, -54, -9, -251], [60, 16, -300, 108, 21, -295], [60, -2, -254, 108, 3, -249], [-30, 22, -410, 30, 27, -405], [-30, 14, -152, 30, 19, -147], [-30, -14, -126, 30, -9, -121], [-30, 26, -102, 30, 31, -97]],
+        gates: [[-8, 48, 8, 52, 'south', 'chain'], [-140, 240, -136, 256, 'east', 'secret'], [-24, -62, 24, -58, 'south', 'chain']],
         lasers: [[-8, 92, 8, 92, -10, 0, 3, 0], [-8, 120, 8, 120, -10, 0, 3, 1.5], [184, 300, 200, 300, -80, -64, 3, 0], [184, 420, 200, 420, -80, -64, 3, 1.5]],
-        power: [[1, 0], [1, 0], [0.5, 0.6], [0.12, 1]], alarmLook: { color: [1.5, 0.42, 0.3], pace: 5 },
+        power: [[1, 0], [1, 0], [1, 0], [1, 0], [1, 0], [0.5, 0.6], [0.12, 1]], alarmLook: { color: [1.5, 0.42, 0.3], pace: 5 },
         lamps: [
+          ...lampsAt(-20, 62, [0.45, 0.8, 1.3], [[0, -420], [0, -372], [-48, -344], [-84, -300], [-84, -250], [-44, -212], [0, -170], [0, -110], [48, -342], [84, -300], [84, -250], [44, -210]], true), ...lampsAt(20, 40, GLOW.warm, [[-16, -66], [16, -66]]),
           ...lampsAt(50, 80, GLOW.warm, [[-34, -26], [34, -26], [-34, 34], [34, 34]]), ...lampsAt(4, 40, GLOW.cold, [[-42, 4], [42, -12]]), [0, -3, 54, 26, GLOW.bulb],
           ...lampsAt(-3, 28, GLOW.bulb, [[0, 74], [0, 104], [0, 132]]),
           // The cargo void: cold lamps under the roof, sodium ones on the floor eighty units down.
@@ -4211,26 +4466,39 @@
           { kind: 'ring', at: [0, BASE + 10, 590], axis: [0.5, 0, 0.87], radius: 48, inner: 44, length: 3, speed: -0.25, materials: ['crown', 'wallTech', 'crown'] },
           { kind: 'cube', at: [0, BASE - 20, 220], axis: [0.3, 1, 0.2], radius: 9, length: 0, speed: 0.4, materials: ['wallComputer', null, 'wallTech'] },
         ],
-        extras: { barrels: [[-20, 0], [24, -20], [-12, 30], [20, 36]] },
-        // The bridge's stations, down both sides of the room, leaving the lane to the gate clear.
-        dressing: [[-30, 724], [-30, 740], [30, 724], [30, 740], [-18, 748], [18, 748]].map(([x, z]) => ['console', x, BASE + 15.7, z, x < 0 ? Math.PI / 2 : -Math.PI / 2]),
+        extras: { barrels: [[-20, 0], [24, -20], [-12, 30], [20, 36]], enemies: [['sentry', -20, 51.4, -277], ['sentry', 20, 51.4, -277], ['sentry', -190, 61.4, -220], ['sentry', 190, 61.4, -220], ['drone', -10, 6, -130], ['hunter', 0, 0, -100]],
+          pickups: [['health', 84, -300], ['missile', 0, -150], ['health', -190, -220], ['missile', 190, -220], ['health', -24, -92], ['health', 18, -124]] },
+        dressing: [
+          ['stationcrown', -110, 84, -50, 0, 7 * WORLD_SCALE], ['stationcrown', 110, 84, -50, 1, 7 * WORLD_SCALE], ['commmast', -64, 92, -76, 0, 8 * WORLD_SCALE], ['commmast', 64, 92, -76, 1, 8 * WORLD_SCALE], ['bigdish', -186, 50, -118, 0.6, 9 * WORLD_SCALE], ['radome', 188, 50, -118, 0, 8 * WORLD_SCALE],
+          ['spheretank', -172, 46, -396, 0, 8 * WORLD_SCALE], ['spheretank', 172, 46, -396, 1, 8 * WORLD_SCALE], ['pipecradle', -124, 40, -210, 1.57, 8 * WORLD_SCALE], ['pipecradle', 128, 40, -330, 1.57, 8 * WORLD_SCALE], ['roofplant', -60, 40, -130, 0, 8 * WORLD_SCALE], ['roofplant', 62, 40, -140, 1.57, 8 * WORLD_SCALE], ['commmast', 60, 40, -400, 0, 8 * WORLD_SCALE], ['roofplant', -70, 40, -400, 0, 8 * WORLD_SCALE],
+          // The bridge's stations, down both sides of the room, leaving the lane to the gate clear.
+          ...[[-30, 724], [-30, 740], [30, 724], [30, 740], [-18, 748], [18, 748]].map(([x, z]) => ['console', x, BASE + 15.7, z, x < 0 ? Math.PI / 2 : -Math.PI / 2]),
+        ],
         objectives: [
-          { kind: 'gate', text: 'SHOOT THE DOCKING CLAMP LOCKS', gate: 0 },
+          { kind: 'destroy', text: 'SILENCE THE GUNS ON THE ARK\'S BACK', say: { clip: 'spine-1b-guns', after: 2, who: 'FLIGHT DECK', text: "Flight deck here. You're on its back, and it knows it. There's a gun in each fork of the trench, one where they meet, and one up on the island between. Take out all four." }, ward: ['ring', 'lance', 'lance', 'lob'], hp: 9, targets: [['core', -84, -10.3, -277, 'HULL GUN'], ['core', 84, -6.3, -277, 'HULL GUN'], ['core', 0, -4.3, -196, 'HULL GUN'], ['core', 0, 57.7, -277, 'HULL GUN']], done: 'THE GUNS ARE SILENT // THE DOCKING BAY IS AT THE NORTH END OF THE TRENCH' },
+          { kind: 'gate', text: 'CUT THROUGH THE DOCKING BAY DOOR', say: { clip: 'spine-1c-door', after: 1.5, who: 'FLIGHT DECK', text: "That's the last of them. The docking bay door is at the north end, and it has no locks. Plant a charge, and don't let them pull it off." }, gate: 2, how: 'charge' },
+          { kind: 'reach', text: 'FLY INTO THE DOCKING BAY', at: [0, 4, 0], radius: 26, sends: [['striker', [-12, 6, 30], [-12, 8, -90]], ['striker', [12, 6, 30], [12, 8, -90]], ['hunter', [0, 0, 36], [0, 0, -84]], ['phantom', [0, 14, 36], [0, 18, -96]]], done: 'YOU ARE INSIDE THE ARK' },
+          { kind: 'gate', checkpoint: true, text: 'SHOOT THE DOCKING CLAMP LOCKS', say: { clip: 'spine-1d-locks', after: 0.8, who: 'HALVORSEN', text: "You're in its docking bay. Shoot the two locks at the north end and go in." }, gate: 0 },
           { kind: 'destroy', text: 'DESTROY THE GRAVITY GOVERNORS', say: { clip: 'spine-2-governors', after: 2, who: 'DR. REYES', text: "Go on through the cargo hold to the big drum. Three governors keep it turning, with shields and guns. When they go, so does the gravity." }, ward: 'ring lance', done: 'GRAVITY CONTROL IS GONE // LIGHTS ARE FAILING ALL DOWN THE SPINE', targets: [['core', -80, BASE - 0.3, 400, 'GOVERNOR'], ['core', 80, BASE - 0.3, 400, 'GOVERNOR'], ['core', 0, BASE - 30.3, 467, 'GOVERNOR']] },
           { kind: 'destroy', text: 'DESTROY THE REACTOR REGULATORS', say: { clip: 'spine-3-regulators', after: 2.5, who: 'DR. REYES', text: "The lights are going. The reactor's next, straight on. Three regulators hold it steady, so hit them when they vent." }, ward: 'vent lance', targets: [['core', 0, BASE + 7.7, 660, 'REGULATOR'], ['core', -60, BASE + 7.7, 556, 'REGULATOR'], ['core', 60, BASE + 7.7, 556, 'REGULATOR']] },
           { kind: 'exit', text: 'REACH THE BRIDGE GATE BEFORE THE ARK BLOWS', say: { clip: 'spine-4-out', after: 0.8, who: 'HALVORSEN', text: "There's nothing holding that reactor now. Get to the bridge. North end. Go." }, escape: 40, start: 'NOTHING IS HOLDING THE REACTOR BACK NOW // GET TO THE BRIDGE' },
         ],
         zones: [
-          { name: 'DOCKING BAY', area: [-48, -40, 48, 48], barrels: 4 },
-          { name: 'SPINE CORRIDOR', area: [-8, 48, 8, 140], hunters: 1 },
-          { name: 'CARGO VOID', area: [-120, 140, 120, 300], drones: 4, skimmers: 2, lancers: 1, health: 1, missile: 1, high: true },
-          { name: 'WEST DUCTS', area: [-136, 0, -112, 372], hunters: 2 },
+          { name: 'WEST TRENCH', area: [-114, -350, -56, -204], drones: 3, skimmers: 2, altitude: [-16, 30] },
+          { name: 'EAST TRENCH', area: [60, -350, 108, -204], drones: 2, hunters: 2, phantoms: 1, altitude: [-16, 30] },
+          { name: 'DOCKING APPROACH', area: [-30, -176, 30, -72], skimmers: 1, altitude: [-16, 30] },
+          { name: 'THE UPPER DECK', area: [-210, -290, 210, -90], lancers: 2, strikers: 1, drones: 2, altitude: [66, 88] },
+          { name: 'THE HULL', area: [-256, -448, 256, -40] },
+          { name: 'DOCKING BAY', area: [-48, -40, 48, 48], barrels: 4, drones: 2, hunters: 1 },
+          { name: 'SPINE CORRIDOR', area: [-8, 48, 8, 140], hunters: 2 },
+          { name: 'CARGO VOID', area: [-120, 140, 120, 300], drones: 5, skimmers: 3, lancers: 2, phantoms: 1, strikers: 1, health: 1, missile: 1, high: true },
+          { name: 'WEST DUCTS', area: [-136, 0, -112, 372], hunters: 3 },
           { name: 'DUCT STORES', area: [-200, 100, -136, 160], health: 1, missile: 1, drones: 1 },
           { name: 'SEALED ARMORY', area: [-200, 220, -140, 280], weapon: 1, launcher: 1, health: 1 },
-          { name: 'SPIN SECTION', area: [-112, 330, 112, 480], drones: 3, aegis: 1, skimmers: 2, strikers: 1, health: 1, high: true },
+          { name: 'SPIN SECTION', area: [-112, 330, 112, 480], drones: 4, aegis: 1, skimmers: 3, strikers: 1, phantoms: 1, lancers: 1, health: 1, high: true },
           { name: 'CONDUIT TRENCH', area: [120, 150, 200, 600], hunters: 2, drones: 1, missile: 1 },
-          { name: 'REACTOR HALL', area: [-120, 500, 120, 680], drones: 4, wardens: 1, lancers: 1, skimmers: 2, health: 2, missile: 1, high: true },
-          { name: 'THE BRIDGE', area: [-40, 680, 40, 752], escorts: 1, barrels: 2 },
+          { name: 'REACTOR HALL', area: [-120, 500, 120, 680], drones: 5, wardens: 1, lancers: 2, skimmers: 2, phantoms: 2, strikers: 1, health: 2, missile: 1, high: true },
+          { name: 'THE BRIDGE', area: [-40, 680, 40, 752], escorts: 1, hunters: 2, barrels: 2 },
         ],
       },
       (() => {
@@ -4294,12 +4562,27 @@
         // The stacks are shelving and stay square. The Well is a round shaft with a landing at each door, climbing the wall as
         // it goes, the atrium is domed, and the Oracle sits under a true dome sixty units high. The vault hall is a library: four
         // stacks forty units high in a hall of seventy. The archive sleeps in the glow of its own screens until its seals go.
-        name: 'VOID-4', title: 'MIRROR ARCHIVE', music: 'nadir', music2: 'archive', score: ['ghost-signal', 'acidbath-rebuilt', 'void-rebuilt'], top: 96, roundBlocks: true, start: [0, -4, 0], yaw: 0, exit: [0, 40, 684, true], tint: [0.95, 1.0, 1.06],
-        spoken: { clip: 'archive-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "Those wrecks came from other worlds. This is where the Choir wrote it all down."], [6, "Three data cores keep it shut. One's low in the east, one's high above that, and one's out west. They've got shields and guns."]] },
-        sky: { zenith: [0.03, 0.05, 0.1], fog: [0.14, 0.18, 0.24], sun: [0.7, 0.85, 1.0], sunDir: [0.3, 0.7, 0.5] },
+        // It stands on the shore of a black lake as still as glass, with rows of standing stones in it, and its door opens to light.
+        name: 'VOID-4', title: 'MIRROR ARCHIVE', builds: { floorMoon: ['floorMoon'] }, music: 'nadir', music2: 'archive', score: ['ghost-signal', 'acidbath-rebuilt', 'void-rebuilt'], top: 96, roundBlocks: true, south: -448, start: [0, 4, -432], yaw: 0, exit: [0, 40, 684, true], tint: [0.95, 1.0, 1.06],
+        outdoors: { to: -48, deep: 176, fog: [170, 900, 0.82], haze: 0.12, airless: 1 }, water: { chop: 0.04, deep: [0.002, 0.005, 0.01], shallow: [0.006, 0.016, 0.026], foam: 0.15 },
+        beacons: [-416, -376, -336, -296, -256, -216, -176, -136, -100].flatMap(z => [[-13, z, 1.6], [13, z, 1.6]]), bare: [[-24, -448, 24, -40]],
+        spoken: { clip: 'archive-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "Those wrecks came from other worlds. This is where the Choir wrote it all down."]] },
+        sky: { zenith: [0.004, 0.008, 0.03], fog: [0.05, 0.08, 0.13], sun: [1.3, 1.45, 1.7], sunDir: [0.42, 0.6, -0.5], ambient: [0.36, 0.44, 0.62], bounce: [0.12, 0.17, 0.25],
+          nebula: { a: [0.03, 0.2, 0.34], b: [0.42, 0.14, 0.5], glow: [0.75, 0.9, 1.0], strength: 0.5, dust: 0.7, planet: [-0.42, 0.34, 0.84, 0.24], ring: [0.26, 0.9, 0.34, 2.4], ringColor: [0.7, 0.85, 1.0] },
+          range: { height: 0.05, rough: 5, mesa: 0.8, haze: 0.4, rock: [0.03, 0.04, 0.07] } },
+        terrain: { side: 'wallVoid', hills: 5, boulders: 26, small: 6, cliff: 400, water: 11, craters: [], ridges: [], canyons: [], berms: [[52, 46, [-256, -190, 20], [-240, -110, 50], [-190, -44]], [52, 46, [256, -190, 20], [240, -110, 50], [190, -44]]],
+          lakes: [], clear: [[-120, -90, 120, 752]] },
         walls: { lower: [['wallComputer', 0.4], ['wallTech', 0.4], ['wallVoid', 0.2]], upper: [['wallTech', 0.5], ['wallWindows', 0.3], ['wallVoid', 0.2]] },
         brief: 'DESTROY THE THREE DATA CORES TO OPEN THE ARCHIVE',
         rooms: [
+          // The lake's bed, the causeway over it, the standing stones, the mirrors' columns, and the archive's black face.
+          [-256, -448, 256, -40, MOON, -27, SKY, 'wallVoid'],
+          tube([[0, -452], [0, -60]], 24, PLATE, BASE, undefined, { raise: true, side: 'wallVoid' }),
+          ...STONES_ARCHIVE.map(([x, z, wide, deep, high, face]) => [x - wide / 2, z - deep / 2, x + wide / 2, z + deep / 2, PLATE, high, SKY, face]),
+          ...MIRRORS_ARCHIVE.flatMap(([x, z]) => [oval(x, z, 17, 17, PAD, -12, undefined, { raise: true, side: 'wallVoid' }), oval(x, z, 7, 7, PAD, 26, undefined, { raise: true, side: 'wallComputer' })]),
+          ...[[-176, -262], [184, -306], [62, -104]].map(([x, z]) => oval(x, z, 14, 14, PAD, -8, undefined, { raise: true, side: 'wallVoid' })),
+          [-170, -64, 170, -40, PLATE, 84, SKY, 'wallVoid'], [-72, -76, 72, -40, PLATE, 94, SKY, 'wallVoid'], ...[-56, 56].map(x => [x - 10, -88, x + 10, -40, PLATE, 95, SKY, 'wallComputer']), [-28, -84, 28, -40, PLATE, 95, SKY, 'wallWindows'],
+          [-20, -84, 20, -32, PLATE, BASE, 24, null, 95],
           [-24, -32, 24, 24, PAD, BASE, 36], [-12, -20, 12, 12, PAD, BASE],
           [-8, 24, 8, 172, PLATE, BASE, 3],
           [-152, 88, 200, 104, PLATE, BASE, 3],
@@ -4341,23 +4624,30 @@
         gates: [
           [-12, 264, 12, 268, 'south', 'core'], [-52, 200, -48, 216, 'east', 'secret'],
           [-120, 216, -104, 220, 'south', 'chain'], [176, 88, 180, 104, 'west', 'chain'],
-          [-12, 560, 12, 564, 'south', 'core'], [-180, 280, -176, 296, 'east', 'chain'], [-244, 440, -232, 444, 'south', 'cracked'],
+          [-12, 560, 12, 564, 'south', 'core'], [-180, 280, -176, 296, 'east', 'chain'], [-244, 440, -232, 444, 'south', 'cracked'], [-20, -64, 20, -60, 'south', 'shut'],
         ],
         lasers: [
           [-8, 56, 8, 56, -10, 2.9, 3, 0], [-60, 88, -60, 104, -10, 2.9, 2.6, 0.5], [90, 88, 90, 104, -10, 2.9, 2.6, 1.8],
           [-12, 296, 12, 296, 42, 52.3, 3.2, 0], [-12, 316, 12, 316, 42, 52.3, 3.2, 1.6],
           [-160, 416, -160, 432, 42, 52.3, 3.2, 0], [-104, 500, 104, 500, 22, 34, 3.4, 0],
         ],
-        extras: {},
+        extras: { enemies: [['skimmer', -20, 6, -340], ['drone', 24, 10, -300], ['drone', -26, 12, -230], ['hunter', 0, 6, -130]], pickups: [['health', -176, -262], ['missile', 184, -306], ['health', 0, -200], ['missile', 0, -110]] },
+        dressing: [['choirarch', 0, -11, -392, 0, 13 * WORLD_SCALE], ['choirarch', 0, -11, -232, 0, 13 * WORLD_SCALE], ['choirspire', -224, null, -340, 0, 10 * WORLD_SCALE], ['choirspire', 226, null, -200, 1, 10 * WORLD_SCALE], ['crystalblades', -212, null, -196, 1, 7 * WORLD_SCALE], ['crystalblades', 214, null, -404, 2, 7 * WORLD_SCALE]],
         objectives: [
-          { kind: 'destroy', text: 'DESTROY THE DATA CORES THAT SEAL THE ARCHIVE', ward: 'ring lance', targets: [['core', 196, -5, 228, 'LOW EAST SEAL'], ['core', -148, 15, 300, 'WEST SEAL'], ['core', 148, 31, 160, 'HIGH EAST SEAL']] },
+          { kind: 'destroy', text: 'BLIND THE STONES THAT WATCH THE LAKE', say: { clip: 'archive-1b-stones', after: 2.5, who: 'FLIGHT DECK', text: "Flight deck here. That lake's so still, you can see the stars in it. But three of those stones are watching you. Put their eyes out." }, ward: ['vent', 'lance', 'vent lob'], hp: 9, targets: [['core', -176, -6.3, -262, 'WATCHING STONE'], ['core', 184, -6.3, -306, 'WATCHING STONE'], ['core', 62, -6.3, -104, 'WATCHING STONE']], done: 'THE STONES ARE BLIND // NOW THE DOOR' },
+          { kind: 'beam', text: 'TURN THE STARLIGHT ON THE DOOR', say: { clip: 'archive-1c-light', after: 1, who: 'DR. REYES', text: "The door only opens to light, and there are mirrors up on those columns. Shoot the first one to turn it, until it lights the next. The last one points at the door." }, from: [-330, 420, -1300], to: [0, 6, -66], gate: 7, turns: [2, 1, 3],
+            targets: MIRRORS_ARCHIVE.map(([x, z]) => ['core', x, 28, z, 'FOCUS LENS']), sends: [['phantom', [-30, 60, -90], [-60, 40, -260]], ['phantom', [30, 60, -90], [60, 40, -240]], ['striker', [0, 70, -100], [0, 34, -300]], ['skimmer', [-60, 40, -100], [-90, 20, -300]], ['skimmer', [60, 40, -100], [90, 20, -280]], ['lancer', [0, 84, -96], [0, 60, -150]]],
+            start: 'A BEAM OF STARLIGHT FALLS ON THE FIRST MIRROR // SHOOT IT TO TURN IT', landed: 'THE LIGHT IS ON THE DOOR', burns: 'ARCHIVE DOOR', opened: 'THE DOOR KNOWS THE LIGHT // IT IS OPENING', light: 'BURNED BY THE BEAM', done: 'THE ARCHIVE IS OPEN' },
+          { kind: 'reach', text: 'GO IN THROUGH THE DOOR', at: [0, 2, -4], radius: 24, sends: [['hunter', [-8, 0, 0], [-8, 2, -100]], ['hunter', [8, 0, 0], [8, 2, -100]], ['drone', [0, 8, 6], [0, 10, -104]], ['phantom', [0, 14, 10], [0, 20, -110]]], done: 'YOU ARE IN THE ARCHIVE' },
+          { kind: 'destroy', checkpoint: true, say: { clip: 'archive-1d-cores', after: 1, who: 'HALVORSEN', text: "Three data cores keep it shut. One's low in the east, one's high above that, and one's out west. They've got shields and guns." }, text: 'DESTROY THE DATA CORES THAT SEAL THE ARCHIVE', ward: 'ring lance', targets: [['core', 196, -5, 228, 'LOW EAST SEAL'], ['core', -148, 15, 300, 'WEST SEAL'], ['core', 148, 31, 160, 'HIGH EAST SEAL']] },
           { kind: 'reach', text: 'READ THE ARCHIVE IN THE ORACLE', say: { clip: 'archive-2-oracle', after: 2.5, who: 'DR. REYES', text: "The seals are gone. Go north, through the vault hall, to the round chamber at the end. Get me close enough to read it." }, at: [0, 30, 636], radius: 16,
             done: 'THE ARCHIVE // 312 SILENCED WORLDS // EACH FOUND WHEN THE HERALD HEARD ITS FIRST RADIO VOICES // THE LATEST: EARTH' },
           { kind: 'exit', text: 'TAKE THE GATE ON THE ORACLE\'S DAIS', say: [{ clip: 'archive-3-worlds', after: 3, who: 'DR. REYES', text: "Three hundred and twelve worlds. The Herald hears a world's first radio, and it sings the swarm to it. We told it where we were." }, { clip: 'archive-4-out', after: 4, who: 'HALVORSEN', text: "Then let's go and shut it up. The gate's right there on the dais." }] },
         ],
         // Asleep, the archive is lit by its screens; its lamps come up as the last seal breaks, and go out once you have read it.
-        power: [[0.4, 1], [1, 0.6], [0.16, 1]], alarmLook: { color: [0.36, 0.9, 1.15], steady: true, bare: true },
+        power: [[0.4, 1], [0.4, 1], [0.4, 1], [0.4, 1], [1, 0.6], [0.16, 1]], alarmLook: { color: [0.36, 0.9, 1.15], steady: true, bare: true },
         lamps: [
+          ...lampsAt(20, 44, [0.5, 1.1, 1.4], [[-12, -76], [12, -76]]), ...MIRRORS_ARCHIVE.map(([x, z]) => [x, 6, z, 50, [0.4, 0.95, 1.3], true]), [-176, 6, -262, 40, GLOW.violet, true], [184, 6, -306, 40, GLOW.violet, true], [62, 6, -104, 40, GLOW.violet, true],
           ...lampsAt(33, 56, GLOW.white, [[-18, -26], [18, -26], [-18, 18], [18, 18]]), ...lampsAt(1, 28, GLOW.white, [[0, 40], [0, 74], [0, 110], [0, 142], [-40, 96], [-80, 96], [-112, 96], [40, 96], [76, 96], [116, 96], [150, 96], [192, 96], [-112, 130], [-112, 168], [-112, 200], [192, 130], [192, 164]]),
           ...lampsAt(53, 66, GLOW.white, [[176, 208], [216, 236], [176, 238]]), ...lampsAt(0, 38, GLOW.amber, [[182, 224]]), ...lampsAt(18, 30, GLOW.white, [[-64, 208], [-90, 240], [-54, 240], [-112, 270], [-112, 296], [-196, 288]]),
           ...lampsAt(71, 72, GLOW.white, [[-168, 272], [-128, 272], [-168, 304], [-128, 304]]), ...lampsAt(20, 38, GLOW.amber, [[-138, 300]]), ...lampsAt(34, 30, GLOW.white, [[58, 224], [90, 224], [112, 186], [112, 250], [112, 280], [146, 288]]),
@@ -4382,6 +4672,10 @@
           { kind: 'sphere', at: [0, 64, 618], axis: [0, 1, 0], radius: 2, speed: 0, materials: ['reactor', null, null] },
         ],
         zones: [
+          { name: 'THE CAUSEWAY', area: [-30, -430, 30, -90], drones: 2, skimmers: 2, barrels: 4, altitude: [0, 30] },
+          { name: 'WEST STONES', area: [-200, -390, -40, -110], drones: 3, phantoms: 1, lancers: 1, altitude: [4, 56] },
+          { name: 'EAST STONES', area: [40, -390, 200, -110], drones: 3, skimmers: 1, lancers: 1, aegis: 1, altitude: [4, 56] },
+          { name: 'THE STILL LAKE', area: [-256, -448, 256, -44] },
           { name: 'ENTRY NODE', area: [-24, -32, 24, 24], barrels: 3 },
           { name: 'SPINE', area: [-8, 24, 8, 88], hunters: 1 },
           { name: 'CROSSWAY', area: [-152, 88, 200, 104], drones: 3, hunters: 2 },
@@ -4542,6 +4836,7 @@
         // The middle of the shroud, where nothing runs straight: a broken ring over a drop, passages that wander, and the
         // Herald's chamber, a vast dome a hundred and forty units high with living crystal growing up its walls and loose stone
         // turning in its air. The light in here is the Herald's song, and beats with it. When the song stops, so does the light.
+        // Three lesser voices on pillars in the broken ring hold the way to it shut.
         name: 'VOID-6', title: 'HEART OF THE VOID', music: 'void', music2: 'hivemind', score: ['zero-margin', 'void-rebuilt', 'overrun'], top: 140, start: [0, 12, 0], yaw: 0, exit: [0, 44, 728, true], tint: [1.0, 0.9, 1.1],
         spoken: { clip: 'heart-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "This is it, Dissonance. The Herald told them where Earth was. It's at the end of that corridor, and it's still singing."], [6, "There are three nodes turning round it, and they're all that's protecting it. Break those first. Then make it stop."]] },
         brief: 'THE VOID HERALD WAITS BEYOND THE NULL CORRIDOR',
@@ -4584,9 +4879,9 @@
         blocks: [[-144, 188, -136, 196, BULKHEAD], [136, 188, 144, 196, BULKHEAD], [-28, 596, -20, 604, BULKHEAD], [20, 596, 28, 604, BULKHEAD]],
         shards: [[-60, 364, 5, 58], [60, 364, 5, 58], [-60, 436, 5, 58], [60, 436, 5, 58], [240, 184, 4, 90], [188, 264, 4, 90], [-44, 696, 4, 70], [28, 684, 4, 80]],
         girders: [],
-        gates: [[-108, 184, -104, 200, 'east', 'secret'], [104, 184, 108, 200, 'west', 'chain'], [-12, 248, 12, 252, 'south', 'chain'], [-12, 480, 12, 484, 'south', 'boss'],
+        gates: [[-108, 184, -104, 200, 'east', 'secret'], [104, 184, 108, 200, 'west', 'chain'], [-12, 248, 12, 252, 'south', 'shut'], [-12, 480, 12, 484, 'south', 'boss'],
           [220, 116, 236, 120, 'north', 'cracked'], [-16, 620, 16, 624, 'south', 'chain']],
-        power: [[2.1, 0.8], [1.5, 1.2], [1.3, 0]], alarmLook: { color: [1.5, 0.4, 1.05], pace: 2.2, bare: true },
+        power: [[2.1, 0.8], [2.1, 0.8], [1.5, 1.2], [1.3, 0]], alarmLook: { color: [1.5, 0.4, 1.05], pace: 2.2, bare: true },
         lamps: [
           ...lampsAt(11, 32, GLOW.violet, [[4, 44], [0, 78], [-2, 112]], true), ...lampsAt(12, 32, GLOW.violet, [[2, 276], [1, 302]], true), ...lampsAt(14, 32, GLOW.violet, [[-101, 192], [110, 192, 14]], true),
           ...lampsAt(-16, 66, [0.6, 0.6, 1.5], [[-26, 214], [26, 176], [-22, 168]], true), ...lampsAt(24, 56, GLOW.violet, [[-150, 178], [-150, 208], [144, 180], [144, 206]], true),
@@ -4610,19 +4905,20 @@
         ],
         extras: {},
         objectives: [
-          { kind: 'destroy', text: 'DESTROY THE HERALD\'S NODES', targets: [['node', -14, 33, 404], ['node', 14, 33, 404], ['node', 0, 33, 418]] },
+          { kind: 'destroy', text: 'SILENCE THE VOICES IN THE BROKEN RING', opens: 2, say: { clip: 'heart-1b-voices', after: 1, who: 'DR. REYES', text: "That isn't one voice. It's four. Three of them are right here in the ring, and they're holding the corridor shut. Silence them, and it opens." }, ward: ['ring', 'vent lance', 'lance lob'], hp: 12, targets: [['core', -48, 2.7, 190, 'CHOIR VOICE'], ['core', 48, 14.7, 196, 'CHOIR VOICE'], ['core', 0, 26.7, 216, 'CHOIR VOICE']], done: 'ONLY ONE VOICE IS LEFT // THE NULL CORRIDOR IS OPEN' },
+          { kind: 'destroy', checkpoint: true, text: 'DESTROY THE HERALD\'S NODES', targets: [['node', -14, 33, 404], ['node', 14, 33, 404], ['node', 0, 33, 418]] },
           { kind: 'destroy', text: 'SILENCE THE VOID HERALD', say: { clip: 'heart-2-herald', after: 2, who: 'DR. REYES', text: "The nodes are gone. I've had that song in my head since Earth. Please. Make it stop." }, targets: [['herald', 0, 33, 404, 'VOID HERALD']], silence: true,
             done: 'THE HERALD IS SILENT // THE CHOIR\'S CHANNEL HAS GONE FLAT // THE SWARM HAS LOST ITS VOICE' },
           { kind: 'exit', text: 'TAKE THE LAST GATE HOME', say: { clip: 'heart-3-out', after: 5, who: 'HALVORSEN', text: "Do you hear that? No. Neither do I. The last gate's open, Dissonance. Come home." } },
         ],
         zones: [
           { name: 'DROP POINT', area: [-24, -32, 24, 24], barrels: 2, health: 1 },
-          { name: 'GAUNTLET', area: [-12, 24, 12, 136], hunters: 2 },
-          { name: 'SHATTERED RING', area: [-104, 136, 104, 248], barrels: 6, phantoms: 2, drones: 3, skimmers: 3, lancers: 2, aegis: 1, miners: 1, health: 1, missile: 1, high: true },
+          { name: 'GAUNTLET', area: [-12, 24, 12, 136], hunters: 3, drones: 2 },
+          { name: 'SHATTERED RING', area: [-104, 136, 104, 248], barrels: 6, phantoms: 3, drones: 6, skimmers: 4, lancers: 3, strikers: 2, aegis: 2, miners: 1, health: 2, missile: 1, high: true },
           { name: 'WEST WING', area: [-176, 168, -104, 216], escorts: 1, broods: 1, weapon: 1, health: 1 },
           { name: 'EAST WING', area: [104, 168, 176, 216], barrels: 4, aegis: 1, drones: 2, strikers: 1, missile: 1, health: 1 },
-          { name: 'NULL CORRIDOR', area: [-12, 248, 12, 312], hunters: 2 },
-          { name: 'HEART CHAMBER', area: [-104, 312, 104, 480], barrels: 6, health: 2, missile: 2 },
+          { name: 'NULL CORRIDOR', area: [-12, 248, 12, 312], hunters: 3 },
+          { name: 'HEART CHAMBER', area: [-104, 312, 104, 480], barrels: 6, drones: 4, phantoms: 2, health: 2, missile: 2, high: true },
           { name: 'VOID GATE', area: [-12, 480, 12, 540] },
           { name: 'FINAL DOCK', area: [-40, 540, 40, 620], barrels: 2 },
           { name: 'SINGULARITY VAULT', area: [204, 80, 252, 120], health: 1, missile: 1 },
@@ -4693,6 +4989,7 @@
         return room;
       });
       if (def.outdoors) for (const key of ['to', 'deep']) def.outdoors[key] *= WORLD_SCALE;
+      def.far ||= 900;
       for (const zone of def.zones) { if (zone.altitude) zone.altitude = zone.altitude.map(v => v * WORLD_SCALE); if (zone.below !== undefined) zone.below *= WORLD_SCALE; }
       def.stairs = scale(def.stairs || [], [4]);
       def.blocks = scale(def.blocks, [4]);
@@ -5011,6 +5308,8 @@
     const isOpen = (x, z) => cellIndex(x, z) >= 0;
     const ventAt = (x, z, y) => { const i = cellIndex(x, z); return i >= 0 && open[i] === 1 + VENT && y < floorY[i] + 45; };
     const floorAt = (x, z, y = -Infinity) => { const i = cellIndex(x, z); return i < 0 ? WALL_TOP : y >= roofY[i] ? roofY[i] : y > -Infinity && y < underY[i] ? spaceFloor : floorY[i]; };
+    // Whether z lies in the part of a sector that is out in the open, in front of its building.
+    const inTheOpen = (z, def = level) => !!def.outdoors && z < def.outdoors.to - 0.01;
     const coveredAt = (x, z, y = -Infinity) => { const i = cellIndex(x, z); return i >= 0 && ceilY[i] < WALL_TOP && y < roofY[i] && y > underY[i]; };
     // Closed gates seal the room below a roof but not the sky above it.
     const freeAt = (x, y, z, pad = 0) => {
@@ -5324,9 +5623,31 @@
       for (let k = 0; k < 6; k++) shatter({ type: 'warden', look: 'pump', position: rim(k * Math.PI / 3, fan.radius * 0.6), velocity: add(mul(sub(rim(k * Math.PI / 3 + 0.8), fan.at), 1.6), [0, 14 + k * 3, 0]), yaw: k }, 1.8);
       playExplosionSound(); trauma = Math.max(trauma, 0.8 * near);
     }
+    // A part that `falls` hangs from every machine of its motor's name together. When the last of them goes it drops that far, and
+    // is gone. One that `bursts` is what the rest falls on: it breaks up that many seconds after.
+    function dropPart(part, dt) {
+      const held = enemies.some(e => e.title === part.motor && e.hp > 0);
+      if (part.home === undefined) { part.home = part.at; part.turned = part.phase || 0; part.gone = !held; return; }
+      part.loose = held ? 0 : (part.loose || 0) + dt;
+      part.turned += part.speed * Math.max(0.15, 1 - part.loose * 0.6) * dt;
+      if (held) return;
+      const [x, y, z] = part.home, near = 1 - Math.min(1, Math.hypot(...sub(part.home, ship.position)) / 320), rim = () => { const a = Math.random() * Math.PI * 2; return [x + Math.cos(a) * part.radius, part.at[1], z + Math.sin(a) * part.radius]; };
+      trauma = Math.max(trauma, near * 0.4);
+      if (part.bursts === undefined) {
+        const t = Math.max(0, part.loose - 0.6), drop = 26 * t * t;
+        if (Math.random() < dt * 14) sparks(rim(), 5, [1.0, 0.7, 0.3], 20);
+        part.at = [x, y - drop, z]; part.gone = drop > part.falls * WORLD_SCALE;
+      } else if (part.loose > part.bursts) {
+        part.gone = true;
+        for (let k = 0; k < 14; k++) { const at = rim(); explosions.push({ position: at, life: 0.65 + k * 0.05, scale: range(1.6, 3) }); sparks(at, 14, [1.0, 0.6, 0.25], 36); }
+        for (let k = 0; k < 6; k++) { const at = rim(); shatter({ type: 'warden', look: 'pump', position: add(at, [0, 3, 0]), velocity: [(at[0] - x) * 1.4, 18 + k * 4, (at[2] - z) * 1.4], yaw: k }, 1.8); }
+        playExplosionSound(); trauma = Math.max(trauma, near);
+      }
+    }
     function turnSpinners(dt) {
       for (const spinner of spinners) if (spinner.motor && !spinner.gone) {
         if (spinner.kind === 'fan') { turnFan(spinner, dt); continue; }
+        if (spinner.falls || spinner.bursts) { dropPart(spinner, dt); continue; }
         const running = driveOf(spinner)?.hp > 0;
         spinner.drive = running ? 1 : Math.max(0, (spinner.drive ?? 1) - dt / 2.2);
         spinner.turned = (spinner.turned ?? spinner.phase ?? 0) + spinner.speed * spinner.drive * dt;
@@ -5387,7 +5708,7 @@
         const [x, y, z] = p, gx = Math.floor((x - GRID_X0) / CELL), gz = Math.floor((z - GRID_Z0) / CELL);
         if (gx < 0 || gz < 0 || gx >= GRID_W || gz >= GRID_D) return false;
         if (y < spaceFloor) return false;
-        if (y > WALL_TOP && !level.interior) {
+        if (y > WALL_TOP && (!level.interior || inTheOpen(z))) {
           // Above the walls only ground that rises past them (a peak) still stops a shot.
           const i = gz * GRID_W + gx;
           return !!(open[i] && floorY[i] > y) || insideGirder(p);
@@ -5578,7 +5899,7 @@
       objectiveIndex++;
       const next = objectives[objectiveIndex];
       if (goal.blows !== undefined) blowWall(gates[goal.blows]);
-      if (goal.opens !== undefined && !gates[goal.opens].opening) dropField(gates[goal.opens]);
+      if (goal.opens !== undefined && !gates[goal.opens].opening) { const gate = gates[goal.opens]; if (gate.kind === 'field') dropField(gate); else openGate(gate, 'THE DOORS ARE OPENING'); }
       // A goal with a `done` line tells the story at that moment instead of the plain completion notice.
       const line = goal.escaped ? goal.lost : goal.done;
       if (goal.escaped) react(goal.wake ? 'pods' : 'courier', 0.8);
@@ -5733,6 +6054,7 @@
     function turnLens(enemy) {
       const goal = objectives.find(g => g.kind === 'beam'), k = goal.enemies.indexOf(enemy);
       if (enemy.swing > 0.15) return;
+      if (objectives[objectiveIndex] !== goal) { registerHit('NO LIGHT IN THIS LENS YET', 'block'); return; }
       if (!enemy.turns) { registerHit('THIS LENS IS SET', 'block'); return; }
       if (goal.enemies.slice(0, k).some(lens => lens.turns > 0 || lens.swing > 0.15)) { registerHit('NO LIGHT IN THIS LENS YET // FOLLOW THE BEAM', 'block'); return; }
       enemy.turns--; enemy.swing = 1; enemy.flash = 1;
@@ -5751,9 +6073,9 @@
           if (enemy.hp > 4) { enemy.hp -= 4; enemy.flash = 1; } else hurtEnemy(enemy, 999, true);
         }
       }
-      if ((goal.singe = (goal.singe || 0) - dt) <= 0 && reach(ship.position) < 2.4) { goal.singe = 0.5; damage(8, 'STOLEN SUNLIGHT'); }
+      if ((goal.singe = (goal.singe || 0) - dt) <= 0 && reach(ship.position) < 2.4) { goal.singe = 0.5; damage(8, goal.light || 'STOLEN SUNLIGHT'); }
       if (!landed) { goal.burn = 0; return; }
-      if (!goal.burn) { notice('THE BEAM IS ON THE TOWER // IT IS CUTTING THROUGH', 3); playAlarm(); }
+      if (!goal.burn) { notice(goal.landed || 'THE BEAM IS ON THE TOWER // IT IS CUTTING THROUGH', 3); playAlarm(); }
       const before = goal.burn || 0;
       goal.burn = before + dt; trauma = Math.max(trauma, 0.12 + goal.burn * 0.07);
       sparks(goal.to, 2, [1.0, 0.7, 0.3], 26);
@@ -5762,7 +6084,7 @@
       goal.cut = true; kills += goal.enemies.length;
       for (const lens of goal.enemies) { lens.hp = 0; explosions.push({ position: lens.position.slice(), life: 0.65, scale: 1.8 }); sparks(lens.position, 40, [1.0, 0.8, 0.45], 26); }
       for (let k = 0; k < 4; k++) explosions.push({ position: add(goal.to, [0, -k * 14, 0]), life: 0.4 + k * 0.08, scale: 2.6 });
-      objectiveIndex++; openGate(gates[goal.gate], 'THE TOWER IS OPEN'); objectiveIndex--;
+      objectiveIndex++; openGate(gates[goal.gate], goal.opened || 'THE TOWER IS OPEN'); objectiveIndex--;
     }
     // ---- Doors that locks don't hold: a power cell thrown at them, a cutting charge, or the swarm's own siege gun ----------
     const doorMid = (gate) => [(gate.x0 + gate.x1) / 2, (gate.door.y0 + gate.door.y1) / 2, (gate.z0 + gate.z1) / 2];
@@ -5997,7 +6319,7 @@
     }
     function convoyBar(goal) {
       const cars = goal.enemies.slice(1).filter(e => e.hp > 0).length, whole = goal.enemies.reduce((sum, e) => sum + e.maxHp, 0);
-      return ['SAND CONVOY', goal.enemies.reduce((sum, e) => sum + Math.max(0, e.hp), 0) / whole, cars ? `${cars} CAR${cars > 1 ? 'S' : ''} LEFT // ENGINE ARMOURED` : 'ENGINE EXPOSED', cars ? '' : 'warn'];
+      return [goal.called || 'SAND CONVOY', goal.enemies.reduce((sum, e) => sum + Math.max(0, e.hp), 0) / whole, cars ? `${cars} CAR${cars > 1 ? 'S' : ''} LEFT // ENGINE ARMOURED` : 'ENGINE EXPOSED', cars ? '' : 'warn'];
     }
     // ---- Side jobs: once in a sector, something turns up that is worth a detour. Nothing depends on it: it pays for being
     // done and is forgotten if it is not. Never the same kind twice running, and never on top of something already timed.
@@ -6142,7 +6464,7 @@
       }
       if (start > total / 2) { points = [...points].reverse(); start = total - start; }
       for (let k = 0; k + 1 < points.length; k++) spans.push(Math.hypot(...sub(points[k + 1], points[k])));
-      Object.assign(enemy, { run: { points, spans, total, at: Math.min(start + 115, total * 0.45) }, dormant: false, cloaked: false, active: true, cooldown: 2 });
+      Object.assign(enemy, { run: { points, spans, total, at: Math.min(start + (goal.ahead || 115), total * 0.45) }, dormant: false, cloaked: false, active: true, cooldown: 2 });
       enemy.position = alongRun(enemy.run, enemy.run.at);
     }
     function alongRun(run, at) {
@@ -6284,7 +6606,7 @@
       else if (goal?.kind === 'chase' && goal.enemies[0]?.run) { const { run } = goal.enemies[0]; bar = [goal.enemies[0].title, 1 - run.at / run.total, `${Math.round(run.total - run.at)} M FROM GETTING AWAY`, run.at > run.total * 0.75 ? 'alarm' : 'warn']; }
       else if (goal?.chainLeft > 0) bar = ['CHAIN REACTION', goal.chainLeft / goal.chainFull, `${goal.chainLeft.toFixed(1)} SECONDS // ${goal.enemies.filter(e => e.hp > 0).length} LEFT`, goal.chainLeft < 5 ? 'alarm' : 'warn'];
       else if (goal?.wakeLeft > 0) bar = ['THEY ARE WAKING', goal.wakeLeft / goal.wake, `${goal.wakeLeft.toFixed(1)} SECONDS // ${goal.enemies.filter(e => e.hp > 0).length} ASLEEP`, goal.wakeLeft < 8 ? 'alarm' : 'warn'];
-      else if (goal?.kind === 'beam' && goal.burn > 0) bar = ['BEAM TOWER', 1 - goal.burn / 3.4, 'THE BEAM IS CUTTING THROUGH', 'warn'];
+      else if (goal?.kind === 'beam' && goal.burn > 0) bar = [goal.burns || 'BEAM TOWER', 1 - goal.burn / 3.4, 'THE BEAM IS CUTTING THROUGH', 'warn'];
       else if (goal?.how && doorBar(goal)) bar = doorBar(goal);
       else if (goal?.kind === 'convoy' && goal.raised) bar = convoyBar(goal);
       else if (side && side.search === undefined) bar = sideBar();
@@ -6428,12 +6750,12 @@
     // What a sector's machines add to its times: a wait for a ring to turn or a vent to open, and the turning of the lenses.
     const defenceTime = (def) => Math.round((def.objectives || []).reduce((sum, goal) => sum + (goal.kind === 'beam' || goal.how ? 20 : goal.kind === 'convoy' ? 45 : (goal.targets || []).reduce((wait, target, k) => { const ward = wardFor(goal, k) || []; return wait + (ward.includes('ring') ? 4 : ward.includes('vent') ? 2 : 0); }, 0)), 0) / 5) * 5;
     // Gold times in seconds for each sector; silver is half as long again and bronze two and a half times as long.
-    const GOLD_TIMES = { 'RELAY STATION': 240, 'LAUNCH SILOS': 400, 'TOXIN REFINERY': 240, 'GLACIER MOON': 450, 'CRYO VAULTS': 160, 'MAGMA WORKS': 160,
-      'MAGMA GORGE': 370, 'SIGNAL SPIRE': 120, 'STORM REEF': 320, 'DROWNED DOCKS': 140, 'TIDE DRUM': 230, 'HIVE WARRENS': 170,
-      'BROOD ARK': 460, 'TETHER ANCHOR': 150, 'ORBITAL GARDEN': 180, 'ORBITAL YARDS': 320, 'DUNE WELLS': 140, 'REFINERY TERRACES': 220,
+    const GOLD_TIMES = { 'RELAY STATION': 240, 'LAUNCH SILOS': 400, 'TOXIN REFINERY': 240, 'GLACIER MOON': 450, 'CRYO VAULTS': 220, 'MAGMA WORKS': 230,
+      'MAGMA GORGE': 370, 'SIGNAL SPIRE': 120, 'STORM REEF': 320, 'DROWNED DOCKS': 210, 'TIDE DRUM': 230, 'HIVE WARRENS': 170,
+      'BROOD ARK': 460, 'TETHER ANCHOR': 210, 'ORBITAL GARDEN': 180, 'ORBITAL YARDS': 320, 'DUNE WELLS': 140, 'REFINERY TERRACES': 220,
       'SHEPHERD MOON': 170, 'ORE BELT': 240, 'HIGH STATION': 450, 'RIFT LANDS': 170, 'CROWN CITY': 140, 'CORE BREACH': 190,
-      'DUST VEIL': 400, 'ABYSS SHAFT': 120, 'SUNLESS SEA': 260, 'CRYSTAL CANYON': 140, 'SUNCATCHER': 130, 'DRIFT FOUNDRY': 130,
-      'REACTOR SPINE': 120, 'TROPHY FIELD': 220, 'MIRROR ARCHIVE': 240, 'ASH MESAS': 140, 'CHOIR SPIRES': 180, 'HEART OF THE VOID': 240 };
+      'DUST VEIL': 400, 'ABYSS SHAFT': 220, 'SUNLESS SEA': 260, 'CRYSTAL CANYON': 140, 'SUNCATCHER': 130, 'DRIFT FOUNDRY': 180,
+      'REACTOR SPINE': 210, 'TROPHY FIELD': 220, 'MIRROR ARCHIVE': 330, 'ASH MESAS': 140, 'CHOIR SPIRES': 180, 'HEART OF THE VOID': 270 };
     const MEDALS = ['NO MEDAL', 'BRONZE', 'SILVER', 'GOLD'];
     const medalMark = (grade) => Object.assign(document.createElement('i'), { className: `medal m${grade}`, title: MEDALS[grade] });
     const clockOf = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
@@ -6681,7 +7003,7 @@
       barrels.length = 0; enemies.length = 0; pickups.length = 0;
       seed = 0x5eed + levelIndex * 7919;
       for (const [x, z] of def.extras?.barrels || []) addBarrel(x, z);
-      for (const [type, x, y, z] of def.extras?.enemies || []) addEnemy(type, x, y, z);
+      for (const [type, x, y, z, title] of def.extras?.enemies || []) { const enemy = addEnemy(type, x, y, z), craft = CRAFT_OF_TITLE[title]; if (craft) Object.assign(enemy, { title, craft, look: craft.look }); }
       objectiveIndex = 0;
       objectives = (def.objectives || []).map(goal => ({ ...goal, enemies: (goal.targets || []).map(([type, x, y, z, title, lookYaw = 0], k, all) =>
         Object.assign(addEnemy(type, x, y, z), { title, target: true, hunts: !!goal.hunts, dormant: !!goal.dormant || goal.kind === 'chase', look: type === 'core' ? LOOK_OF_TITLE[title] : CRAFT_OF_TITLE[title]?.look || LOOK_OF_TYPE[type],
@@ -7967,7 +8289,8 @@
           color = uTint * (0.14 + 0.62 * face * face) * veins * (0.6 + 0.7 * vnoise(q * 0.4 + 5.0)) + vec3(0.22, 0.16, 0.1) * pow(face, 6.0) * veins;
         }
         // Objective targets carry a rim of light round their silhouette, so they read against busy walls.
-        color += uRim * pow(1.0 - max(dot(n, V), 0.0), 2.5);
+        // (Held inside 0 to 1: a face turned exactly this way can round to just over, and one bad pixel blooms into a black square.)
+        color += uRim * pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 2.5);
         float dist = length(uCamera - vPos);
         float haze = (1.0 - smoothstep(${FLOOR.toFixed(1)}, ${(FLOOR + 9).toFixed(1)}, vPos.y)) * smoothstep(25.0, 180.0, dist) * uHaze;
         color = mix(color, uFogColor + uFogGlow * pow(max(-dot(V, uSunDir), 0.0), 5.0), clamp(smoothstep(uFog.x, uFog.y, dist) * uFog.z + haze, 0.0, 1.0));
@@ -8825,7 +9148,7 @@
       const quad = (name, covered, corners, normal, uvs, shades, normals) => {
         const builds = SURFACE_BUILDS[name] && (sectorBuilds[name] ||= buildsFor(def.title, name));
         if (builds) name = builds[hashInt(Math.floor((corners[0][0] + corners[2][0]) / 80 + 0.5), Math.floor((corners[0][2] + corners[2][2]) / 80 + 0.5), 31) * builds.length | 0];
-        const key = covered && !def.lit ? `${name}|covered` : name, list = groups[key] || (groups[key] = []);
+        const key = (covered || (def.gloom && !inTheOpen(corners[0][2], def))) && !def.lit ? `${name}|covered` : name, list = groups[key] || (groups[key] = []);
         for (const i of [0, 1, 2, 0, 2, 3]) list.push(...corners[i], ...(normals ? normals[i] : normal), ...uvs[i], shades[i]);
       };
       // Natural ground: each cell corner is the average of the natural cells around it whose floors are within a cliff's
@@ -9081,7 +9404,7 @@
             const spots = [[gx, gz + 1], [gx + 1, gz + 1], [gx + 1, gz], [gx, gz]], points = spots.map(([ix, iz]) => { const [x, z] = vertex(ix, iz); return [x, WALL_TOP + def.terrain.vault[iz * row + ix], z]; });
             quad(def.ceiling, false, points, [0, -1, 0], points.map(([x, , z]) => [x / 20, z / 20]), spots.map(([ix, iz]) => tone(GRID_X0 + ix * CELL, GRID_Z0 + iz * CELL)), spots.map(([ix, iz]) => vaultNormal(ix, iz)));
           }
-        } else if (def.interior && (ceil >= WALL_TOP || roof < WALL_TOP)) quad(def.ceiling || 'ceiling', false, at(under, WALL_TOP), [0, -1, 0], flatUv(under), [0.9, 0.9, 0.9, 0.9]);
+        } else if (def.interior && !inTheOpen(z0, def) && (ceil >= WALL_TOP || roof < WALL_TOP)) quad(def.ceiling || 'ceiling', false, at(under, WALL_TOP), [0, -1, 0], flatUv(under), [0.9, 0.9, 0.9, 0.9]);
         const shell = ceilShape?.shell;
         // A shell starts from the next corner, so its quads fold along the same diagonal as the ceiling under it and never cross it.
         const top = shell ? [outline[1], outline[2], outline[3], outline[0]] : outline;
@@ -9222,6 +9545,8 @@
         for (let z = gz0 - reach; z < gz1 + reach; z += TILE) for (let x = gx0 - reach; x < gx1 + reach; x += TILE) {
           if (x >= gx0 && x + TILE <= gx1 && z >= gz0 && z + TILE <= gz1) continue;
           const xa = x, za = z, xb = x + TILE, zb = z + TILE;
+          // Where the ground lies under a sea, the sea goes on past the edge too.
+          if (def.terrain?.water > 0 && !def.terrain.liquid) quad('floorWater', false, at([[xa, za], [xb, za], [xb, zb], [xa, zb]], def.rooms[0][5] + def.terrain.water + 0.3), [0, 1, 0], [[0, 40], [0, 40], [0, 40], [0, 40]], [30, 30, 30, 30]);
           quad(FLOOR_MATERIALS[def.rooms[0][4]], false, [[xa, def.rooms[0][5], za], [xb, def.rooms[0][5], za], [xb, def.rooms[0][5], zb], [xa, def.rooms[0][5], zb]], [0, 1, 0],
             [[xa / 30, za / 30], [xb / 30, za / 30], [xb / 30, zb / 30], [xa / 30, zb / 30]], [tone(xa, za), tone(xb, za), tone(xb, zb), tone(xa, zb)]);
         }
@@ -9448,7 +9773,7 @@
       groups = levelGroups;
       return Object.entries(groups).map(([key, data]) => {
         const [name, covered] = key.split('|');
-        return { name, exposure: covered || def.gloom ? 0.3 : 1, mesh: tiledMesh(data) };
+        return { name, exposure: covered ? 0.3 : 1, mesh: tiledMesh(data) };
       });
     }
     // The light of a sector's lamps, kept as a grid of points through its rooms (one to a cell, and as far apart in height). A lamp
@@ -9459,7 +9784,7 @@
     // its light stays where the level puts it. A lamp goes up against a ceiling close above it, else onto a wall close by, else
     // hangs from the ceiling on four cables; an alarm goes onto the nearest wall or ceiling.
     function hangLamps(def, bake, shapes) {
-      const ceilingAt = (x, z) => { const i = cellIndex(x, z); return i < 0 || ceilY[i] >= WALL_TOP && !def.interior ? Infinity : ceilOf[i] ? shapes[ceilOf[i] - 1].ceilAt(x, z) : ceilY[i]; };
+      const ceilingAt = (x, z) => { const i = cellIndex(x, z); return i < 0 || ceilY[i] >= WALL_TOP && (!def.interior || inTheOpen(z, def)) ? Infinity : ceilOf[i] ? shapes[ceilOf[i] - 1].ceilAt(x, z) : ceilY[i]; };
       const fix = (x, y, z, half, lamp) => {
         const spots = [[0, 0], [half, half], [half, -half], [-half, half], [-half, -half]].map(([dx, dz]) => [dx, dz, freeAt(x + dx, y, z + dz) ? ceilingAt(x + dx, z + dz) : Infinity]);
         const top = Math.min(...spots.map(s => s[2])), up = top - y, low = spots.filter(s => s[2] < top + 4);
@@ -10146,11 +10471,11 @@
       'GOVERNOR': 'governor', 'DRILL RIG': 'drill', 'STABILIZER': 'gyro', 'SMELTING CORE': 'crucible', 'CRUCIBLE CORE': 'crucible', 'SEED TOWER': 'seed',
       'RIM BEACON': 'beacon', 'WARD BEACON': 'beacon', 'REGULATOR': 'regulator', 'WELLHEAD': 'regulator', 'LIFE SUPPORT': 'lifeSupport',
       'CRACKING COLUMN': 'cracker', 'PUMP CORE': 'pump', 'PUMP': 'pump', 'CORE FEEDER': 'feeder', 'FLARE BURNER': 'burner', 'CAR GRIP': 'clamp',
-      'TETHER CLAMP': 'clamp', 'SHIELD EMITTER': 'shieldEmitter', 'SHIELD GENERATOR': 'generator', 'FAN MOTOR': 'pump', 'BEAM EMITTER': 'emitter' };
+      'TETHER CLAMP': 'clamp', 'SHIELD EMITTER': 'shieldEmitter', 'SHIELD GENERATOR': 'generator', 'FAN MOTOR': 'pump', 'BEAM EMITTER': 'emitter', 'RIDGE GUN': 'emitter', 'GATE WINCH': 'governor', 'DRILL BRACE': 'clamp', 'HULL GUN': 'emitter', 'WATCHING STONE': 'listening', 'CHOIR VOICE': 'beacon' };
     const LOOK_OF_TYPE = { relay: 'turretRelay' };
     // Named swarm craft drawn with their own build, how they move with the world, and whether they sink when killed.
-    const CRAFT_OF_TITLE = { 'PICKET SHIP': { look: 'picket', hug: 'surface', sinks: true }, 'SAND CRAWLER': { look: 'crawler', hug: 'ground' }, 'ORE TUG': { look: 'tug' },
-      'GUN CAR': { look: 'gunCar', hug: 'ground' }, 'FUEL CAR': { look: 'fuelCar', hug: 'ground' }, 'CARGO CAR': { look: 'cargoCar', hug: 'ground' } };
+    const CRAFT_OF_TITLE = { 'PICKET SHIP': { look: 'picket', hug: 'surface', sinks: true }, 'SAND CRAWLER': { look: 'crawler', hug: 'ground' }, 'ORE HAULER': { look: 'crawler', hug: 'ground' }, 'ORE TUG': { look: 'tug' },
+      'PILOT SHUTTLE': { look: 'tug' }, 'LAST HAULER': { look: 'tug' }, 'GUN CAR': { look: 'gunCar', hug: 'ground' }, 'FUEL CAR': { look: 'fuelCar', hug: 'ground' }, 'CARGO CAR': { look: 'cargoCar', hug: 'ground' } };
     // The derelicts of the Trophy Field: ships of other worlds, each from a different builder, dead in space. They are
     // built in level units from the hull kit's parts, each part in one of the station's materials, with a collision box
     // taken from every solid part. A few emergency lights still glow. Drawn and collided through a level's `dressing`.
@@ -12021,17 +12346,17 @@
       'RELAY STATION': 'The Requiem crossed fourteen months of dark and now hides in the shadow of an outer moon, unseen. Your first target is the relay station on Delta-9, which passes the Choir\'s signals between their worlds. A shield seals its hangar, so destroy the three generators out on the plain and fight your way inside. Then shut down the relay control in its hub and the backup reactor in the coolant hall, destroy the mast relays on the antenna field, then climb to the uplink dish and kill its emitter, and they won\'t know what is hitting them for a while longer.',
       'TOXIN REFINERY': 'Delta-9\'s silos are smoking holes, but the refinery that fed them still runs, turning the moon\'s poison air into fuel for the swarm. The only way in is the way the air goes: shoot out the motors of the intake fan and dive down its shaft. Burn the fuel vats in the refinery hall and destroy the scrubber cores beyond it, because every tank that burns is a fighter that never launches, then ride the flare stack out.',
       'LAUNCH SILOS': 'The Delta-9 relay is dark: they know something is wrong, but not what. Delta-9\'s launch silos are where finished fighters are fuelled and fired into orbit, fed by a pipeline from the refinery to the south. The swarm reads our signature as its own, so hold your fire and fly in close enough to read the launch schedule over the tank farm. Then destroy the fuel pumps along the pipeline, dive into the silos to kill the fighters racked at the bottom, then break into the launch bunker and wreck its control core.',
-      'CRYO VAULTS': 'The glacier moon is dark, and its cold has stopped flowing. On Epsilon-5 itself the vaults are warming, and the fighters sleeping in them, waiting for the next world to be found, will wake. Destroy the sleeping fighters in the vault hall, then break into the cryo chamber and smash the pods before they wake.',
+      'CRYO VAULTS': 'The glacier moon is dark, and its cold has stopped flowing. On Epsilon-5 itself the vaults are warming, and the fighters sleeping in them, waiting for the next world to be found, will wake. The vaults lie under a glacier: silence the three ridge guns over its crevasse and let the swarm\'s own siege gun break the frozen door. Then destroy the sleeping fighters in the vault hall, break into the cryo chamber and smash the pods before they wake.',
       'GLACIER MOON': 'The refinery is burning, and the fire can be seen from orbit. Next is Epsilon-5, the forge moon, where finished fighters sleep in cryo vaults. The cold that keeps them comes from Epsilon-5\'s glacier moon, a frozen world of crystal spires and buried ice. Shatter the cryo pylons in the spire fields, go down into the ice caves to wreck the coolant pumps, then break into the research base and destroy its core samples. Something frozen sleeps by the launch gate. If it wakes, it must not leave with our name.',
-      'MAGMA WORKS': 'The cryo vaults are wrecked, and nothing in them will wake. Epsilon-5\'s magma works cast the swarm\'s hulls from rivers of molten slag. Destroy the smelter cores in the yard, then smash the casting moulds in the pit, and the swarm stops growing.',
+      'MAGMA WORKS': 'The cryo vaults are wrecked, and nothing in them will wake. Epsilon-5\'s magma works cast the swarm\'s hulls from rivers of molten slag. Its doors are shut, so wreck the ore train that feeds it, out on the slag plain, and they will have to open them to send help. Go in, destroy the smelter cores in the yard, then smash the casting moulds in the pit, and the swarm stops growing.',
       'MAGMA GORGE': 'The foundry is slag, but its fire still runs: a gorge a hundred units deep feeds the furnaces with lava from the moon\'s core. Destroy the smelter valves on its rims, dive into the gorge to wreck the pumps standing in the lava, and if a courier runs with word of us, do not let it out. Then silence the foundry guns and fly out through the gate at the gorge\'s end.',
       'SIGNAL SPIRE': 'The gorge has run cold. The last target on Epsilon-5 is the signal spire that runs its defenses, held by the Spire Overseer. Destroy its two relays, then the Overseer, and the forge moon goes deaf and blind.',
       'STORM REEF': 'Epsilon-5 is deaf, but the Choir know now that something is loose among their worlds. Tau-3, the ocean moon, watches its sky from a reef of islands strung with listening masts, and the Requiem cannot slip into its shadow while they listen. Destroy the masts, sink the picket ships that patrol the lagoon, then stay with the Requiem while it crosses the reef, and leave through the storm gate.',
-      'DROWNED DOCKS': 'The reef has gone quiet and the Requiem is in Tau-3\'s shadow, unseen. The ocean moon\'s docks load the swarm for the crossing between stars, and a new carrier stands on the stocks in the dry dock. Scuttle the carrier, wreck the loading cranes, and get out through the gate by the lighthouse. Watch for gold-marked enemies: they were at Earth.',
+      'DROWNED DOCKS': 'The reef has gone quiet and the Requiem is in Tau-3\'s shadow, unseen. The ocean moon\'s docks load the swarm for the crossing between stars, and a new carrier stands on the stocks in the dry dock. Shoot the four winches on the sea forts to drop the sea gate, then scuttle the carrier, wreck the loading cranes, and get out through the gate by the lighthouse. Watch for gold-marked enemies: they were at Earth.',
       'TIDE DRUM': 'The docks are burning, but Tau-3 farms its tides too: a drum of sea turns in orbit over the moon, its islands and harbours curving up round you to meet overhead. Destroy the harbour cranes, open the sea gate in the wall that rings the drum, cross to the far shore and destroy the desalination cores.',
       'HIVE WARRENS': 'The tide drum is drained, and no swarm will load or feed there again. Under Tau-3\'s surface are the hive warrens where the Choir grow their pilots, ruled by the Hive Queen. Burst her egg sacs, then kill her, and the next generation of Earth-burners is never born. The warrens stand on her song: when it stops they will not stand for long, so do not linger.',
       'BROOD ARK': 'The Hive Queen is dead, but her last brood had already launched: a living ark drifting out of Tau-3\'s orbit, its hold full of eggs round a brood mother as big as the queen was. Destroy the spore turrets on its hide, shoot open the maw, burst the egg sacs and kill the brood mother.',
-      'TETHER ANCHOR': 'The brood ark is dead and Tau-3\'s nests are quiet. The pilots the warrens grew never stay on the surface: a tether anchored in a flooded well on Tau-3 lifts them up to the orbital yards, to be fitted into hulls. Destroy the clamps that hold the tether in the well, wreck the lift car grips in the cradle, and the yards starve.',
+      'TETHER ANCHOR': 'The brood ark is dead and Tau-3\'s nests are quiet. The pilots the warrens grew never stay on the surface: a tether anchored in a flooded well on Tau-3 lifts them up to the orbital yards, to be fitted into hulls. A pilot shuttle carries the codes for the anchor\'s door: shoot it down over the sea and go in. Destroy the clamps that hold the tether in the well, wreck the lift car grips in the cradle, and the yards starve.',
       'ORBITAL GARDEN': 'The tether is down, but the orbital yards have one more larder: a garden cylinder turning over Tau-3, a world rolled up inside a spinning drum, with meadows, lakes and the roosts where grown pilots wait, curving up round you to meet overhead. Go in as one of them and count the sleepers in the roosts. Then destroy its seed towers, fly up to the sun line down its axis, cross to the far shore to wreck the irrigation pumps, and leave by the end-cap gate.',
       'ORBITAL YARDS': 'The garden is burning, and the yards it fed are next: a double drum turning over Tau-3, an industrial cylinder round a second inner one, where the swarm\'s hulls are pressed and fitted. Wreck the press controllers, break the yard bulkhead, climb through a gap into the inner cylinder, kill the spindle dynamos that turn it, and leave by the end-cap gate.',
       'DUNE WELLS': 'The yards are slag and Tau-3 is cut off. The Requiem moves in on Sigma-4, whose refinery terraces are the last supply line to the crown world, and they draw their crude from wells sunk through the dunes below. Cap the wellheads, raid the convoy hauling the last loads round the dunes, and follow the pipeline out of the dunes.',
@@ -12043,17 +12368,17 @@
       'CROWN CITY': 'The rift ends under the walls of the crown city, the one place in Nadir the Choir built to dwell in rather than to make war from. Three emitter towers stand over it and hold the shield that covers the core. Break the emitters on the tower tops, trick their siege gun into breaking the citadel gate, kill the core locks inside, and take the shaft down.',
       'CORE BREACH': 'The crown city\'s shield is down and the shaft to the core is open. The core powers Omega\'s defenses: destroy the feeders round it, then the four pylons that shield the Omega Sentinel, then the Sentinel itself. Bring it down; this should end the song.',
       'DUST VEIL': 'The Sentinel is dead, but the song did not stop: Omega was never the source. The signal comes from inside the Void, a shroud of dark dust around Nadir\'s inner worlds, and the Requiem is going in. The shroud\'s edge is strung with veil buoys that would see it coming. Destroy the buoys, kill the minelayers seeding the passage, then guard the Requiem as it comes through, slow and blind.',
-      'ABYSS SHAFT': 'The Requiem is through the veil, deeper in than any survey has seen, and now you can see where the shroud came from: Void-1 has been mined hollow to its core, and its rock ground into the dust that hides Nadir\'s inner worlds. The signal runs straight down the shaft at its centre. Follow it down, destroying the relays that carry it, then ride the updraft back out.',
+      'ABYSS SHAFT': 'The Requiem is through the veil, deeper in than any survey has seen, and now you can see where the shroud came from: Void-1 has been mined hollow to its core, and its rock ground into the dust that hides Nadir\'s inner worlds. The signal runs straight down the shaft at its centre, capped over, with the great drill still hanging above it. Cut the drill loose and let it smash the way open, then follow the signal down, destroying the relays that carry it, and ride the updraft back out.',
       'SUNLESS SEA': 'The shaft\'s updraft threw you out sideways, into the cavern where the mining stopped: a sea that has never seen a sun, under a roof hung with stalactites. The signal you followed ends at a drowned shrine on its island, where echo cores pass the song up the shaft and out through the shroud. Douse the void lanterns on the near shore, cross the water, douse those on the far shore, then open the shrine and silence the echo cores inside.',
       'CRYSTAL CANYON': 'You crossed the sunless sea and came up deeper inside the Void than anyone has been. At the end of a crystal canyon, behind a dam of Void plating, a Void Carrier is docked, one of the ships that carried the swarm to Earth. Break the dam and take the carrier apart.',
       'SUNCATCHER': 'The carrier that burned Earth is wreckage. The shroud lets no light out because the Choir catch it: Void-2B is a moon tiled with mirrors, turned to Nadir, beaming stolen sunlight to the foundries deeper in. Shoot the focus lenses round until the beam falls on its own tower and cuts it open, then destroy the emitter inside, and the foundries go dark.',
-      'DRIFT FOUNDRY': 'The suncatcher is dark, and the foundry its beam was feeding is down to reserve power. Void-3\'s drift foundry does not make fighters: its assembly yard holds a berth kilometres long, and the berth is empty. Whatever was built here has already left. Fight through the foundry from the intake bay to the crucible, wreck it so it never builds another, and pick up the trail.',
-      'REACTOR SPINE': 'The foundry is down, and the Requiem has found what left its berth: the Choir\'s ark, a hull kilometres long, drifting deeper into the Void on its own reactor. Board it through the docking bay, kill the governors that spin its habitat drum, then the regulators that hold its reactor steady, and get off at the bridge: once they go you will have under a minute before it tears itself apart.',
+      'DRIFT FOUNDRY': 'The suncatcher is dark, and the foundry its beam was feeding is down to reserve power. Void-3\'s drift foundry does not make fighters: its assembly yard holds a berth kilometres long, and the berth is empty. Whatever was built here has already left. Its outfall gate opens only for its own: chase down the last hauler in the melt canyons and go in the way the slag comes out. Fight through the foundry to the crucible, wreck it so it never builds another, and pick up the trail.',
+      'REACTOR SPINE': 'The foundry is down, and the Requiem has found what left its berth: the Choir\'s ark, a hull kilometres long, drifting deeper into the Void on its own reactor. Fly the trench along its back, silence the four hull guns and cut through the docking bay door. Kill the governors that spin its habitat drum, then the regulators that hold its reactor steady, and get off at the bridge: once they go you will have under a minute before it tears itself apart.',
       'TROPHY FIELD': 'The ark is dead and drifting. Beyond it the Void opens on a field of wrecks hung in rows: hulls of every shape and none of them built by the Choir. Whoever made them is gone. Our signature still passes for theirs here, so go in quietly and listen for whatever is still calling among the wrecks. Then destroy the ward beacons that guard the field, force the dock on the great wreck at its heart, and fly on to the archive.',
-      'MIRROR ARCHIVE': 'The wrecks were ships from other worlds, and the archive at the heart of the field keeps the Choir\'s records behind three data cores. Destroy the cores and find out what the song is for.',
+      'MIRROR ARCHIVE': 'The wrecks were ships from other worlds, and the archive at the heart of the field keeps the Choir\'s records on the shore of a black lake as still as glass. Blind the stones that watch it, turn the mirrors until starlight falls on its door, then destroy the three data cores inside and find out what the song is for.',
       'ASH MESAS': 'The archive listed 312 silenced worlds, and Earth was the latest; every one was found when the Herald heard its first radio voices. The ash plain ahead is world 311, and the Herald\'s listening array stands on it, aimed by three data cores. Destroy them and the Herald goes deaf to everything but you.',
       'CHOIR SPIRES': 'The array is blind, and the Herald can hear only you. Round the heart of the Void stand the choir spires, eleven of them, and each sings one tone of the chord Earth heard the night before the swarm came. Silence all eleven, and the Herald will sing alone.',
-      'HEART OF THE VOID': 'The choir is silent and the Herald sings alone. It waits at the heart of the Void, shielded by three orbiting nodes. Silence it, and the swarm loses its voice everywhere.',
+      'HEART OF THE VOID': 'The choir is silent and the Herald sings alone. It waits at the heart of the Void, behind three lesser voices in a broken ring and three nodes that orbit it. Silence them, then silence it, and the swarm loses its voice everywhere.',
     };
     // The campaign is three episodes of twelve sectors, each ending on a boss, and each with its own system map: the
     // outer worlds, the crown worlds round Omega, and the inner system hidden inside the Void. A place with a `parent`
@@ -12981,7 +13306,7 @@
     function focalLength() { return Math.min(width * 0.75, height * 0.9) * scope.zoom; }
     function viewProjection(camera) {
       const { right: r, up: u, forward: f } = camera.view, p = camera.position, focal = focalLength();
-      const sx = 2 * focal / width, sy = 2 * focal / height, near = 0.25, far = 900;
+      const sx = 2 * focal / width, sy = 2 * focal / height, near = 0.25, far = level.far;
       const A = (far + near) / (near - far), B = 2 * far * near / (near - far);
       const tr = -dot(r, p), tu = -dot(u, p), tf = -dot(f, p);
       return new Float32Array([
@@ -12997,7 +13322,7 @@
     }
     const IDENTITY = modelMatrix([0, 0, 0]), WHITE = [1, 1, 1];
     const PICKUP_COLORS = { health: [0.35, 1.0, 0.55], weapon: [1.0, 0.62, 0.18], missile: [1.0, 0.3, 0.5], launcher: [0.7, 0.45, 1.0] };
-    const exposureAt = (p) => level.gloom || (!level.lit && coveredAt(p[0], p[2], p[1])) ? 0.3 : 1;
+    const exposureAt = (p) => (level.gloom && !inTheOpen(p[2])) || (!level.lit && coveredAt(p[0], p[2], p[1])) ? 0.3 : 1;
     const exitCenter = () => level.exit.slice(0, 3);
     let boundMaterial = null, boundPulse = 0;
     function useMaterial(material, pulse = 1) {
@@ -13287,6 +13612,15 @@
           const x = cx + ((hx * box - cx) % box + box) % box - box / 2, z = cz + ((hz * box - cz) % box + box) % box - box / 2;
           const y = cy + 30 - ((time * 48 + hy * 60) % 60);
           streak([x, y, z], [x + wind * 2.4, y - 2.6, z], 0.045, [0.62, 0.72, 0.85], 0.55);
+        }
+      }
+      // Snow, driven nearly flat by the wind, with fainter sheets of it further off.
+      if (weather?.snow && !coveredAt(camera.position[0], camera.position[2], camera.position[1])) {
+        const [cx, cy, cz] = camera.position, box = 64, wrap = (v, c) => c + ((v - c) % box + box) % box - box / 2;
+        for (let k = 0; k < 340; k++) {
+          const speed = 20 + hashInt(k, 4, 71) * 16, x = wrap(hashInt(k, 1, 71) * box + time * speed, cx), z = wrap(hashInt(k, 2, 71) * box - time * speed * 0.35, cz), y = wrap(hashInt(k, 3, 71) * box - time * speed * 0.3 + Math.sin(time * 2 + k) * 0.8, cy);
+          streak([x, y, z], [x - speed * 0.022, y + speed * 0.007, z + speed * 0.008], 0.07 + hashInt(k, 5, 71) * 0.06, [0.86, 0.92, 1.0], 0.7);
+          if (k % 20 === 0) billboard([x, y, z], 9, [0.7, 0.8, 0.9], 0.05);
         }
       }
       if (weather?.lightning && strike > 0.15) {
@@ -13783,7 +14117,7 @@
     }
     // Picks the tiles of a level mesh that can show on screen into drawFirsts and drawCounts, nearest first, and returns how
     // many. A tile's ball is tested against the four sides of the view and its far end.
-    const MAX_TILES = 8192, FAR = 900;
+    const MAX_TILES = 8192;
     const drawFirsts = new Int32Array(MAX_TILES), drawCounts = new Int32Array(MAX_TILES), drawGaps = new Float32Array(MAX_TILES);
     const multiDraw = gl.getExtension('WEBGL_multi_draw');
     function tilePicker(camera) {
@@ -13807,7 +14141,7 @@
             x = cx + r * Math.sin(a); y = FLOOR + world - r * Math.cos(a);
           }
           const dx = x - cx, dy = y - cy, dz = z - cz, along = dx * fx + dy * fy + dz * fz;
-          if (along < -radius || along - radius > FAR) continue;
+          if (along < -radius || along - radius > level.far) continue;
           if (dx * dx + dy * dy + dz * dz > radius * radius &&
             (Math.abs(dx * rx + dy * ry + dz * rz) - along * kx > radius * slackX || Math.abs(dx * ux + dy * uy + dz * uz) - along * ky > radius * slackY)) continue;
           let k = count++;
@@ -13839,7 +14173,7 @@
     // still, or turns in place). Sectors under one roof (`lit`, `interior`), and caverns, have no sun to speak of and go without.
     const SHADOW_NEAR = 85, SHADOW_FAR = 420, SHADOW_DEEP = 900;
     const sunMaps = { program: null, texture: null, fbo: null, size: 0, near: null, far: null, age: 0, level: null, at: [0, 0, 0], on: false };
-    function shadowsOn() { return !!GRAPHICS[graphics].shadows && !!post && !level.lit && !level.interior && !level.terrain?.vault; }
+    function shadowsOn() { return !!GRAPHICS[graphics].shadows && !!post && !level.lit && !(level.interior && !level.outdoors) && !level.terrain?.vault; }
     // The way shadows fall. A very low sun would leave whole canyons in the dark, so for shadows it stands a little higher.
     function castDirection() {
       const [x, y, z] = level.sky.sunDir, least = level.space ? 0 : level.sky.castAt ?? (level.moon || level.canyon ? 0.5 : 0.86 - 0.36 * outdoorShare);
@@ -14164,7 +14498,7 @@
       gl.uniform3fv(s.uFogColor, mul(sky.fog, 1 + strike * 2.2)); gl.uniform3fv(s.uZenith, add(sky.zenith, mul([0.35, 0.4, 0.55], strike))); gl.uniform1f(s.uTime, time);
       const planet = level.planet;
       gl.uniform3fv(s.uPlanetDir, planet.dir); gl.uniform3fv(s.uPlanetA, planet.a); gl.uniform3fv(s.uPlanetB, planet.b); gl.uniform1f(s.uPlanetSize, planet.size); gl.uniform1i(s.uQuality, mirrored ? 0 : GRAPHICS[graphics].detail);
-      gl.uniform1f(s.uAirless, level.space ? 2 : level.moon ? 1 : 0); gl.uniform1f(s.uVeil, sky.veil || 0);
+      gl.uniform1f(s.uAirless, level.space ? 2 : level.moon ? 1 : level.outdoors?.airless || 0); gl.uniform1f(s.uVeil, sky.veil || 0);
       const gas = sky.nebula;
       gl.uniform3f(s.uNebula, gas?.strength ?? 0, gas?.dust ?? 0, gas?.cities ?? 0); gl.uniform3fv(s.uNebulaA, gas?.a || WHITE); gl.uniform3fv(s.uNebulaB, gas?.b || WHITE); gl.uniform3fv(s.uSunGlow, gas?.glow || WHITE);
       gl.uniform4fv(s.uRing, gas?.ring || [0, 0, 1, 0]); gl.uniform3fv(s.uRingColor, gas?.ringColor || WHITE); gl.uniform3fv(s.uSkyGlow, sky.fogGlow || [0, 0, 0]);
@@ -16111,7 +16445,7 @@
         const [x, y, z] = ship.position, struck = insideGirder(ship.position, 0.8), covered = coveredAt(x, z, y);
         const outside = (level.moon || level.space || level.canyon || level.outdoors) && (x < GRID_X0 + 2 || z < GRID_Z0 + 2 || x > GRID_X0 + GRID_W * CELL - 2 || z > GRID_Z0 + GRID_D * CELL - 2 ||
           (level.space && !covered && (y < spaceFloor + 2 || y > WALL_TOP - 2)));
-        const label = struck ? structureLabel(ship.position, 0.8) : outside ? 'OPERATIONS LIMIT' : !walkable(x, z, 0.7) ? 'WALL IMPACT' : y > WALL_TOP - 1.5 && !covered ? (level.interior ? 'CEILING IMPACT' : 'ALTITUDE LIMIT')
+        const label = struck ? structureLabel(ship.position, 0.8) : outside ? 'OPERATIONS LIMIT' : !walkable(x, z, 0.7) ? 'WALL IMPACT' : y > WALL_TOP - 1.5 && !covered ? (level.interior && !inTheOpen(z) ? 'CEILING IMPACT' : 'ALTITUDE LIMIT')
           : covered && y > floorAt(x, z) + 5 ? 'CEILING IMPACT' : 'HULL SCRAPE';
         const slideXZ = [x, previous[1], z], slideUp = [previous[0], y, previous[2]];
         ship.position = fits(slideXZ) ? slideXZ : fits(slideUp) ? slideUp : previous.slice();

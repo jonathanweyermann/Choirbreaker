@@ -1,7 +1,7 @@
 """Uploads the Choirbreaker Shorts to the @ChoirbreakerGame channel on a fixed schedule: three a day at 9, 10 and
-11 AM Alberta time, starting 2026-11-17. YouTube's API quota allows about six uploads a day, so each run uploads at
-most MAX_PER_RUN clips, scheduled (private + publishAt) for their slots, and records them in state.json. A Windows
-scheduled task runs this nightly until every clip is up.
+11 AM Alberta time. The first two batches began on 2026-11-17, the third (one per level) on 2026-12-26. YouTube's API
+quota allows about six uploads a day, so each run uploads at most MAX_PER_RUN clips, scheduled (private + publishAt)
+for their slots, and records them in state.json. A Windows scheduled task runs this nightly until every clip is up.
 
     python tools/youtube/schedule_shorts.py            upload the next batch
     python tools/youtube/schedule_shorts.py --dry-run  show the plan (--all for every remaining slot)
@@ -76,11 +76,25 @@ SHORTS2 = {f'v2/{p.stem[:-2]}': (f'Sector {int(p.stem[:2])}: {NAMES.get(p.stem[:
            for p in sorted(CLIPS2.glob('[0-9][0-9]-*-1.mp4'))}
 ALL = {**{s: (SHORTS[s], CLIPS / f'{s}-1.mp4') for s in sorted(SHORTS)}, **{s: (SHORTS2[s], CLIPS2 / f'{s[3:]}-1.mp4') for s in sorted(SHORTS2)}}
 
+# Third batch: one Short per level, cut from its best moments with its own voices and music, and the itch link on screen
+# (tools/playtest/shorts). compose.mjs writes their titles to uploads.json. State keys are 'v3/<stem>'.
+CLIPS3 = ROOT / 'tools' / 'playtest' / 'out' / 'shorts-levels'
+UPLOADS3 = CLIPS3 / 'uploads.json'
+FIRST_DAY3 = dt.date(2026, 12, 26)
+SHORTS3 = {f'v3/{stem}': (title, HOOKS2.get(stem, 'Choirbreaker gameplay.')) for stem, title in (json.loads(UPLOADS3.read_text(encoding='utf-8')) if UPLOADS3.exists() else {}).items()}
+OLD = len(ALL)
+ALL.update({s: (SHORTS3[s], CLIPS3 / 'final' / f'{s[3:]}.mp4') for s in sorted(SHORTS3)})
+
 def slot(i):
-    day = FIRST_DAY + dt.timedelta(days=i // len(HOURS))
+    first, i = (FIRST_DAY, i) if i < OLD else (FIRST_DAY3, i - OLD)
+    day = first + dt.timedelta(days=i // len(HOURS))
     return dt.datetime(day.year, day.month, day.day, HOURS[i % len(HOURS)], tzinfo=TZ)
 
-def description(hook):
+def description(hook, stem=''):
+    if stem.startswith('v3/'):
+        return (f"Play the free demo in your browser: {LINK}\n\n{hook}\n\n"
+                f"Level {int(stem[3:5])} of 36 in Choirbreaker: Humanity's Last Stand, a full 3D space shooter. The first 4 levels are free.\n"
+                "The voice lines use AI-generated voices.\n\n#indiegame #spaceshooter #descent #6dof #gamedev")
     return (f"{hook}\n\nChoirbreaker: Humanity's Last Stand. A full 3D space shooter that runs in your browser.\n"
             f"Free demo (first 4 sectors): link on the channel page, or search Choirbreaker on itch.io.\n{LINK}\n\n"
             "#indiegame #spaceshooter #descent #6dof #gamedev")
@@ -118,7 +132,7 @@ def main():
             status.update(privacyStatus='private', publishAt=when.astimezone(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'))
         else:
             status['privacyStatus'] = 'public'  # its slot has already passed: publish now
-        body = {'snippet': {'title': f'{title} #shorts', 'description': description(hook), 'tags': TAGS, 'categoryId': '20'}, 'status': status}
+        body = {'snippet': {'title': f'{title} #shorts', 'description': description(hook, stem), 'tags': TAGS, 'categoryId': '20'}, 'status': status}
         req = yt.videos().insert(part='snippet,status', body=body,
                                  media_body=MediaFileUpload(str(clip), chunksize=8 * 1024 * 1024, resumable=True))
         try:

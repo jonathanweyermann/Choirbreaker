@@ -6599,7 +6599,7 @@
       for (const type of ['striker', 'skimmer', 'skimmer']) for (let tries = 0; tries < 40; tries++) {
         const a = around + (Math.random() - 0.5) * (1 + tries * 0.15), r = 70 - tries, spot = add(ship.position, [Math.sin(a) * r, 4 + Math.random() * 10, Math.cos(a) * r]);
         if (!freeAt(...spot, 3) || !shipFits(spot, 2) || insideGirder(spot, 3)) continue;
-        const foe = summon(type, spot, null); foe.elite = true; foe.hp = foe.maxHp = Math.ceil(foe.hp / health * 1.6) * health; foe.cooldown = 2; side.foes.push(foe); break;
+        const foe = summon(type, spot, null); foe.elite = true; foe.hp = foe.maxHp = Math.ceil(foe.hp / health * 1.6) * health; foe.cooldown = 2; foe.relentless = true; side.foes.push(foe); break;
       }
       if (!side.foes.length) { side = null; return; }
       notice(`ACE SQUADRON INBOUND // ${side.name} IS FLYING LEAD`, 5, true); playAlarm();
@@ -6629,7 +6629,7 @@
       if (side.kind === 'ace') {
         for (const foe of side.foes) if (foe.hp > 0) foe.base = ship.position.slice();
         if (side.foes.every(e => e.hp <= 0)) endSide(`${side.name} IS DOWN // MISSILES +6 // HULL +20 // +120 XP`, { xp: 120, missiles: 6, hull: 20 });
-        else if ((side.left -= dt) <= 0) { for (const foe of side.foes) foe.base = foe.position.slice(); endSide(`${side.name} HAS BROKEN OFF`); }
+        else if ((side.left -= dt) <= 0) { for (const foe of side.foes) { foe.base = foe.position.slice(); foe.relentless = false; } endSide(`${side.name} HAS BROKEN OFF`); }
         return;
       }
       if (side.kind === 'haul') {
@@ -6743,7 +6743,7 @@
         mask.calm = mask.watched ? 0 : mask.calm + dt;
         if (mask.calm >= MASK_CALM) {
           mask.on = true; mask.exposure = 0;
-          for (const enemy of enemies) if (enemy.active && !enemy.summoned && !ENEMY_TYPES[enemy.type].boss) { enemy.active = false; enemy.charge = 0; enemy.burst = 0; enemy.base = enemy.target ? enemy.base : enemy.position.slice(); }
+          for (const enemy of enemies) if (enemy.active && !enemy.summoned && !ENEMY_TYPES[enemy.type].boss) { enemy.active = false; enemy.charge = 0; enemy.burst = 0; enemy.base = enemy.target ? enemy.base : enemy.position.slice(); if (PURSUIT[enemy.type]) standDown(enemy); }
           notice('SIGNATURE MASK BACK UP // THEY HAVE LOST YOU', 2.4); playPower(400, 800, 0.4);
         }
       }
@@ -7228,7 +7228,8 @@
       for (const enemy of enemies) {
         const by = shiftOf(enemy.position);
         if (!by[0] && !by[1]) continue;
-        for (const key of ['position', 'base', 'home', 'guardCenter', 'aimPoint', 'blinkFrom']) if (enemy[key]) enemy[key] = moved(enemy[key], by);
+        for (const key of ['position', 'base', 'home', 'guardCenter', 'aimPoint', 'blinkFrom', 'seenAt', 'homeFrom']) if (enemy[key]) enemy[key] = moved(enemy[key], by);
+        if (enemy.trail) enemy.trail = enemy.trail.map(p => moved(p, by));
         if (enemy.run) enemy.run.points = enemy.run.points.map(p => moved(p, by));
       }
       for (const thing of [...barrels, ...pickups, ...husks, ...wrecks, ...sinking, ...scraps, ...fragments]) if (thing.position) { const by = shiftOf(thing.position); if (by[0] || by[1]) thing.position = moved(thing.position, by); }
@@ -7242,6 +7243,7 @@
       }
     }
     function spawnLevel(def) {
+      Object.assign(pursuit, { time: 0, shaken: 0, paid: -Infinity, called: -Infinity });
       barrels.length = 0; enemies.length = 0; pickups.length = 0;
       seed = 0x5eed + levelIndex * 7919;
       for (const [x, z] of def.extras?.barrels || []) addBarrel(x, z);
@@ -12348,10 +12350,10 @@
     // Difficulty scales how many enemies each zone spawns, how much damage reaches the ship and how far ahead enemies aim.
     // `health` multiplies every enemy's hit points and `shield` the size of the ship's own shield.
     const DIFFICULTIES = {
-      easy: { label: 'EASY', enemies: 0.65, damage: 0.6, lead: 0, evade: 0.6, health: 1, shield: 1 },
-      normal: { label: 'NORMAL', enemies: 1, damage: 1, lead: 0.5, evade: 1, health: 1.25, shield: 1 },
-      hard: { label: 'HARD', enemies: 1.3, damage: 1.35, lead: 0.85, evade: 1.35, health: 1.5, shield: 1 },
-      realistic: { label: 'REALISTIC', enemies: 1.3, damage: 1.35, lead: 0.85, evade: 1.35, health: 3, shield: 1 / 3 },
+      easy: { label: 'EASY', enemies: 0.65, damage: 0.6, lead: 0, evade: 0.6, chase: 0.85, health: 1, shield: 1 },
+      normal: { label: 'NORMAL', enemies: 1, damage: 1, lead: 0.5, evade: 1, chase: 1, health: 1.25, shield: 1 },
+      hard: { label: 'HARD', enemies: 1.3, damage: 1.35, lead: 0.85, evade: 1.35, chase: 1.1, health: 1.5, shield: 1 },
+      realistic: { label: 'REALISTIC', enemies: 1.3, damage: 1.35, lead: 0.85, evade: 1.35, chase: 1.1, health: 3, shield: 1 / 3 },
     };
     // Progress is kept in localStorage: the difficulty, the last sector flown, and the loadout each reached sector was entered with.
     const SAVE_KEY = 'radix-beyond-the-void';
@@ -15036,7 +15038,7 @@
       for (const barrel of barrels) if (!barrel.exploded) mark(barrel.position,'#e8a05e',1.8);
       for (const pickup of pickups) if (!pickup.taken) mark(pickup.position, pickup.type === 'health' ? '#6dffa0' : pickup.type === 'launcher' ? '#d9a6ff' : '#ffc45a', 2.4);
       const seesCloaked = ranks.sidegun >= 3 && !sideGun.down;
-      for (const enemy of enemies) if (enemy.hp > 0 && (!enemy.cloaked || seesCloaked)) mark(enemy.position, enemy.hacked ? '#7dff9a' : masked() && !enemy.active && !enemy.target ? '#7f949e' : ENEMY_TYPES[enemy.type].radar, ENEMY_TYPES[enemy.type].boss ? 4.6 : enemy.type === 'warden' || enemy.type === 'brood' ? 3.4 : enemy.summoned && enemy.type !== 'hunter' ? 1.7 : 2.6);
+      for (const enemy of enemies) if (enemy.hp > 0 && (!enemy.cloaked || seesCloaked)) mark(enemy.position, enemy.hacked ? '#7dff9a' : enemy.homing || (masked() && !enemy.active && !enemy.target) ? '#7f949e' : ENEMY_TYPES[enemy.type].radar, ENEMY_TYPES[enemy.type].boss ? 4.6 : enemy.type === 'warden' || enemy.type === 'brood' ? 3.4 : enemy.summoned && enemy.type !== 'hunter' ? 1.7 : 2.6);
       r.save(); r.beginPath(); r.arc(cx,cy,51,0,Math.PI*2); r.clip();
       r.strokeStyle = '#ff9a3a'; r.lineWidth = 2.2; r.beginPath();
       for (const gate of gates) {
@@ -15350,7 +15352,7 @@
     function hurtEnemy(enemy, amount, pastAegis = false) {
       if (enemy.hp <= 0) return;
       if (enemy.dormant) { registerHit('FROZEN SOLID // IT IS NOT AWAKE YET', 'block'); return; }
-      enemy.prey = false; // whoever is hit turns on the ship
+      if (enemy.prey) { enemy.prey = false; enemy.raider = true; } // whoever is hit turns on the ship, until it loses interest
       if (enemy.turns !== undefined) { turnLens(enemy); return; }
       if (sealedUp(enemy)) { enemy.guardFlash = 1; registerHit('SEALED // HIT IT WHILE IT VENTS', 'block'); pingShield(); return; }
       if (enemy.plated) { enemy.flash = 0.2; registerHit('ENGINE ARMOURED // WRECK ITS CARS FIRST', 'block'); pingShield(); return; }
@@ -15373,7 +15375,7 @@
         if (enemy.blinkAt === undefined) enemy.blinkAt = time + 3;
         if (!ENEMY_TYPES[enemy.type].steady && time >= enemy.blinkAt && enemy.hp > amount && blinkBoss(enemy)) { registerHit(`${ENEMY_TYPES[enemy.type].name} BLINKED`, 'block'); return; }
       }
-      enemy.hp = Math.max(0, enemy.hp - amount); enemy.flash = 1;
+      enemy.hp = Math.max(0, enemy.hp - amount); enemy.flash = 1; provoke(enemy, amount);
       if (!enemy.active) alert(enemy);
       if (enemy.hp > 0) { registerHit(enemy.type !== 'keeper' ? 'TARGET HIT' : enemy.vent > 0 ? 'VENTS HIT // DOUBLE DAMAGE' : 'ARMOR // WAIT FOR ITS VENTS TO OPEN', enemy.type === 'keeper' && !(enemy.vent > 0) ? 'block' : 'hit'); return; }
       if (timers.overdrive > 0 && ranks.overdrive >= 3) timers.overdrive += 0.5;
@@ -15607,7 +15609,7 @@
     const ENEMY_TIPS = {
       warden: 'WARDEN // HEAVY ARMOR, THREE-BOLT SPREADS', striker: 'STRIKER // SHOOT DOWN ITS HOMING MISSILES', sentry: 'SENTRY // TURRET ON A PYLON, FIRES BURSTS',
       lancer: 'LANCER // KEEP MOVING WHEN ITS RED BEAM FINDS YOU', aegis: 'AEGIS // KILL IT FIRST: IT SHIELDS ITS ALLIES', brood: 'BROOD // HATCHES MITES AND BURSTS INTO MORE',
-      skimmer: 'SKIMMER // FAST, CIRCLES YOU AND FIRES PAIRS', miner: 'MINER // SHOOT ITS MINES BEFORE THEY REACH YOU', phantom: 'PHANTOM // CLOAKED UNTIL IT FIRES OR GETS CLOSE',
+      skimmer: 'SKIMMER // A SCOUT: IT CALLS OTHERS DOWN ON YOU, SO KILL IT FIRST', miner: 'MINER // SHOOT ITS MINES BEFORE THEY REACH YOU', phantom: 'PHANTOM // CLOAKED UNTIL IT FIRES OR GETS CLOSE',
       guard: 'SHIELD BEARER // ITS SHIELD STOPS YOUR FIRE FROM THE FRONT: FLANK IT OR WAIT FOR IT TO DROP',
     };
     function alert(enemy) {
@@ -15657,12 +15659,166 @@
       enemy.velocity = add(enemy.velocity, mul(kick, EVASION[enemy.type]));
       enemy.jinkReady = range(0.8, 1.8) / DIFFICULTIES[save.difficulty].evade;
     }
+    // ---- Pursuit: how far each type will go after the ship, and when it gives up. Every hostile has a territory, `reach` units
+    // round its post. Those that `hold` defend it: they come to its edge and no further. The rest chase beyond it, up to `speed`,
+    // and lose interest as they go: over `patience` seconds with the ship out of contact, faster the further out they are, and
+    // sooner if they are alone, badly hit or leaving a machine unguarded. Company, or a ship close to breaking, keeps them at it.
+    // One that has had enough finishes its attack run, flies back the way it came and stands down.
+    //   skimmer: scout, calls others in      hunter: interceptor      phantom: stalker      drone: fighter
+    //   striker: bomber, stays by whatever machine is near its post   warden: frigate       brood: capital ship, launches mites
+    const PURSUIT = {
+      skimmer: { reach: 220, patience: 9, speed: 36, cruise: 16, pad: 1.8, calls: true },
+      hunter: { reach: 260, patience: 8, speed: 40, cruise: 17, pad: 1.4 },
+      phantom: { reach: 190, patience: 10, speed: 31, cruise: 15, pad: 2.2 },
+      drone: { reach: 110, patience: 5, speed: 28, cruise: 14, pad: 2.2 },
+      mite: { reach: 90, patience: 4, speed: 30, cruise: 18, pad: 0.9 },
+      striker: { reach: 60, patience: 4, speed: 20, cruise: 9, pad: 2.6, holds: true, guards: true },
+      warden: { reach: 80, patience: 6, speed: 11, cruise: 6, pad: 4, holds: true },
+      brood: { reach: 66, patience: 6, speed: 7, cruise: 4, pad: 4, holds: true },
+    };
+    // Only so many keep up a chase away from home at once; the furthest out of any more than this soon turn back.
+    const CHASE_CROWD = 7;
+    // The chase as the player knows it: how long it has gone on, and how many have been shaken off.
+    const pursuit = { time: 0, shaken: 0, paid: -Infinity, called: -Infinity };
+    // Raiders on the Requiem, aces, trains, bosses and their guards, escorts and everything in the arena follow rules of their own.
+    const pursues = (enemy) => !!PURSUIT[enemy.type] && !arena && !enemy.prey && !enemy.rails && !enemy.siege && !enemy.craft && !enemy.hunts && !enemy.relentless && !(enemy.leader && enemy.leader.hp > 0);
+    // Where it hovers when it is at its post and has nothing to do.
+    const postOf = (enemy) => { const [sway, rise] = enemy.type === 'skimmer' ? [2, 1.4] : enemy.type === 'warden' || enemy.type === 'brood' ? [0, 0] : [1.3, 1.1]; return add(enemy.base, [Math.sin(time * 1.2 + enemy.phase) * sway, Math.cos(time * 1.4 + enemy.phase) * rise, 0]); };
+    // Speed for closing on a ship that is flying away: a little faster than it, as far as the type can manage. Against a ship
+    // that is not running it is `least`, so a stand-up fight is no faster than it was, and so it is at the edge of a holder's ground.
+    const chaseSpeed = (enemy, aim, least) => pursues(enemy) && !(PURSUIT[enemy.type].holds && enemy.stretch > 0.85) ? Math.max(least, Math.min(dot(shipVelocity, aim) + 9, PURSUIT[enemy.type].speed * DIFFICULTIES[save.difficulty].chase)) : least;
+    function rouse(enemy) {
+      enemy.interest = 1; enemy.homing = false; enemy.lastRun = undefined; enemy.seenAt = ship.position.slice();
+    }
+    function standDown(enemy) {
+      Object.assign(enemy, { active: false, homing: false, searching: false, interest: undefined, lastRun: undefined, asset: undefined, orbit: undefined, guide: null, trail: null, met: 0, pain: 0, stretch: 0, crowded: false, velocity: [0, 0, 0] });
+    }
+    // Called for each hit that lands: it hurts its nerve, but whoever is shot at takes an interest.
+    function provoke(enemy, amount) {
+      if (!PURSUIT[enemy.type]) return;
+      enemy.pain = Math.min(1, (enemy.pain || 0) + amount / enemy.maxHp);
+      if (enemy.interest !== undefined) rouse(enemy);
+    }
+    // A scout with the ship in sight brings in the nearest sleepers one at a time, up to four of them, and keeps telling them
+    // where the ship is for as long as it lives and can see it.
+    const toldBy = (scout) => !!scout && scout.hp > 0 && scout.active && !scout.homing && !scout.searching && !(scout.hacked > 0) && !(scout.stun > 0);
+    function callForHelp(enemy, dt) {
+      enemy.callIn = (enemy.callIn ?? 0.8) - dt;
+      if (enemy.callIn > 0 || (enemy.calls || 0) >= 4) return;
+      enemy.callIn = 3 / DIFFICULTIES[save.difficulty].evade;
+      let best = null, nearest = 120;
+      for (const other of enemies) {
+        if (other.active || other.hp <= 0 || other.dormant || other.hacked || other.target || !pursues(other) || PURSUIT[other.type].holds) continue;
+        const gap = Math.hypot(...sub(other.position, enemy.position));
+        if (gap < nearest) { nearest = gap; best = other; }
+      }
+      if (!best) return;
+      enemy.calls = (enemy.calls || 0) + 1;
+      best.active = true; best.guide = enemy; best.seenAt = ship.position.slice();
+      if (time - pursuit.called > 20) { pursuit.called = time; notice('A SCOUT IS CALLING OTHERS IN', 2); playPower(900, 1500, 0.18); }
+    }
+    // Who is out on a chase, before anyone moves.
+    function countChase() {
+      const out = [];
+      for (const enemy of enemies) {
+        enemy.crowded = false;
+        if (enemy.hp > 0 && enemy.active && !enemy.homing && enemy.interest !== undefined && !(enemy.hacked > 0) && pursues(enemy)) out.push(enemy);
+      }
+      const far = out.filter(e => !PURSUIT[e.type].holds && e.stretch > 0.4), over = far.length - Math.round(CHASE_CROWD * DIFFICULTIES[save.difficulty].enemies);
+      if (over > 0) far.sort((a, b) => b.stretch - a.stretch).slice(0, over).forEach(e => { e.crowded = true; });
+      return out;
+    }
+    // Whether it is still interested. `contact` is whether it can make the ship out, which it can from further than it can shoot.
+    function weighChase(enemy, pack, distance, contact, dt) {
+      const mind = PURSUIT[enemy.type], away = Math.hypot(...sub(enemy.base, enemy.position));
+      enemy.pain = Math.max(0, (enemy.pain || 0) - dt * 0.15);
+      if (enemy.homing) {
+        // On the way home it lets the ship be, unless the ship is on top of it or has followed it back.
+        enemy.searching = false;
+        if (contact && time > enemy.weary && (distance < 25 || Math.hypot(...sub(ship.position, enemy.base)) < mind.reach * 0.5)) rouse(enemy);
+        return;
+      }
+      if (enemy.interest === undefined) { enemy.interest = 1; enemy.trail = []; enemy.met = 0; enemy.seenAt ||= ship.position.slice(); }
+      if (contact) { enemy.seenAt = ship.position.slice(); enemy.met += dt; if (mind.calls) callForHelp(enemy, dt); }
+      const told = !contact && toldBy(enemy.guide);
+      if (told) enemy.seenAt = ship.position.slice();
+      enemy.searching = !contact && !mind.holds;
+      if (enemy.asset === undefined) enemy.asset = objectives.flatMap(goal => goal.enemies).find(e => e !== enemy && e.hp > 0 && !e.rails && !PURSUIT[e.type] && Math.hypot(...sub(e.position, enemy.base)) < 70) || null;
+      const guarding = enemy.asset && enemy.asset.hp > 0, hurt = health < 45;
+      // It looks round for company twice a second, not all of them on the same frame.
+      if (!(time < enemy.lookAt)) {
+        const [x, y, z] = enemy.position; let friends = 0;
+        for (const e of pack) if (e !== enemy && (e.position[0] - x) ** 2 + (e.position[1] - y) ** 2 + (e.position[2] - z) ** 2 < 3600 && ++friends === 5) break;
+        enemy.friends = friends; enemy.lookAt = time + 0.4 + Math.random() * 0.2;
+      }
+      const beaten = !enemy.target && enemy.hp < enemy.maxHp * 0.45 && enemy.pain > 0.25;
+      enemy.reach = mind.reach * (0.75 + enemy.friends * 0.13) * (hurt ? 1.35 : 1) * (beaten ? 0.5 : 1) * (guarding ? 0.7 : 1) * (enemy.target ? 0.6 : 1);
+      enemy.stretch = away / enemy.reach;
+      if (!mind.holds) {
+        const last = (enemy.trail ||= []).at(-1) || enemy.base;
+        if (Math.hypot(...sub(enemy.position, last)) > 10) enemy.trail.push(enemy.position.slice());
+        if (enemy.trail.length > 90) enemy.trail = enemy.trail.filter((_, k) => k % 2);
+      }
+      let drain = 0;
+      if (!contact && !told) drain += 1 / (mind.patience * (hurt ? 1.5 : 1));
+      if (!mind.holds && enemy.stretch > 1) drain += 0.06 + (enemy.stretch - 1) * 0.25;
+      if (beaten && enemy.stretch > 0.5) drain += 0.2;
+      if (enemy.crowded) drain += 0.35;
+      if (mind.guards && guarding && Math.hypot(...sub(ship.position, enemy.asset.position)) < 90) drain = 0;
+      if (enemy.lastRun === undefined) {
+        enemy.interest = clamp(enemy.interest + (drain ? -drain / DIFFICULTIES[save.difficulty].chase : 0.25) * dt, 0, 1);
+        if (enemy.interest > 0) return;
+        enemy.lastRun = 3; enemy.firedAt = 0;
+      }
+      // It has had enough, but it sees its attack through first.
+      enemy.lastRun -= dt;
+      if (enemy.burst > 0 || enemy.charge > 0 || (contact && enemy.lastRun > 0 && !enemy.firedAt)) return;
+      if (!mind.holds && enemy.met > 1.5) pursuit.shaken++;
+      enemy.lastRun = undefined; enemy.interest = 0; enemy.searching = false;
+      if (enemy.raider && requiem && requiem.t < 1) { enemy.prey = true; enemy.interest = undefined; return; } // back to the Requiem
+      enemy.homing = true; enemy.weary = time + 4; enemy.trail ||= []; enemy.homeCheck = 0; enemy.stuck = 0; enemy.homeFrom = enemy.position.slice();
+    }
+    // Back the way it came, cutting across wherever the way is clear. One that can't get through makes its post where it is.
+    function flyHome(enemy, dt) {
+      const mind = PURSUIT[enemy.type], rest = postOf(enemy), trail = enemy.trail;
+      if ((enemy.homeCheck -= dt) <= 0) {
+        enemy.homeCheck = 0.5;
+        if (trail.length && Math.hypot(...sub(rest, enemy.position)) < 150 && lineOfSight(rest, enemy.position)) trail.length = 0;
+        else if (trail.length > 1 && lineOfSight(trail.at(-2), enemy.position)) trail.pop();
+        enemy.stuck = Math.hypot(...sub(enemy.position, enemy.homeFrom)) < 1 ? enemy.stuck + 1 : 0; enemy.homeFrom = enemy.position.slice();
+        if (enemy.stuck >= 8) { enemy.base = add(enemy.position, sub(enemy.base, rest)); standDown(enemy); return; }
+      }
+      const to = sub(trail.length ? trail.at(-1) : rest, enemy.position), gap = Math.hypot(...to);
+      if (trail.length && gap < 6) trail.pop();
+      else if (!trail.length && gap < 0.9) { standDown(enemy); return; }
+      drive(enemy, capLength(mul(to, 3), mind.cruise), dt, 5, mind.pad);
+    }
+    // To where the ship was last seen, and round about there until it turns up or the search is given up.
+    function searchFor(enemy, dt) {
+      const mind = PURSUIT[enemy.type], to = sub(enemy.seenAt, enemy.position), gap = Math.hypot(...to) || 0.01;
+      const wanted = gap > 6 ? mul(to, Math.min(mind.speed * 0.8, Math.max(mind.cruise, gap)) / gap) : mul([Math.sin(time * 1.1 + enemy.phase), Math.cos(time * 1.3 + enemy.phase) * 0.4, Math.cos(time * 0.9 + enemy.phase)], 7);
+      drive(enemy, wanted, dt, 2.2, mind.pad);
+    }
+    // When the last of a chase has turned back, the ship has got away with it: the pilot is told, and the shield catches its breath.
+    function endChase(pack, near, dt) {
+      if (pack.some(e => !PURSUIT[e.type].holds)) { pursuit.time += dt; return; }
+      if (near) return;
+      if (pursuit.shaken >= 2 && pursuit.time > 5 && !destroyed && warpTimer === 0) {
+        const rested = time - pursuit.paid > 30;
+        if (rested) { pursuit.paid = time; shield = Math.min(shieldMax(), shield + shieldMax() * 0.12); shieldGlow = Math.max(shieldGlow, 0.35); }
+        notice(`CONTACT BROKEN // ${pursuit.shaken} SHAKEN OFF${rested ? ' // +12% SHIELD' : ''}`, 3); playPower(500, 1000, 0.35);
+      }
+      pursuit.time = 0; pursuit.shaken = 0;
+    }
     function moveByType(enemy, toPlayer, distance, visible, dt, sight) {
+      if (enemy.homing) return flyHome(enemy, dt);
       const aim = mul(toPlayer, 1 / distance), flat = Math.hypot(toPlayer[0], toPlayer[2]) || 1, side = [toPlayer[2] / flat, 0, -toPlayer[0] / flat];
       const home = sub(enemy.base, enemy.position), away = Math.hypot(...home);
-      const tether = (wanted, reach) => away > reach ? add(wanted, mul(home, 10 / away)) : wanted;
+      // Whoever chases is held by its interest, not by a line; the rest are drawn back at the edge of their ground.
+      const free = pursues(enemy) && !PURSUIT[enemy.type].holds, tether = (wanted, reach) => !free && away > (pursues(enemy) && enemy.reach || reach) ? add(wanted, mul(home, 10 / away)) : wanted;
       if (EVASION[enemy.type] && enemy.active && visible) evade(enemy, distance, sight, dt);
       if (enemy.phased > 0 || enemy.blinkFlash > 0) { enemy.phased = Math.max(0, enemy.phased - dt); enemy.blinkFlash = Math.max(0, enemy.blinkFlash - dt); }
+      if (enemy.searching && enemy.active) return searchFor(enemy, dt);
       // While its shield is up, a bearer that flies keeps in its cover: straight behind the shield as seen from the ship.
       if (enemy.guard && enemy.guardUp > 0 && COVER_PADS[enemy.type]) {
         const spot = add(enemy.guardCenter, mul(normalize(sub(enemy.guardCenter, ship.position)), ENEMY_TYPES[enemy.type].radius + 1.6));
@@ -15672,7 +15828,7 @@
         case 'hunter': case 'mite': {
           if (!enemy.active) return bob(enemy, 1.3, 1.1);
           // Hunters and mites steer straight for the ship with a slight weave.
-          const speed = enemy.type === 'mite' ? 21 : 17, weave = mul(side, Math.sin(time * 3 + enemy.phase) * speed * 0.4);
+          const speed = chaseSpeed(enemy, aim, enemy.type === 'mite' ? 21 : 17), weave = mul(side, Math.sin(time * 3 + enemy.phase) * speed * 0.4);
           return drive(enemy, add(mul(aim, speed), weave), dt, 1.8, enemy.type === 'mite' ? 0.9 : 1.4);
         }
         case 'drone': case 'phantom': {
@@ -15683,18 +15839,18 @@
             const station = add(lead, add(mul(across, enemy.slot * 9), add(mul(toShip, 4), [0, 2, 0])));
             return drive(enemy, capLength(mul(sub(station, enemy.position), 2.5), 16), dt, 3, 2.2);
           }
-          // Awake drones hold a middle distance and strafe, switching sides often and bobbing up and down, without straying
-          // far from home.
+          // Awake drones hold a middle distance and strafe, switching sides often and bobbing up and down, and close up on a ship
+          // that pulls away.
           if ((enemy.dodge -= dt) <= 0) { enemy.side = random() < 0.5 ? -1 : 1; enemy.dodge = range(0.8, 2); }
-          const wanted = visible ? add(mul(side, enemy.side * 11), mul(aim, distance > 55 ? 8 : distance < 22 ? -8 : 0)) : mul(home, 0.4);
+          const wanted = visible ? add(mul(side, enemy.side * 11), mul(aim, distance > 55 ? chaseSpeed(enemy, aim, 8) : distance < 22 ? -8 : 0)) : mul(home, 0.4);
           if (visible) wanted[1] += clamp(toPlayer[1] * 0.3, -3, 3) + Math.sin(time * 1.3 + enemy.phase) * 3;
-          return drive(enemy, capLength(tether(wanted, 40), 15), dt, 2.4, 2.2);
+          return drive(enemy, capLength(tether(wanted, 40), distance > 55 ? chaseSpeed(enemy, aim, 15) : 15), dt, 2.4, 2.2);
         }
         case 'warden': {
           if (!enemy.active || !visible) return drive(enemy, capLength(mul(home, 0.5), 4), dt, 1, 4);
           // Wardens grind forward to about 35 units, swaying side to side and a little up and down.
           const sway = add(mul(side, Math.sin(time * 0.8 + enemy.phase) * 6), [0, Math.sin(time * 0.5 + enemy.phase) * 1.5, 0]);
-          return drive(enemy, tether(add(mul(aim, distance > 35 ? 4 : -2), sway), 60), dt, 1.2, 4);
+          return drive(enemy, tether(add(mul(aim, distance > 35 ? chaseSpeed(enemy, aim, 4) : -2), sway), 60), dt, 1.2, 4);
         }
         case 'skimmer': {
           if (!enemy.active) return bob(enemy, 2, 1.4);
@@ -15702,19 +15858,19 @@
           if (enemy.orbit === undefined) { enemy.orbit = Math.atan2(-toPlayer[0], -toPlayer[2]); enemy.side = enemy.phase > Math.PI ? 1 : -1; }
           enemy.orbit += dt * 0.9 * enemy.side;
           const ring = add(add(enemy.position, toPlayer), [Math.sin(enemy.orbit) * 26, 3 + Math.sin(time * 0.9 + enemy.phase) * 4, Math.cos(enemy.orbit) * 26]);
-          return drive(enemy, capLength(tether(mul(sub(ring, enemy.position), 1.6), 80), 18), dt, 3, 1.8);
+          return drive(enemy, capLength(tether(mul(sub(ring, enemy.position), 1.6), 80), chaseSpeed(enemy, aim, 18)), dt, 3, 1.8);
         }
         case 'brood':
           if (!enemy.active || !visible) return drive(enemy, capLength(mul(home, 0.4), 3), dt, 1, 4);
-          return drive(enemy, tether(add(mul(aim, distance > 30 ? 3 : -1.5), mul(side, Math.sin(time * 0.5 + enemy.phase) * 3)), 50), dt, 1, 4);
+          return drive(enemy, tether(add(mul(aim, distance > 30 ? chaseSpeed(enemy, aim, 3) : -1.5), mul(side, Math.sin(time * 0.5 + enemy.phase) * 3)), 50), dt, 1, 4);
         case 'striker': {
           if (!enemy.active) return bob(enemy, 1.3, 1.1);
           if (!visible) return drive(enemy, capLength(mul(home, 0.5), 6), dt, 1.5, 2.6);
           // Strikers hang back at about 45 units and strafe across the ship's view, switching sides now and then.
           if ((enemy.dodge -= dt) <= 0) { enemy.side = random() < 0.5 ? -1 : 1; enemy.dodge = range(1.5, 3); }
-          const wanted = add(mul(side, enemy.side * 9), mul(aim, distance > 60 ? 6 : distance < 35 ? -6 : 0));
+          const wanted = add(mul(side, enemy.side * 9), mul(aim, distance > 60 ? chaseSpeed(enemy, aim, 6) : distance < 35 ? -6 : 0));
           wanted[1] += clamp(toPlayer[1] * 0.25, -2.5, 2.5) + Math.sin(time * 1.1 + enemy.phase) * 2.5;
-          return drive(enemy, capLength(tether(wanted, 35), 12), dt, 1.6, 2.6);
+          return drive(enemy, capLength(tether(wanted, 35), distance > 60 ? chaseSpeed(enemy, aim, 12) : 12), dt, 1.6, 2.6);
         }
         case 'miner': {
           // Miners sweep back and forth along whichever floor axis has room.
@@ -15837,7 +15993,7 @@
           .sort((a, b) => gap(a) - gap(b)).slice(0, 3);
         for (const ally of aegis.links) ally.shieldedBy = aegis;
       }
-      const sight = basis(ship.yaw, ship.pitch, ship.roll);
+      const sight = basis(ship.yaw, ship.pitch, ship.roll), pack = countChase();
       for (const enemy of enemies) {
         enemy.flash = Math.max(0, enemy.flash - dt * 5);
         if (enemy.hp <= 0 || enemy.dormant) continue;
@@ -15854,10 +16010,13 @@
         const prey = enemy.prey && requiem ? hullPoint(enemy.position) : null, quarry = prey || ship.position;
         if (prey) enemy.base = prey;
         let toPlayer = sub(quarry, enemy.position), distance = Math.hypot(...toPlayer) || 0.01;
-        const inView = distance < kind.sight && (!!prey || canSee(enemy)), fooled = inView && !enemy.active && masked() && !kind.boss;
+        // Once it is after the ship it can keep track of it from further off than it would have noticed it.
+        const inView = distance < kind.sight * (enemy.active && pursues(enemy) ? 1.5 : 1) && (!!prey || canSee(enemy)), fooled = inView && !enemy.active && masked() && !kind.boss;
         if (fooled && enemy.type !== 'core') suspect(distance);
-        const visible = inView && !fooled;
+        let visible = inView && !fooled && distance < kind.sight;
         if (visible && !enemy.active) alert(enemy);
+        if (enemy.active && pursues(enemy)) { weighChase(enemy, pack, distance, inView, dt); if (enemy.homing) visible = false; }
+        else enemy.searching = false;
         if (enemy.hunts && enemy.active) {
           enemy.watched = visible && distance > HUNT_RANGE ? (enemy.watched || 0) + dt : 0; enemy.lost = visible ? 0 : (enemy.lost || 0) + dt;
           if ((enemy.watched > 2.5 || enemy.lost > 6) && canHunt(enemy) && huntShip(enemy)) continue;
@@ -15869,7 +16028,7 @@
         if (enemy.guard) updateGuard(enemy, sub(ship.position, enemy.position), Math.hypot(...sub(ship.position, enemy.position)) || 0.01, visible, dt);
         toPlayer = sub(quarry, enemy.position); distance = Math.hypot(...toPlayer) || 0.01;
         enemy.age += dt;
-        const facing = Math.atan2(toPlayer[0], toPlayer[2]) - enemy.yaw;
+        const ahead = enemy.homing || enemy.searching ? enemy.velocity : toPlayer, facing = Math.atan2(ahead[0], ahead[2]) - enemy.yaw;
         enemy.yaw += clamp(Math.atan2(Math.sin(facing), Math.cos(facing)), -dt * 2.5, dt * 2.5);
         if (SPINNERS[enemy.type]) enemy.yaw = time * SPINNERS[enemy.type] + enemy.phase;
         if (enemy.heading !== undefined) enemy.yaw = enemy.heading;
@@ -15896,6 +16055,7 @@
         if (visible && distance > 6 && enemy.cooldown <= 0) {
           attack(enemy, normalize(sub(aimTarget || ship.position, enemy.position)), distance);
           if (enemy.elite) enemy.cooldown *= 0.75;
+          enemy.firedAt = time;
         }
         if (enemy.type === 'mine') {
           // Mines arm after a second and burst when the ship comes close; old ones fizzle out.
@@ -15923,6 +16083,7 @@
         }
       }
       shooter = null; aimTarget = null;
+      endChase(pack, hostilesNear, dt);
       musicIntensity += ((hostilesNear ? 1 : 0) - musicIntensity) * Math.min(1, dt * 0.8);
     }
     // The sentinel fans bolts at the ship and adds homing missiles, more of them once its shield is down;
@@ -16965,7 +17126,7 @@
         // For the autopilot (tools/playtest): flight inputs, collision and objective state, and a way past the menus.
         startArena, enterArena, playTeaser, showResults, gradeSector, get arena() { return arena; }, get teaser() { return teaser; }, get results() { return results; }, get hullLost() { return hullLost; }, TEASER_SHOTS,
         startSide, doorMid, doorFront, doorFace, doorGap, heldCell, throwCell, alongRun, updateConvoy, get side() { return side; }, get sideWait() { return sideWait; }, set sideWait(v) { sideWait = v; }, sideSpot, beamPath, ringHeading, ringHalf, ventTurn, sealedUp, enemyMissiles, takeCheckpoint, resetGame, pickups,
-        showWay, mask, beginGoal, roomLight, roomPower, blowWall, get way() { return way; }, get waySearch() { return waySearch; }, get requiem() { return requiem; }, get escapeLeft() { return escapeLeft; }, get objectiveIndex() { return objectiveIndex; }, set objective(v) { objectiveIndex = v; },
+        showWay, mask, pursuit, PURSUIT, beginGoal, roomLight, roomPower, blowWall, get way() { return way; }, get waySearch() { return waySearch; }, get requiem() { return requiem; }, get escapeLeft() { return escapeLeft; }, get objectiveIndex() { return objectiveIndex; }, set objective(v) { objectiveIndex = v; },
         debugFlags, touch, keys, shipFits, lineOfSight, objectiveSpot, get sealed() { return sealed; }, zoneAt, get objectives() { return objectives; }, get fumes() { return fumes; }, get levelIndex() { return levelIndex; },
         get grid() { return { x0: GRID_X0, z0: GRID_Z0, w: GRID_W, d: GRID_D, cell: CELL, top: WALL_TOP, spaceFloor }; }, get shield() { return shield; },
         get destroyed() { return destroyed; }, get warping() { return warpTimer > 0; }, get sectorTime() { return sectorTime; }, get kills() { return kills; },

@@ -158,12 +158,40 @@ The swarm's craft are models built with [Forma](https://github.com/wrong-nebula/
 - **Lancers** (crimson, a long coil gun between two prongs) perch high and paint you with a red aiming beam that trails your ship for about a second, then fire a fast, heavy bolt down it. Keep moving.
 - **Aegis** (violet domes behind three curved shields) link to up to three allies with blue beams; linked enemies glow blue and take no damage until the aegis dies, except from the Lance.
 - **Broods** (amber, six-legged, eggs glowing under the belly) hatch mites while they see you and burst into four more when destroyed. **Mites** are tiny, fast rammers.
-- **Skimmers** (green, twin-hulled) circle you at speed and fire quick pairs of bolts.
+- **Skimmers** (green, twin-hulled) are the swarm's scouts. They circle you at speed, fire quick pairs of bolts and call others down on you.
 - **Phantoms** (violet mantas with trailing tails) are the Void's own hunters, met only inside the shroud. They stay cloaked as a crawling violet static, fading in and out rather than popping, invisible on radar and impossible to lock on to, until they fire a three-shot burst, get hit or come within close range.
 - **Shield bearers** are wardens, sentries, strikers, lancers and drones that carry a one-way shield: a glowing honeycomb disc held in front of them. It stops your bolts and missiles from the front (only the Lance and a rank VII Longshot go through), and their own fire passes out through it. They set it down facing you and it stays where it was set, with the ones that fly keeping in cover straight behind it. It holds for 6 to 9 seconds and flickers just before it drops. They also drop it early if you get more than about 65 degrees round its edge or out of sight. Once it drops, for whatever reason, it takes about 30 seconds to recharge before they can set down another, so fly round the side or wait it out. They start appearing in sector 2 and are common from sector 5 on.
 - **Miners** (orange, a drill between two great drums) patrol back and forth laying mines. **Mines** drift toward a nearby ship, arm after a second and blow up when you get close; shooting one sets it off, which can catch other enemies.
 
 Drones, hunters, wardens, strikers, skimmers and phantoms jink sideways when you line one up and fire, or when you hit it, kicking out across your view and mostly away from the reticle; they jink less often on Easy and more often on Hard. The first time you meet each of the tougher types, a one-line tip appears; types you have met are remembered in your save. A hostile that spots you wakes the others close to it. The open-world sectors (the moons, cylinders, canyons, open space and the Sunless Sea) put three times as many hostiles in their open-air areas, since there is room there to outfly them; the rooms and buildings inside those sectors keep their usual numbers. From sector 8 on, some wardens fly with two escort drones that hold formation either side of them, on the side facing you, until the warden dies. Big enemies sometimes leave a repair or missile crystal behind. From sector 6 on, some enemies are **elites**: gold-eyed and gold-tinted, with nearly twice the hull, and they fire a quarter faster. They grow more common in later sectors.
+
+#### Pursuit
+
+Outrunning a fight is not always up to you. Every enemy has a territory round its post, and each type has its own idea of how far beyond it you are worth following:
+
+| Type | Role | In pursuit |
+|---|---|---|
+| Skimmer | Scout | Chases a long way. Every few seconds it wakes the nearest sleeper within 120 units, up to four, and keeps telling them where you are while it lives and can see you |
+| Hunter | Interceptor | Chases furthest and fastest: anything but full thrust and it catches you |
+| Phantom | Stalker | Chases a long way and searches longest once it has lost you |
+| Drone | Fighter | Chases a moderate way |
+| Striker | Bomber | Keeps to a small territory, and won't leave a machine near its post while you are close to it |
+| Warden | Frigate | Defends a large territory, coming out to its edge to meet you |
+| Brood | Capital ship | Defends a small territory and sends mites after you |
+
+They match your speed when you run and a little more, as far as they can; against a ship that stands and fights they are no faster than before. How long they keep it up depends on:
+
+- how far they are from their post;
+- company: one alone soon turns back, six together go nearly twice as far;
+- your hull: below 45% they press harder;
+- their own: one badly hit far from its post breaks off;
+- whether they are leaving a machine you are meant to destroy unguarded;
+- how many are already out: past seven or so (more on Hard) the furthest out turn back;
+- the difficulty.
+
+None of them turns round at a line. Interest runs out over several seconds, they finish the attack they are making, then fly back the way they came, grey on the radar, and settle down at their post, where they have to spot you again. Get out of sight and they search where they last saw you before giving up. Shoot one on its way home, crowd it or follow it back and it turns on you again. Shake off two or more in a real chase and the status line says CONTACT BROKEN, with 12% of the shield back (once in 30 seconds at most).
+
+Bosses, trains, aces, escorts flying with a warden and everything in the arena never let go. Raiders you draw off the Requiem go back to it when they lose interest in you.
 
 ### Arsenal
 

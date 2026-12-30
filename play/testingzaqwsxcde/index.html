@@ -468,6 +468,7 @@
     let WALL_TOP = TOP * WORLD_SCALE;
     // The grid is GRID_W cells wide, centred on x = 0; a sector can ask for a wider one (up to GRID_MAX_W) with `width`.
     // It runs from GRID_Z0 up to 752 design units north; a sector can start further south (down to GRID_MAX_D cells) with `south`.
+    // A moon that can be flown all the way round (`roam`) goes past both limits, and has storage of its own size.
     const GRID_MAX_W = 256, GRID_MAX_D = 320;
     let GRID_Z0 = -48 * WORLD_SCALE, GRID_D = 200;
     let GRID_W = 128, GRID_X0 = -GRID_W * CELL / 2;
@@ -497,6 +498,10 @@
     //   mask: the ship goes in wearing the swarm's signature: nothing wakes until it fires or is looked at too closely, and the
     //     mask comes back once nobody hunting it has seen it for a while
     //   moon: { radius } wraps the sector around a small moon with no walls at its edge, airless sky and open ground beyond
+    //   roam: the moon can be flown all the way round: the map's edges join, east to west and north to south, and there is no limit to
+    //     the operation. The map has to be square (width = (752 - south) / 4 cells, a multiple of 32), and its terrain can have
+    //     `mesas`, `waves`, `peaks` and `swell` too (see prepareMoon). The planet in the sky stands over one spot and sets behind the moon
+    //   sky.nebula.clear: no gas, only the lit planet and sun that come with a nebula, among the stars
     //   interior: the sector is sealed inside a hull, with a ceiling at the top over every open space
     //   weather: { rain, snow, lightning, motes: [r, g, b] }: rain or snow driven past the ship, lightning in the clouds now and then,
     //     or motes (spores, ash, dust) drifting round it
@@ -638,6 +643,11 @@
     // A still pipe or column, `length` long about its middle, along 'x', 'y' or 'z'. Give a speed and it turns.
     const pipeAt = (axis, x, y, z, length, radius, skin = 'wallPipes', speed = 0) =>
       ({ kind: 'core', at: [x, y, z], axis: [axis === 'x' ? 1 : 0, axis === 'y' ? 1 : 0, axis === 'z' ? 1 : 0], radius, inner: 0, length, speed, materials: [skin, skin, 'crown'] });
+    // A thicket of crystal shards for `shards`, spread round (x, z) and tallest near the middle.
+    const thicket = (x, z, many, spread, tall) => Array.from({ length: many }, (_, k) => {
+      const turn = k * 2.4 + x, out = spread * Math.sqrt((k + 0.4) / many);
+      return [x + Math.cos(turn) * out, z + Math.sin(turn) * out, 2.5 + (k * 7 % 5) * 0.35, tall * (1 - 0.5 * out / spread) * (0.7 + (k * 5 % 7) / 12)];
+    });
     const tube = (path, width, material, floor = BASE, ceil, more) => ({ path, width, material, floor, ceil, ...more });
     // Points round a circle for a tube, at bearings in degrees clockwise from north (+z).
     const arc = (x, z, r, from, to, steps = 8) => Array.from({ length: steps + 1 }, (_, k) => { const a = (from + (to - from) * k / steps) * Math.PI / 180; return [x + r * Math.sin(a), z + r * Math.cos(a)]; });
@@ -1174,18 +1184,19 @@
         ],
       },
       {
-        // A glacier moon of Epsilon-5: a frozen curved world of crystal spire fields, frozen lakes and a glacier ridge with ice
-        // caves running under it, and a research compound to the west. The caves are carved out of the ridge, which runs on over
-        // them unbroken. The pylons stand on crystal pillars among the shards.
-        name: 'EPSILON-5B', title: 'GLACIER MOON', music: 'ascent', music2: 'glacier', score: ['ghost-signal', 'nadir-rebuilt', 'last-light'], top: 80, width: 256, start: [0, -4, -24], yaw: 0, exit: [0, 0, 722, true], since: 'six',
+        // A glacier moon of Epsilon-5 that can be flown all the way round. The landing field has a glacier ridge to its north-east, with
+        // ice caves running under it, and a research compound to its north-west. The caves are carved out of the ridge, which runs on
+        // over them unbroken. The first pylon stands there too; the others are a good way round the moon to the east, south and west,
+        // on crystal pillars among the shards. In between: mountain chains, tablelands, crevasses, wind-packed ice, frozen seas and, on
+        // the far side where Epsilon-5 never rises, the great crater. The swarm has a camp in each part of it.
+        name: 'EPSILON-5B', title: 'GLACIER MOON', music: 'ascent', music2: 'glacier', score: ['ghost-signal', 'nadir-rebuilt', 'last-light'], top: 200, width: 1024, south: -3344, roam: true, start: [0, -4, -24], yaw: 0, exit: [0, 0, 722, true], since: 'six',
         spoken: { clip: 'glacier-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "That's Epsilon-5 overhead. Thousands of fighters are asleep in its vaults, and the cold that keeps them comes from this moon."], [7.8, "Four cryo pylons stand out on the ice, under yellow beams. Shatter all of them."]] },
         moon: { radius: 1500 }, roof: 'floorPlate',
         sky: { zenith: [0.0, 0.012, 0.035], fog: [0.05, 0.09, 0.15], sun: [1.15, 1.2, 1.35], sunDir: [0.55, 0.3, 0.6], fogGlow: [0.1, 0.16, 0.22], ambient: [0.3, 0.46, 0.68], bounce: [0.12, 0.2, 0.3],
-          nebula: { a: [0.02, 0.12, 0.3], b: [0.12, 0.52, 0.5], glow: [0.75, 0.92, 1.0], strength: 0.5, dust: 0.8, cities: 1, planet: [-0.38, 0.36, 0.82, 0.36] },
-          range: { height: 0.13, rough: 5, haze: 0.06, rock: [0.5, 0.72, 1.0] } },
+          nebula: { clear: true, glow: [0.75, 0.92, 1.0], cities: 1, planet: [-0.38, 0.36, 0.82, 0.36] } },
         walls: { lower: [['wallTech', 0.6], ['wallComputer', 0.4]], upper: [['wallTech', 1]] },
         rooms: [
-          [-512, -48, 512, 752, ICE, BASE, SKY, 'wallIce'],
+          [-2048, -3344, 2048, 752, ICE, BASE, SKY, 'wallIce'],
           oval(0, -24, 20, 20, PAD, BASE + 1, undefined, { raise: true, side: 'wallTech' }),
           oval(0, 722, 26, 22, PAD, BASE + 2, undefined, { raise: true, side: 'wallTech' }),
           // The ice caves: two cuttings into the ridge, meeting at a domed chamber, with the pump gallery running north of it.
@@ -1208,13 +1219,38 @@
           [440, 496, 3, 18], [450, 446, 2.5, 26], [420, 484, 3, 18], [386, 494, 2.5, 14], [448, 456, 3, 18], [408, 440, 2.5, 26], [422, 472, 2.5, 32],
           [76, 584, 3.5, 44], [62, 574, 2.5, 44], [86, 594, 2.5, 14], [34, 590, 2.5, 32], [62, 562, 2.5, 32], [84, 540, 3.5, 44], [36, 536, 3, 38], [58, 542, 2.5, 32],
           [-30, 302, 2.5, 26], [-74, 318, 2.5, 32], [-58, 318, 3, 44], [-30, 334, 2.5, 14], [-90, 274, 2.5, 44], [-48, 316, 3, 22],
+          // Round the far pylons, and the crystal fields between them.
+          ...thicket(1150, -300, 9, 40, 34), ...thicket(1214, -226, 7, 32, 30), ...thicket(446, -1664, 9, 40, 40), ...thicket(396, -1744, 7, 30, 34), ...thicket(-1284, -876, 9, 40, 36), ...thicket(-1216, -940, 7, 32, 30),
+          ...thicket(-700, -520, 14, 90, 40), ...thicket(-560, -640, 10, 60, 50), ...thicket(1620, 660, 12, 80, 44), ...thicket(-1760, 80, 12, 80, 40), ...thicket(-1650, -40, 8, 50, 30),
+          ...thicket(880, -2380, 12, 80, 46), ...thicket(1010, -2470, 8, 50, 34), ...thicket(-1150, -2700, 12, 80, 44), ...thicket(-60, -2960, 10, 70, 38), ...thicket(1840, -1500, 10, 70, 40), ...thicket(-420, -2260, 9, 45, 52),
         ],
         terrain: {
-          side: 'wallIce', hills: 10, small: 70, boulders: 150, water: -5, liquid: 'floorIce',
-          craters: [[-160, 52, 55, 11], [296, 672, 67, 8], [-72, 692, 31, 12], [-40, 424, 35, 10], [0, 388, 34, 11], [188, 212, 68, 9], [-260, 240, 61, 9], [116, 640, 47, 14], [-96, 192, 49, 11], [-136, 480, 43, 10], [-404, 436, 29, 10], [-296, 276, 41, 9]],
-          lakes: [[-300, 120, 60, 9], [180, 620, 70, 10], [440, 260, 50, 8]],
+          side: 'wallIce', hills: 10, swell: 15, small: 720, boulders: 1300, cliff: 400, water: -5, liquid: 'floorIce',
+          craters: [[-160, 52, 55, 11], [296, 672, 67, 8], [-72, 692, 31, 12], [-40, 424, 35, 10], [0, 388, 34, 11], [188, 212, 68, 9], [-260, 240, 61, 9], [116, 640, 47, 14], [-96, 192, 49, 11], [-136, 480, 43, 10], [-404, 436, 29, 10], [-296, 276, 41, 9],
+            // The great crater on the far side, with a peak in the middle of its frozen floor, and the lesser ones all round the moon.
+            [-420, -2260, 330, 30], [-760, -2010, 90, 16], [-120, -2540, 76, 15], [-1700, -2850, 170, 20], [-1480, -3040, 80, 14], [620, -760, 120, 17], [780, -900, 60, 13], [-420, -900, 100, 16], [-250, -380, 80, 13],
+            [1700, -2700, 190, 22], [1880, -2480, 70, 13], [1100, -3020, 90, 15], [-1880, -640, 120, 18], [-1800, 560, 130, 17], [1240, 560, 80, 14], [760, 60, 74, 13], [-820, 40, 82, 14], [-1000, -1560, 110, 17], [240, -2140, 88, 15],
+            [1960, -300, 90, 15], [1640, -1960, 96, 16], [-1380, 180, 70, 13], [100, -1000, 64, 13], [720, -1960, 100, 16], [-1960, -1500, 90, 15], [-700, -2960, 84, 14]],
+          lakes: [[-300, 120, 60, 9], [180, 620, 70, 10], [440, 260, 50, 8], [320, -2840, 230, 26], [520, -3020, 160, 22], [-1500, 440, 190, 24], [-1340, 600, 120, 20], [1420, -640, 150, 22], [-160, -640, 120, 20], [-1900, -2150, 160, 22]],
+          // Mountain chains, the highest of them on either side of the landing field and round the far side.
+          berms: [
+            [84, 120, [820, 700, 40], [900, 460], [780, 200, 92], [880, -80], [760, -420, 60], [600, -560, 30]], [70, 90, [900, 460, 60], [1080, 380, 44], [1180, 260, 20]],
+            [90, 130, [-820, 740, 30], [-960, 480], [-1080, 200, 98], [-960, -160], [-1060, -480, 70], [-900, -720, 30]], [60, 80, [-960, -160, 60], [-1240, -220, 50], [-1460, -120, 20]],
+            [80, 120, [-820, -1220, 30], [-460, -1340], [-60, -1240, 94], [160, -1420, 70], [180, -1560, 24]], [72, 100, [700, -1420, 26], [820, -1660], [700, -1860, 40]],
+            [94, 130, [1240, -2820, 30], [1340, -2520], [1200, -2220, 100], [980, -2120, 50]], [76, 110, [-1420, -2560, 30], [-1240, -2320], [-1180, -1980, 88], [-1320, -1760, 30]],
+            [66, 90, [1500, 180, 24], [1660, 340, 70], [1900, 380], [2140, 300, 30]], [60, 90, [-900, -3140, 24], [-620, -3200, 64], [-260, -3240, 24]]],
+          peaks: [[-420, -2260, 110, 74], [-1700, -1040, 130, 84], [-1580, -1180, 100, 70], [-1820, -1200, 110, 92], [-1700, -1340, 90, 62], [-1460, -1020, 80, 56], [1080, -1240, 110, 80], [380, -480, 90, 60], [-520, -400, 80, 54], [1500, -3120, 120, 84], [1980, -900, 110, 78], [-1980, -240, 100, 70], [560, -2420, 100, 72], [1560, -1420, 90, 64]],
+          mesas: [[1420, -60, 100, 32], [1640, -160, 130, 46], [1820, 60, 110, 36], [1560, -340, 90, 26], [1780, -420, 100, 40], [100, -1880, 100, 34], [-100, -1720, 80, 26], [-1900, -1840, 120, 38], [-1720, -1700, 80, 26], [900, -2860, 100, 38], [1960, 600, 90, 34], [-480, -1640, 90, 30]],
+          // Crevasses, cut down well below the plain: one long one on the east side with branches, and three others.
+          canyons: [
+            [52, 34, [980, -640, 14], [1040, -820], [1280, -960, 60], [1240, -1180], [1420, -1500, 64], [1360, -1780], [1520, -2060, 14]], [44, 22, [1280, -960], [1520, -1000], [1740, -1080, 12]], [44, 22, [1420, -1500], [1660, -1640], [1760, -1800, 12]], [40, 20, [1240, -1180], [1020, -1420, 12]],
+            [48, 30, [-1700, -480, 12], [-1540, -660], [-1480, -860, 56], [-1300, -1120], [-1340, -1380, 12]], [48, 28, [-1040, -1040, 12], [-820, -1000], [-700, -1120, 50], [-420, -1100, 12]],
+            [50, 30, [-820, -2600, 12], [-900, -2840], [-1120, -2960, 56], [-1300, -3180], [-1520, -3260, 12]], [44, 26, [520, -1120, 12], [420, -940], [240, -820, 48], [60, -780, 12]]],
+          waves: [[-1640, -2420, 330, 11, 44, 0.5], [180, -2600, 260, 9, 38, 1.2], [1720, -2220, 260, 10, 42, 2.2], [380, -200, 220, 8, 36, 0.9], [-1500, 40, 240, 9, 40, 1.9], [1200, 160, 200, 8, 36, 2.6]],
           ridges: [[204, 230, 470, 96, 46], [-120, 380, 520, 40, 18], [380, 560, 740, 50, 22], [-440, 520, 720, 44, 20]],
-          clear: [[-40, -48, 40, 16], [-40, 690, 40, 752], [-352, 384, -168, 540], [-184, 106, -96, 194], [256, 76, 344, 164], [-464, 216, -376, 304], [376, 426, 464, 514], [16, 516, 104, 604], [-104, 256, -16, 344]],
+          clear: [[-40, -48, 40, 16], [-40, 690, 40, 752], [-352, 384, -168, 540], [-184, 106, -96, 194], [256, 76, 344, 164], [-464, 216, -376, 304], [376, 426, 464, 514], [16, 516, 104, 604], [-104, 256, -16, 344],
+            [1136, -304, 1224, -216], [376, -1744, 464, -1656], [-1294, -944, -1206, -856],
+            [1580, -900, 1680, -800], [-1560, -400, -1460, -300], [220, -2380, 340, -2280], [-1960, -920, -1880, -840], [1380, 480, 1460, 560], [-660, -1860, -570, -1770], [1600, -3000, 1680, -2920], [-940, -2420, -860, -2340]],
         },
         stairs: [], blocks: [],
         girders: [],
@@ -1224,7 +1260,7 @@
         ],
         extras: {},
         objectives: [
-          { kind: 'destroy', text: 'SHATTER THE CRYO PYLONS', ward: 'lance', targets: [['core', -148, BASE + 32, 144, 'CRYO PYLON'], ['core', 320, BASE + 20, 112, 'CRYO PYLON'], ['core', -384, BASE + 32, 240, 'CRYO PYLON'], ['core', 428, BASE + 44, 460, 'CRYO PYLON']] },
+          { kind: 'destroy', text: 'SHATTER THE CRYO PYLONS', ward: 'lance', targets: [['core', -148, BASE + 32, 144, 'CRYO PYLON'], ['core', 1180, BASE + 20, -260, 'CRYO PYLON'], ['core', 420, BASE + 44, -1700, 'CRYO PYLON'], ['core', -1250, BASE + 32, -900, 'CRYO PYLON']] },
           { kind: 'reach', text: 'ENTER THE ICE CAVES', say: { clip: 'glacier-2-caves', after: 2.5, who: 'HALVORSEN', text: "All four are down, but something's still pumping cold from under the big ridge. There's a cave in the side of it. Get in there." }, at: [184, BASE + 6, 344], radius: 16 },
           { kind: 'destroy', text: 'DESTROY THE COOLANT PUMPS', say: { clip: 'glacier-3-pumps', after: 1, who: 'DR. REYES', text: "There, three coolant pumps. They seal up like the refinery vats did. Wait for the glow." }, ward: 'vent', targets: [['core', 188, BASE + 1.7, 324, 'COOLANT PUMP'], ['core', 220, BASE + 1.7, 372, 'COOLANT PUMP'], ['core', 204, BASE + 1.7, 408, 'COOLANT PUMP']] },
           { kind: 'gate', text: 'BREAK INTO THE RESEARCH BASE', say: { clip: 'glacier-4-base', after: 2.5, who: 'HALVORSEN', text: "The pumps have stopped. Now the research base, out to the west. They've been drilling into this moon's core. Shoot the locks on the south door." }, gate: 0 },
@@ -1236,10 +1272,24 @@
         // The research base's instruments: a console beside each core sample.
         dressing: [
           // The cryo pylons' twisted stands, arches and blades of ice over the plain, and the base's ribs, roof machinery and radome.
-          ['pylon', -148, BASE + 26, 144, 0, 10 * WORLD_SCALE], ['pylon', 320, BASE + 14, 112, 1, 10 * WORLD_SCALE], ['pylon', -384, BASE + 26, 240, 2, 10 * WORLD_SCALE], ['pylon', 428, BASE + 38, 460, 3, 10 * WORLD_SCALE],
+          ['pylon', -148, BASE + 26, 144, 0, 10 * WORLD_SCALE], ['pylon', 1180, BASE + 14, -260, 1, 10 * WORLD_SCALE], ['pylon', 420, BASE + 38, -1700, 2, 10 * WORLD_SCALE], ['pylon', -1250, BASE + 26, -900, 3, 10 * WORLD_SCALE],
           ['icearch', 70, null, 130, 0.5, 12 * WORLD_SCALE], ['icearch', -250, null, 190, -0.7, 14 * WORLD_SCALE], ['iceblades', 340, null, 300, 1.1, 15 * WORLD_SCALE], ['iceblades', -150, null, 600, 0.9, 12 * WORLD_SCALE],
           ['iceblades', -60, null, 70, 0, 8 * WORLD_SCALE], ['iceblades', 120, null, 20, 1, 10 * WORLD_SCALE], ['iceblades', 230, null, 160, 2, 14 * WORLD_SCALE], ['iceblades', -420, null, 90, 3, 16 * WORLD_SCALE],
           ['iceblades', -60, null, 520, 4, 10 * WORLD_SCALE], ['iceblades', 300, null, 600, 5, 15 * WORLD_SCALE], ['iceblades', -360, null, 640, 0.5, 17 * WORLD_SCALE], ['iceblades', 470, null, 330, 1.5, 12 * WORLD_SCALE],
+          // Round the rest of the moon: the drill camp by the long crevasse, the listening post in the west, the dishes on the far side
+          // that hear nothing of Epsilon-5, wrecks, and arches and blades of ice.
+          ['drillrig', 1612, null, -868, 0.4, 9 * WORLD_SCALE], ['drillrig', 1652, null, -826, 2.0, 7 * WORLD_SCALE], ['outpost', 1596, null, -818, 0.7, 4 * WORLD_SCALE], ['commmast', 1668, null, -882, 0, 7 * WORLD_SCALE],
+          ['radome', -1510, null, -350, 0.4, 7 * WORLD_SCALE], ['commmast', -1482, null, -322, 0, 8 * WORLD_SCALE], ['outpost', -1540, null, -318, 2.2, 4 * WORLD_SCALE], ['outpost', -1478, null, -382, 0.6, 4 * WORLD_SCALE],
+          ['bigdish', 252, null, -2350, 2.6, 8 * WORLD_SCALE], ['bigdish', 310, null, -2310, 2.2, 8 * WORLD_SCALE], ['outpost', 258, null, -2296, 1.2, 4 * WORLD_SCALE], ['outpost', 318, null, -2362, 0.2, 4 * WORLD_SCALE],
+          ['drillrig', -1920, null, -880, 1.1, 8 * WORLD_SCALE], ['outpost', -1892, null, -852, 2.8, 4 * WORLD_SCALE], ['radome', 1408, null, 508, 0.9, 5 * WORLD_SCALE], ['outpost', 1440, null, 536, 1.9, 4 * WORLD_SCALE], ['commmast', 1396, null, 546, 0, 6 * WORLD_SCALE],
+          ['drillrig', -628, null, -1826, 0.2, 8 * WORLD_SCALE], ['outpost', -588, null, -1792, 1.6, 4 * WORLD_SCALE], ['radome', 1640, null, -2976, 0, 6 * WORLD_SCALE], ['outpost', 1618, null, -2938, 2.4, 4 * WORLD_SCALE], ['outpost', 1662, null, -2940, 0.8, 4 * WORLD_SCALE],
+          ['wreckship', -900, null, -2380, 0.9, 7 * WORLD_SCALE], ['wreckship', -1500, null, 500, 2.3, 6 * WORLD_SCALE], ['wreckship', 1420, null, -630, 1.4, 6 * WORLD_SCALE],
+          ['icearch', 640, null, -140, 0.4, 14 * WORLD_SCALE], ['icearch', -640, null, -240, 1.3, 16 * WORLD_SCALE], ['icearch', 860, null, -1160, 2.2, 15 * WORLD_SCALE], ['icearch', 140, null, -560, 0.8, 13 * WORLD_SCALE], ['icearch', -860, null, -1760, 2.8, 16 * WORLD_SCALE], ['icearch', 40, null, -2100, 0.2, 15 * WORLD_SCALE],
+          ['icearch', 1480, null, -2400, 1.0, 16 * WORLD_SCALE], ['icearch', -1640, null, -2560, 2.0, 14 * WORLD_SCALE], ['icearch', -1700, null, 300, 0.6, 15 * WORLD_SCALE], ['icearch', 640, null, -3120, 1.7, 15 * WORLD_SCALE], ['icearch', 1920, null, -1240, 0.3, 14 * WORLD_SCALE],
+          ['iceblades', 600, null, -300, 0, 14 * WORLD_SCALE], ['iceblades', 940, null, -960, 1, 17 * WORLD_SCALE], ['iceblades', -300, null, -220, 2, 13 * WORLD_SCALE], ['iceblades', -760, null, -840, 3, 16 * WORLD_SCALE], ['iceblades', 260, null, -1240, 4, 15 * WORLD_SCALE], ['iceblades', 620, null, -2180, 5, 17 * WORLD_SCALE],
+          ['iceblades', -280, null, -1960, 0.5, 15 * WORLD_SCALE], ['iceblades', -980, null, -2200, 1.5, 16 * WORLD_SCALE], ['iceblades', -500, null, -2760, 2.5, 18 * WORLD_SCALE], ['iceblades', -1880, null, -2700, 3.5, 15 * WORLD_SCALE], ['iceblades', 1040, null, -2700, 4.5, 16 * WORLD_SCALE], ['iceblades', 1860, null, -3120, 5.5, 17 * WORLD_SCALE],
+          ['iceblades', 1700, null, -1300, 0.8, 16 * WORLD_SCALE], ['iceblades', -1560, null, -1560, 1.8, 17 * WORLD_SCALE], ['iceblades', -1940, null, 260, 2.8, 15 * WORLD_SCALE], ['iceblades', -1240, null, 20, 3.8, 14 * WORLD_SCALE], ['iceblades', 1080, null, 40, 4.8, 16 * WORLD_SCALE], ['iceblades', 1300, null, 700, 0.3, 15 * WORLD_SCALE],
+          ['crystalblades', -640, null, -580, 0, 9 * WORLD_SCALE], ['crystalblades', 1650, null, 610, 1, 9 * WORLD_SCALE], ['crystalblades', 940, null, -2420, 2, 10 * WORLD_SCALE], ['crystalblades', -1110, null, -2640, 3, 9 * WORLD_SCALE], ['crystalblades', -1720, null, 30, 4, 9 * WORLD_SCALE],
           ['launcharch', 0, BASE + 2, 722, 0, 8.5 * WORLD_SCALE], ...clad(-332, 404, -188, 520, BASE, BASE + 18, 22, [[-260, 404, 14]]),
           ['roofplant', -304, BASE + 18, 500, 0, 8 * WORLD_SCALE], ['roofplant', -236, BASE + 18, 496, 1.6, 8 * WORLD_SCALE], ['radome', -298, BASE + 26, 444, 0.4, 8 * WORLD_SCALE], ['commmast', -208, BASE + 18, 434, 0, 7 * WORLD_SCALE],
           ['console', -290, BASE + 1.7, 496, 0], ['console', -210, BASE + 1.7, 496, 0], ['console', -250, BASE + 1.7, 444, 0]],
@@ -1247,8 +1297,31 @@
           { name: 'LANDING FIELD', area: [-60, -48, 60, 40], barrels: 2 },
           { name: 'ICE CAVES', area: [112, 312, 296, 420], hunters: 3, drones: 2, health: 1 },
           { name: 'RESEARCH BASE', area: [-324, 412, -196, 512], drones: 3, aegis: 1, missile: 1, health: 1 },
-          { name: 'CRYSTAL FIELDS', area: [-512, -48, 512, 380], drones: 9, skimmers: 4, lancers: 3, hunters: 2, strikers: 1, health: 3, missile: 2, high: true },
-          { name: 'NORTH ICE', area: [-512, 380, 512, 752], drones: 8, wardens: 2, skimmers: 3, escorts: 1, health: 2, missile: 1, weapon: 1, high: true },
+          { name: 'CRYSTAL FIELDS', area: [-512, -48, 512, 380], drones: 6, skimmers: 3, lancers: 2, hunters: 1, strikers: 1, health: 3, missile: 2, high: true },
+          { name: 'NORTH ICE', area: [-512, 380, 512, 752], drones: 5, wardens: 1, skimmers: 2, escorts: 1, health: 2, missile: 1, weapon: 1, high: true },
+          // A camp in each part of the moon, close enough together to be a fight, and patrols over the open country between them.
+          { name: 'EAST PYLON', area: [1040, -400, 1320, -120], drones: 2, lancers: 1, skimmers: 1, health: 1, missile: 1, high: true },
+          { name: 'SOUTH PYLON', area: [280, -1840, 560, -1560], drones: 2, wardens: 1, skimmers: 1, health: 1, missile: 1, high: true },
+          { name: 'WEST PYLON', area: [-1390, -1040, -1110, -760], drones: 2, strikers: 1, hunters: 1, health: 1, missile: 1, high: true },
+          { name: 'DRILL CAMP', area: [1500, -960, 1760, -740], barrels: 6, drones: 2, wardens: 1, strikers: 1, health: 1, missile: 1, high: true },
+          { name: 'LISTENING POST', area: [-1640, -460, -1380, -240], barrels: 4, drones: 2, lancers: 1, hunters: 1, health: 1, missile: 1, high: true },
+          { name: 'DEEP ARRAY', area: [150, -2450, 410, -2210], barrels: 4, drones: 2, lancers: 1, escorts: 1, health: 1, weapon: 1, high: true },
+          { name: 'WEST DRILL', area: [-2030, -990, -1800, -770], barrels: 4, drones: 2, skimmers: 1, health: 1, high: true },
+          { name: 'EAST RELAY', area: [1290, 400, 1540, 640], barrels: 3, drones: 2, wardens: 1, health: 1, missile: 1, high: true },
+          { name: 'SOUTH DRILL', area: [-740, -1940, -490, -1690], barrels: 4, drones: 2, strikers: 1, health: 1, missile: 1, high: true },
+          { name: 'FAR STATION', area: [1510, -3080, 1770, -2840], barrels: 4, drones: 2, lancers: 1, skimmers: 1, health: 1, missile: 1, high: true },
+          { name: 'CRASH SITE', area: [-1040, -2500, -760, -2240], drones: 1, hunters: 1, skimmers: 1, health: 2, missile: 1, high: true },
+          { name: 'THE TABLELANDS', area: [1320, -560, 1980, 300], drones: 2, skimmers: 2, lancers: 1, health: 1, high: true },
+          { name: 'THE LONG CREVASSE', area: [940, -2080, 1840, -960], drones: 3, skimmers: 1, escorts: 1, health: 2, missile: 1, high: true },
+          { name: 'KEEL RANGE', area: [-900, -1520, 900, -700], drones: 3, skimmers: 2, wardens: 1, health: 2, missile: 1, high: true },
+          { name: 'THE GREAT CRATER', area: [-720, -2560, -120, -1960], drones: 3, broods: 1, lancers: 1, health: 1, missile: 1, high: true },
+          { name: 'FROZEN SEA', area: [40, -3240, 900, -2620], drones: 2, skimmers: 2, health: 1, missile: 1, high: true },
+          { name: 'WIND ICE', area: [-2000, -2720, -1320, -2040], drones: 2, skimmers: 2, health: 1, high: true },
+          { name: 'THE NEEDLES', area: [-1960, -1640, -1380, -1000], drones: 2, lancers: 1, hunters: 1, health: 1, missile: 1, high: true },
+          { name: 'WEST RAMPARTS', area: [-1980, 0, -700, 700], drones: 3, skimmers: 1, wardens: 1, health: 2, missile: 1, high: true },
+          { name: 'EAST RAMPARTS', area: [640, -40, 1260, 700], drones: 2, skimmers: 1, health: 1, high: true },
+          { name: 'FAR SIDE', area: [940, -3300, 2040, -2160], drones: 2, skimmers: 1, wardens: 1, health: 2, missile: 1, high: true },
+          { name: 'SOUTH ICE', area: [-1400, -3300, 0, -2660], drones: 2, skimmers: 1, hunters: 1, health: 1, missile: 1, high: true },
         ],
       },
       {
@@ -5006,6 +5079,9 @@
         t.ridges = (t.ridges || []).map(row => row.map(v => v * WORLD_SCALE));
         t.clear = (t.clear || []).map(row => row.map(v => v * WORLD_SCALE));
         t.lakes = (t.lakes || []).map(row => row.map(v => v * WORLD_SCALE));
+        for (const key of ['mesas', 'peaks']) if (t[key]) t[key] = t[key].map(row => row.map(v => v * WORLD_SCALE));
+        if (t.waves) t.waves = t.waves.map(row => row.map((v, k) => k < 5 ? v * WORLD_SCALE : v));
+        if (t.swell) t.swell *= WORLD_SCALE;
         for (const key of ['canyons', 'berms']) t[key] = (t[key] || []).map(([depth, half, ...path]) => [depth * WORLD_SCALE, half * WORLD_SCALE, ...path.map(point => point.map(v => v * WORLD_SCALE))]);
         if (t.terrace) t.terrace *= WORLD_SCALE;
         if (t.water !== undefined) t.water *= WORLD_SCALE;
@@ -5035,27 +5111,42 @@
     }
     for (const def of LEVELS) scaleLevel(def);
 
-    const open = new Uint8Array(GRID_MAX_W * GRID_MAX_D), solidKind = new Uint8Array(GRID_MAX_W * GRID_MAX_D);
-    const floorY = new Float32Array(GRID_MAX_W * GRID_MAX_D), ceilY = new Float32Array(GRID_MAX_W * GRID_MAX_D), sealed = new Uint8Array(GRID_MAX_W * GRID_MAX_D);
+    let open, solidKind, floorY, ceilY, sealed;
     // A roofed cell is covered up to its ceiling, solid from there to its roof, and open sky above the roof.
-    const roofY = new Float32Array(GRID_MAX_W * GRID_MAX_D), roofOf = new Array(GRID_MAX_W * GRID_MAX_D).fill(null), underY = new Float32Array(GRID_MAX_W * GRID_MAX_D);
+    let roofY, roofOf, underY;
     // The bottom of a space sector's open volume (the first room's floor); below a cell's underside is open down to it.
     let spaceFloor = -Infinity;
-    const sideOf = new Array(GRID_MAX_W * GRID_MAX_D).fill(null);
+    let sideOf;
     // Shapes number from 1 in the level's list. Each cell remembers the shape that carved it, any `raise` laid over that, and
     // the shapes giving it a curved floor or ceiling. `bent` marks cells that can't be drawn as a plain square.
-    const ownerOf = new Uint16Array(GRID_MAX_W * GRID_MAX_D), stepOf = new Uint16Array(GRID_MAX_W * GRID_MAX_D), floorOf = new Uint16Array(GRID_MAX_W * GRID_MAX_D), ceilOf = new Uint16Array(GRID_MAX_W * GRID_MAX_D), bent = new Uint8Array(GRID_MAX_W * GRID_MAX_D), capped = new Uint8Array(GRID_MAX_W * GRID_MAX_D), hullOf = new Uint16Array(GRID_MAX_W * GRID_MAX_D);
+    let ownerOf, stepOf, floorOf, ceilOf, bent, capped, hullOf;
     // A curve splits the cells it crosses: past the line ax + bz = c such a cell behaves as cell cutTo instead (-1 for solid).
-    const cutOn = new Uint8Array(GRID_MAX_W * GRID_MAX_D), cutA = new Float32Array(GRID_MAX_W * GRID_MAX_D), cutB = new Float32Array(GRID_MAX_W * GRID_MAX_D), cutC = new Float32Array(GRID_MAX_W * GRID_MAX_D), cutTo = new Int32Array(GRID_MAX_W * GRID_MAX_D);
+    let cutOn, cutA, cutB, cutC, cutTo;
     // Grid corners along a curve are moved onto it, with the curve's normal and how far round it they sit.
-    const WARPS = (GRID_MAX_W + 1) * (GRID_MAX_D + 1);
-    const warpOn = new Uint8Array(WARPS), warpX = new Float32Array(WARPS), warpZ = new Float32Array(WARPS), warpNX = new Float32Array(WARPS), warpNZ = new Float32Array(WARPS), warpU = new Float32Array(WARPS);
+    let warpOn, warpX, warpZ, warpNX, warpNZ, warpU;
+    // Natural ground (see prepareTerrain), the boulders and shards standing in each cell, and what the map has seen of it.
+    let natural, wet, bedY, rockCells, explored;
+    // Every ordinary sector shares storage for the largest of them. A moon to roam needs twenty times that, so it gets its own and
+    // hands it back when the next sector loads.
+    let gridCells = 0;
+    function sizeGrid() {
+      const cells = Math.max(GRID_MAX_W * GRID_MAX_D, GRID_W * GRID_D), corners = Math.max((GRID_MAX_W + 1) * (GRID_MAX_D + 1), (GRID_W + 1) * (GRID_D + 1));
+      if (cells === gridCells) return;
+      gridCells = cells;
+      const bytes = () => new Uint8Array(cells), shorts = () => new Uint16Array(cells), floats = () => new Float32Array(cells), list = () => new Array(cells).fill(null), spots = () => new Float32Array(corners);
+      open = bytes(); solidKind = bytes(); sealed = bytes(); bent = bytes(); capped = bytes(); cutOn = bytes(); natural = bytes(); wet = bytes(); explored = bytes();
+      floorY = floats(); ceilY = floats(); roofY = floats(); underY = floats(); cutA = floats(); cutB = floats(); cutC = floats(); bedY = floats(); cutTo = new Int32Array(cells);
+      ownerOf = shorts(); stepOf = shorts(); floorOf = shorts(); ceilOf = shorts(); hullOf = shorts();
+      sideOf = list(); roofOf = list(); rockCells = list();
+      warpOn = new Uint8Array(corners); warpX = spots(); warpZ = spots(); warpNX = spots(); warpNZ = spots(); warpU = spots();
+    }
+    sizeGrid();
     let level = LEVELS[0], levelIndex = 0;
     const gates = [];
     // Edges snap to the nearest cell boundary, so a rectangle that doesn't sit exactly on the grid still fills whole cells.
     const fillCells = ([x0, z0, x1, z1], fill) => {
       for (let gz = Math.round((z0 - GRID_Z0) / CELL); gz < Math.round((z1 - GRID_Z0) / CELL); gz++)
-        for (let gx = Math.round((x0 - GRID_X0) / CELL); gx < Math.round((x1 - GRID_X0) / CELL); gx++) fill(gz * GRID_W + gx, GRID_X0 + gx * CELL, GRID_Z0 + gz * CELL);
+        for (let gx = Math.round((x0 - GRID_X0) / CELL); gx < Math.round((x1 - GRID_X0) / CELL); gx++) fill(cellNo(gx, gz), GRID_X0 + gx * CELL, GRID_Z0 + gz * CELL);
     };
     function carve(def) {
       open.fill(0); solidKind.fill(BULKHEAD); floorY.fill(FLOOR); ceilY.fill(WALL_TOP); sideOf.fill(null); roofY.fill(Infinity); underY.fill(-Infinity);
@@ -5237,7 +5328,9 @@
       };
       const row = GRID_W + 1;
       for (let iz = 0; iz <= GRID_D; iz++) for (let ix = 0; ix <= GRID_W; ix++) {
-        const ring = [cellOf(ix - 1, iz - 1), cellOf(ix, iz - 1), cellOf(ix, iz), cellOf(ix - 1, iz)];
+        const c0 = cellOf(ix - 1, iz - 1), c1 = cellOf(ix, iz - 1), c2 = cellOf(ix, iz), c3 = cellOf(ix - 1, iz);
+        if (!((c0 >= 0 && (ownerOf[c0] || stepOf[c0])) || (c1 >= 0 && (ownerOf[c1] || stepOf[c1])) || (c2 >= 0 && (ownerOf[c2] || stepOf[c2])) || (c3 >= 0 && (ownerOf[c3] || stepOf[c3])))) continue;
+        const ring = [c0, c1, c2, c3];
         if (!ring.some(k => k >= 0 && (ownerOf[k] || stepOf[k])) || !ring.some((k, n) => differ(k, ring[(n + 1) % 4]))) continue;
         const x = GRID_X0 + ix * CELL, z = GRID_Z0 + iz * CELL;
         let shape = null, nearest = CELL * 1.6;
@@ -5278,20 +5371,30 @@
     }
     // cellAt sees the carved shape for building geometry; cellIndex also treats closed gates as solid.
     // In a cylinder the grid's east and west edges join, so columns wrap round.
-    let wrapCells = false;
-    const wrapGX = (gx) => wrapCells ? ((gx % GRID_W) + GRID_W) % GRID_W : gx;
-    const outsideGrid = (gx, gz) => (!wrapCells && (gx < 0 || gx >= GRID_W)) || gz < 0 || gz >= GRID_D;
+    // On a moon to roam the north and south edges join as well (`roams`), so flying on in any direction comes back round. Such a map
+    // is as far across one way as the other. The ship's own place is never folded back onto the map: it runs on past the edge, and
+    // everything that moves, or that is measured from the ship, is kept in the copy nearest to it (see gatherMoon). What stands
+    // still stays on the map, and lookups fold the place they are asked about onto it.
+    let wrapCells = false, roams = false;
+    function wrapGX(gx) { return wrapCells && (gx < 0 || gx >= GRID_W) ? ((gx % GRID_W) + GRID_W) % GRID_W : gx; }
+    function wrapGZ(gz) { return roams && (gz < 0 || gz >= GRID_D) ? ((gz % GRID_D) + GRID_D) % GRID_D : gz; }
+    function cellNo(gx, gz) { return wrapGZ(gz) * GRID_W + wrapGX(gx); }
+    const outsideGrid = (gx, gz) => (!wrapCells && (gx < 0 || gx >= GRID_W)) || (!roams && (gz < 0 || gz >= GRID_D));
     let AROUND = GRID_W * CELL, AXIS = AROUND / (Math.PI * 2);
-    const cellAt = (gx, gz) => { gx = wrapGX(gx); return gx >= 0 && gz >= 0 && gx < GRID_W && gz < GRID_D ? open[gz * GRID_W + gx] : 0; };
+    const cellAt = (gx, gz) => { gx = wrapGX(gx); gz = wrapGZ(gz); return gx >= 0 && gz >= 0 && gx < GRID_W && gz < GRID_D ? open[gz * GRID_W + gx] : 0; };
+    // Where a place lies on the map itself, and the copy of a place that is nearest to `eye`.
+    const homeX = (x) => roams ? x - AROUND * Math.floor((x - GRID_X0) / AROUND) : x, homeZ = (z) => roams ? z - AROUND * Math.floor((z - GRID_Z0) / AROUND) : z;
+    const nearTo = (p, eye = ship.position) => roams && p ? [p[0] - AROUND * Math.round((p[0] - eye[0]) / AROUND), p[1], p[2] - AROUND * Math.round((p[2] - eye[2]) / AROUND)] : p;
     // The gap from b to a, taking the short way round a cylinder.
     const gapBetween = (a, b) => {
       const d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
       if (wrapCells) d[0] -= AROUND * Math.round(d[0] / AROUND);
+      if (roams) d[2] -= AROUND * Math.round(d[2] / AROUND);
       return d;
     };
-    const pastCut = (i, x, z) => cutOn[i] && cutA[i] * x + cutB[i] * z > cutC[i] ? cutTo[i] : i;
+    const pastCut = (i, x, z) => cutOn[i] && cutA[i] * homeX(x) + cutB[i] * homeZ(z) > cutC[i] ? cutTo[i] : i;
     const cellIndex = (x, z) => {
-      const gx = wrapGX(Math.floor((x - GRID_X0) / CELL)), gz = Math.floor((z - GRID_Z0) / CELL);
+      const gx = wrapGX(Math.floor((x - GRID_X0) / CELL)), gz = wrapGZ(Math.floor((z - GRID_Z0) / CELL));
       if (!cellAt(gx, gz)) return -1;
       const i = pastCut(gz * GRID_W + gx, x, z);
       return i >= 0 && !sealed[i] ? i : -1;
@@ -5311,7 +5414,7 @@
     const coveredAt = (x, z, y = -Infinity) => { const i = cellIndex(x, z); return i >= 0 && ceilY[i] < WALL_TOP && y < roofY[i] && y > underY[i]; };
     // Closed gates seal the room below a roof but not the sky above it.
     const freeAt = (x, y, z, pad = 0) => {
-      const gx = wrapGX(Math.floor((x - GRID_X0) / CELL)), gz = Math.floor((z - GRID_Z0) / CELL);
+      const gx = wrapGX(Math.floor((x - GRID_X0) / CELL)), gz = wrapGZ(Math.floor((z - GRID_Z0) / CELL));
       if (!cellAt(gx, gz)) return false;
       const i = pastCut(gz * GRID_W + gx, x, z);
       if (i < 0) return false;
@@ -5324,7 +5427,7 @@
     const cornerHeight = (ix, iz) => {
       let sum = 0, count = 0;
       for (let k = 0; k < 4; k++) {
-        const gx = wrapGX(ix - (k & 1)), gz = iz - (k >> 1);
+        const gx = wrapGX(ix - (k & 1)), gz = wrapGZ(iz - (k >> 1));
         if (gx < 0 || gz < 0 || gx >= GRID_W || gz >= GRID_D) continue;
         const i = gz * GRID_W + gx; if (natural[i] && !capped[i]) { sum += bedY[i]; count++; }
       }
@@ -5338,7 +5441,7 @@
       return (cornerHeight(ix, iz) * (1 - u) + cornerHeight(ix + 1, iz) * u) * (1 - v) + (cornerHeight(ix, iz + 1) * (1 - u) + cornerHeight(ix + 1, iz + 1) * u) * v;
     }
     // The room between a ball and the slopes round it; below zero it is sunk into them.
-    const slopeRoom = ([x, y, z], pad) => y - Math.max(slopeAt(x, z) + pad, slopeAt(x - pad, z), slopeAt(x + pad, z), slopeAt(x, z - pad), slopeAt(x, z + pad));
+    const slopeRoom = ([x, y, z], pad) => roams && coveredAt(x, z, y) ? Infinity : y - Math.max(slopeAt(x, z) + pad, slopeAt(x - pad, z), slopeAt(x + pad, z), slopeAt(x, z - pad), slopeAt(x, z + pad));
     function walkable(x, z, margin = 0) {
       if (!isOpen(x, z)) return false;
       return margin === 0 || (isOpen(x - margin, z - margin) && isOpen(x + margin, z - margin) &&
@@ -5352,40 +5455,112 @@
     // long ridges. Cells take the average of their corners as their floor, so collisions follow it in 5-unit steps while
     // the ground itself is drawn smooth. Hills and small craters fade out near buildings and the map's edge.
     // A wet cell's floor is its lake's surface; bedY keeps the ground under it.
-    const natural = new Uint8Array(GRID_MAX_W * GRID_MAX_D), wet = new Uint8Array(GRID_MAX_W * GRID_MAX_D), bedY = new Float32Array(GRID_MAX_W * GRID_MAX_D);
-    // Value noise; with `period` set it repeats every `period` cells along x, so a cylinder's ground meets at its seam.
-    const valueNoise = (x, z, salt, period = 0) => {
+    // Value noise; with `period` set it repeats every `period` cells along x, so a cylinder's ground meets at its seam, and with
+    // `periodZ` along z too.
+    const valueNoise = (x, z, salt, period = 0, periodZ = 0) => {
       const xi = Math.floor(x), zi = Math.floor(z), tx = x - xi, tz = z - zi, sx = tx * tx * (3 - 2 * tx), sz = tz * tz * (3 - 2 * tz);
       const wx = (v) => period ? ((v % period) + period) % period : v;
-      const a = hashInt(wx(xi), zi, salt), b = hashInt(wx(xi + 1), zi, salt), c = hashInt(wx(xi), zi + 1, salt), d = hashInt(wx(xi + 1), zi + 1, salt);
+      const z0 = periodZ ? ((zi % periodZ) + periodZ) % periodZ : zi, z1 = periodZ ? (z0 + 1) % periodZ : zi + 1;
+      const a = hashInt(wx(xi), z0, salt), b = hashInt(wx(xi + 1), z0, salt), c = hashInt(wx(xi), z1, salt), d = hashInt(wx(xi + 1), z1, salt);
       return a + (b - a) * sx + (c - a) * sz + (a - b - c + d) * sx * sz;
     };
     // Noise of roughly the given wavelength; round a cylinder it fits a whole number of waves into the circumference.
     const noiseAt = (x, z, wavelength, salt) => {
       if (!wrapCells) return valueNoise(x / wavelength, z / wavelength, salt);
       const waves = Math.max(1, Math.round(AROUND / wavelength));
+      if (roams) return valueNoise((x - GRID_X0) / AROUND * waves, (z - GRID_Z0) / AROUND * waves, salt, waves, waves);
       return valueNoise((x - GRID_X0) / AROUND * waves, z / wavelength, salt, waves);
     };
     const craterShape = (gap, radius, depth) => {
       const r = gap / radius, rim = depth * 0.28 * Math.exp(-(((r - 1) / 0.28) ** 2));
       return (r < 1 ? depth * (r * r - 1) : 0) + rim;
     };
+    // The ground of a whole moon. It has the same features as any other sector's, and three more: `mesas` (tablelands [x, z, radius,
+    // height], a second step on top), `waves` (hard-packed ripples of ice [x, z, radius, height, wavelength, heading]) and `peaks`
+    // (lone mountains [x, z, radius, height]). There are far too many corners to ask each of them about every feature, so each
+    // feature visits the corners it reaches instead, round the edges of the map where it has to. Nothing fades out at the edges,
+    // because there are none. `dry` marks the cells sunk by a crevasse, which hold no lake however deep they go.
+    function prepareMoon(def) {
+      const t = def.terrain, W = GRID_W, D = GRID_D, row = W + 1, x0 = GRID_X0, z0 = GRID_Z0, ground = new Float32Array(row * (D + 1)), rise = new Float32Array(W * D), cut = new Float32Array(W * D), calm = new Float32Array(W * D).fill(1);
+      // Visits the corners within `reach` of a box as (index, x, z), with x and z in the copy of the map the box is in.
+      const visit = (ax, az, bx, bz, reach, tell) => {
+        const i0 = Math.ceil((ax - reach - x0) / CELL), i1 = Math.floor((bx + reach - x0) / CELL), k0 = Math.ceil((az - reach - z0) / CELL), k1 = Math.floor((bz + reach - z0) / CELL);
+        for (let k = k0; k <= k1; k++) { const line = wrapGZ(k) * W; for (let i = i0; i <= i1; i++) tell(line + wrapGX(i), x0 + i * CELL, z0 + k * CELL); }
+      };
+      const base = new Float32Array(W * D);
+      for (const [a, b, c, d] of t.clear) visit(a, b, c, d, 30, (i, x, z) => { calm[i] = Math.min(calm[i], smoothstep(0, 30, Math.max(a - x, x - c, b - z, z - d))); });
+      for (let k = 0; k < D; k++) for (let i = 0; i < W; i++) {
+        const x = x0 + i * CELL, z = z0 + k * CELL, n = k * W + i;
+        // Broad swells under the hills keep even the plains from lying flat.
+        if (calm[n] > 0) base[n] = ((noiseAt(x, z, 70, 3) - 0.5 + (noiseAt(x, z, 23, 4) - 0.5) * 0.35) * t.hills + (noiseAt(x, z, 420, 31) - 0.35) * (t.swell || 0)) * calm[n];
+      }
+      const bowl = (list, soft) => { for (const [cx, cz, radius, depth] of list) visit(cx, cz, cx, cz, radius * 1.8, (i, x, z) => { base[i] += craterShape(Math.hypot(x - cx, z - cz), radius, depth) * (soft ? calm[i] : 1); }); };
+      bowl(t.craters, false); bowl(t.small_list, true);
+      for (const [cx, cz, radius, depth] of t.lakes) visit(cx, cz, cx, cz, radius * 1.3, (i, x, z) => {
+        const r = Math.hypot(x - cx, z - cz) / (radius * (0.85 + 0.3 * noiseAt(x, z, 30, 13)));
+        if (r < 1) base[i] -= depth * (1 - r * r) ** 2;
+      });
+      for (const [cx, cz, radius, height] of t.mesas || []) visit(cx, cz, cx, cz, radius * 1.4, (i, x, z) => {
+        const r = Math.hypot(x - cx, z - cz) / (radius * (0.62 + 0.6 * noiseAt(x, z, 70, 33) + 0.16 * (noiseAt(x, z, 21, 34) - 0.5)));
+        base[i] += height * (0.66 * smoothstep(1.02, 0.9, r) + 0.34 * smoothstep(0.62, 0.52, r)) * calm[i];
+      });
+      for (const [cx, cz, radius, height, length, heading] of t.waves || []) { const s = Math.sin(heading), c = Math.cos(heading); visit(cx, cz, cx, cz, radius, (i, x, z) => {
+        const r = Math.hypot(x - cx, z - cz) / radius;
+        if (r < 1) base[i] += height * (1 - Math.abs(Math.sin(((x - cx) * s + (z - cz) * c) / length * Math.PI + noiseAt(x, z, 95, 35) * 5))) ** 1.6 * smoothstep(1, 0.7, r) * calm[i];
+      }); }
+      for (const [cx, cz, radius, height] of t.peaks || []) visit(cx, cz, cx, cz, radius * 1.2, (i, x, z) => {
+        const r = Math.hypot(x - cx, z - cz) / (radius * (0.75 + 0.5 * noiseAt(x, z, 60, 36)));
+        if (r < 1) rise[i] = Math.max(rise[i], height * (1 - r) ** 1.35 * (0.86 + 0.28 * noiseAt(x, z, 26, 37)) * calm[i]);
+      });
+      for (const [rx, r0, r1, half, peak] of t.ridges) visit(rx, r0, rx, r1, half * 1.15, (i, x, z) => {
+        const across = Math.abs(x - rx) / (half * (0.85 + 0.3 * valueNoise(z / 30, rx, 9))), along = Math.max(r0 - z, z - r1, 0) / half;
+        if (across < 1 && along < 1) base[i] += peak * (1 - across * across) * (1 - along * along) * (0.8 + 0.35 * noiseAt(x, z, 12, 11));
+      });
+      // Paths go leg by leg: a corner takes the highest berm, or the deepest canyon, of any leg that reaches it.
+      const legs = ([tall, half, ...path], reach, tell) => { for (let k = 0; k + 1 < path.length; k++) {
+        const [ax, az, da = tall] = path[k], [bx, bz, db = tall] = path[k + 1], ex = bx - ax, ez = bz - az, square = ex * ex + ez * ez;
+        visit(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), half * reach, (i, x, z) => {
+          const along = clamp(((x - ax) * ex + (z - az) * ez) / square, 0, 1), gap = Math.hypot(x - ax - ex * along, z - az - ez * along);
+          if (gap < half * reach) tell(i, x, z, gap, da + (db - da) * along);
+        });
+      } };
+      for (const berm of t.berms || []) legs(berm, 1.28, (i, x, z, gap, tall) => {
+        const width = berm[1] * (0.72 + 0.56 * noiseAt(x, z, 46, 21));
+        if (gap < width) rise[i] = Math.max(rise[i], tall * smoothstep(width, width * 0.3, gap) * (0.8 + 0.36 * noiseAt(x, z, 22, 22)) * calm[i]);
+      });
+      for (const canyon of t.canyons || []) legs(canyon, 1.5, (i, x, z, gap, deep) => {
+        const width = canyon[1] * (0.8 + 0.4 * noiseAt(x, z, 40, 17));
+        cut[i] = Math.min(cut[i], -deep * smoothstep(width * 1.25, width * 0.55, gap) * calm[i]);
+      });
+      const strata = 21;
+      t.dry = new Uint8Array(W * D);
+      for (let i = 0; i < W * D; i++) {
+        if (rise[i] > 0) {
+          const x = x0 + (i % W) * CELL, z = z0 + Math.floor(i / W) * CELL, lift = strata * 0.9 * noiseAt(x, z, 90, 23), part = (rise[i] + lift) / strata, ledge = (Math.floor(part) + smoothstep(0.25, 1, part - Math.floor(part))) * strata - lift;
+          base[i] += rise[i] + (Math.max(0, ledge) - rise[i]) * 0.55 * smoothstep(12, 40, rise[i]);
+        }
+        // A crevasse cuts down to its own depth through whatever stands there.
+        if (cut[i] < 0) { base[i] = Math.min(base[i] + cut[i], base[i] * 0.4 + cut[i]); if (cut[i] < -1) { const gx = i % W, gz = (i - gx) / W; for (const [dx, dz] of [[0, 0], [-1, 0], [0, -1], [-1, -1]]) t.dry[cellNo(gx + dx, gz + dz)] = 1; } }
+      }
+      for (let k = 0; k <= D; k++) for (let i = 0; i <= W; i++) ground[k * row + i] = base[(k % D) * W + i % W];
+      t.heights = ground;
+    }
     function prepareTerrain(def) {
       const t = def.terrain;
       if (t.heights) return;
-      const x1 = GRID_X0 + GRID_W * CELL, z1 = GRID_Z0 + GRID_D * CELL, ring = !!def.cylinder;
+      const x1 = GRID_X0 + GRID_W * CELL, z1 = GRID_Z0 + GRID_D * CELL, ring = !!def.cylinder || roams;
       const offX = (x, cx) => { const d = x - cx; return ring ? d - AROUND * Math.round(d / AROUND) : d; };
-      const edge = (x, z) => Math.min(ring ? Infinity : Math.min(x - GRID_X0, x1 - x), z - GRID_Z0, z1 - z);
+      const edge = (x, z) => roams ? Infinity : Math.min(ring ? Infinity : Math.min(x - GRID_X0, x1 - x), z - GRID_Z0, z1 - z);
       const outside = (x, z, [a, b, c, d]) => Math.max(Math.abs(offX(x, (a + c) / 2)) - (c - a) / 2, b - z, z - d);
       const away = (x, z, margin) => edge(x, z) > margin && t.clear.every(rect => outside(x, z, rect) > margin);
       const spot = (k, salt) => [GRID_X0 + hashInt(k, 2, salt) * GRID_W * CELL, GRID_Z0 + hashInt(k, 3, salt) * GRID_D * CELL];
       t.small_list = [];
-      for (let k = 0; t.small_list.length < (t.small || 0) && k < 4000; k++) {
+      for (let k = 0; t.small_list.length < (t.small || 0) && k < Math.max(4000, t.small * 3); k++) {
         const radius = 6 + hashInt(k, 1, 77) ** 2 * 22, [x, z] = spot(k, 77);
         if (away(x, z, radius * 1.4 + 8)) t.small_list.push([x, z, radius, radius * (0.25 + hashInt(k, 4, 77) * 0.15)]);
       }
       t.boulder_list = [];
-      for (let k = 0; t.boulder_list.length < (t.boulders || 0) && k < 6000; k++) {
+      for (let k = 0; t.boulder_list.length < (t.boulders || 0) && k < Math.max(6000, t.boulders * 2); k++) {
         const [x, z] = spot(k, 91), size = 0.8 + hashInt(k, 7, 91) ** 3 * 4.5;
         if (away(x, z, size + 10)) t.boulder_list.push({ x, z, size, yaw: hashInt(k, 8, 91) * Math.PI * 2, squash: 0.55 + hashInt(k, 9, 91) * 0.35, variant: k % 4 });
       }
@@ -5396,6 +5571,7 @@
         if (hashInt(k, 4, 53) > noiseAt(x, z, 90, 54) * 1.6 - 0.25 || !away(x, z, 8)) continue;
         t.tree_list.push({ x, z, size: 0.8 + hashInt(k, 5, 53) * 0.7, yaw: hashInt(k, 6, 53) * Math.PI * 2, conifer: hashInt(k, 7, 53) < 0.35, variant: k % 4 });
       }
+      if (roams) return prepareMoon(def);
       t.heights = new Float32Array((GRID_W + 1) * (GRID_D + 1));
       for (let iz = 0; iz <= GRID_D; iz++) for (let ix = 0; ix <= GRID_W; ix++) {
         const x = GRID_X0 + ix * CELL, z = GRID_Z0 + iz * CELL;
@@ -5497,14 +5673,13 @@
         const base = floorY[i];
         floorY[i] += (h[gz * row + gx] + h[gz * row + wrapGX(gx + 1)] + h[(gz + 1) * row + gx] + h[(gz + 1) * row + wrapGX(gx + 1)]) / 4;
         bedY[i] = floorY[i];
-        if (t.water !== undefined && floorY[i] < base + t.water) { floorY[i] = base + t.water; wet[i] = 1; }
+        if (t.water !== undefined && floorY[i] < base + t.water && !t.dry?.[i]) { floorY[i] = base + t.water; wet[i] = 1; }
       }
     }
     // Loose boulders are baked into the level mesh; each also blocks the ship and shots as a sphere.
     let rocks = [];
-    const rockCells = new Array(GRID_MAX_W * GRID_MAX_D).fill(null);
     const insideRock = (p, pad) => {
-      const gx = wrapGX(Math.floor((p[0] - GRID_X0) / CELL)), gz = Math.floor((p[2] - GRID_Z0) / CELL);
+      const gx = wrapGX(Math.floor((p[0] - GRID_X0) / CELL)), gz = wrapGZ(Math.floor((p[2] - GRID_Z0) / CELL));
       const list = gx >= 0 && gz >= 0 && gx < GRID_W && gz < GRID_D ? rockCells[gz * GRID_W + gx] : null;
       return !!list && list.some(rock => { const d = gapBetween(p, rock.center); return d[0] ** 2 + d[1] ** 2 + d[2] ** 2 < (rock.radius + pad) ** 2; });
     };
@@ -5513,7 +5688,7 @@
       rocks.push(rock);
       for (let rz = Math.floor((center[2] - reach - GRID_Z0) / CELL); rz <= Math.floor((center[2] + reach - GRID_Z0) / CELL); rz++)
         for (let rx = Math.floor((center[0] - reach - GRID_X0) / CELL); rx <= Math.floor((center[0] + reach - GRID_X0) / CELL); rx++)
-          if (!outsideGrid(rx, rz)) (rockCells[rz * GRID_W + wrapGX(rx)] ||= []).push(rock);
+          if (!outsideGrid(rx, rz)) (rockCells[cellNo(rx, rz)] ||= []).push(rock);
     };
     // Start a level's boulders with the ones it places itself (asteroids in open space); the rest come as it is built.
     function setRocks(def) {
@@ -5684,12 +5859,16 @@
       if (pad <= DRESS_PAD) return !!dressCells.get(dressKey(Math.floor(p[0] / DRESS_CELL), Math.floor(p[1] / DRESS_CELL), Math.floor(p[2] / DRESS_CELL)))?.some(insideBox(p, pad));
       return dressBoxes.some(piece => insidePiece(p, pad, piece));
     };
-    const insideGirder = (p, pad = 0) => (rocks.length > 0 && insideRock(p, pad)) || (spinners.length > 0 && insideSpinner(p, pad)) ||
-      (dressBoxes.length > 0 && insideDressing(p, pad)) || level.girders.some(([x0, y0, z0, x1, y1, z1]) =>
-      p[0] > x0 - pad && p[0] < x1 + pad && p[1] > y0 - pad && p[1] < y1 + pad && p[2] > z0 - pad && p[2] < z1 + pad);
+    const insideGirder = (point, pad = 0) => {
+      const p = roams ? [homeX(point[0]), point[1], homeZ(point[2])] : point;
+      return (rocks.length > 0 && insideRock(p, pad)) || (spinners.length > 0 && insideSpinner(p, pad)) ||
+        (dressBoxes.length > 0 && insideDressing(p, pad)) || level.girders.some(([x0, y0, z0, x1, y1, z1]) =>
+        p[0] > x0 - pad && p[0] < x1 + pad && p[1] > y0 - pad && p[1] < y1 + pad && p[2] > z0 - pad && p[2] < z1 + pad);
+    };
     // What the ship ran into, for the hit report: a beam, stone, or something built.
     const STONE = ['wallCave', 'wallSandstone', 'wallGlacier', 'wallBasalt', 'wallMoon', 'wallCliff', 'crystal'];
     function structureLabel(p, pad) {
+      if (roams) p = [homeX(p[0]), p[1], homeZ(p[2])];
       if (level.girders.some(([x0, y0, z0, x1, y1, z1]) => p[0] > x0 - pad && p[0] < x1 + pad && p[1] > y0 - pad && p[1] < y1 + pad && p[2] > z0 - pad && p[2] < z1 + pad)) return 'STRUCTURE IMPACT';
       if (rocks.length > 0 && insideRock(p, pad)) return 'ROCK IMPACT';
       const spinner = spinners.find(one => insideSpinner(p, pad, [one]));
@@ -5704,11 +5883,11 @@
     const stopsShots = (p) => {
       if (!level.cylinder) {
         const [x, y, z] = p, gx = Math.floor((x - GRID_X0) / CELL), gz = Math.floor((z - GRID_Z0) / CELL);
-        if (gx < 0 || gz < 0 || gx >= GRID_W || gz >= GRID_D) return false;
+        if (outsideGrid(gx, gz)) return false;
         if (y < spaceFloor) return false;
         if (y > WALL_TOP && (!level.interior || inTheOpen(z))) {
           // Above the walls only ground that rises past them (a peak) still stops a shot.
-          const i = gz * GRID_W + gx;
+          const i = cellNo(gx, gz);
           return !!(open[i] && floorY[i] > y) || insideGirder(p);
         }
       }
@@ -5728,6 +5907,7 @@
     const enemyRoll = (enemy) => enemy.type === 'sentry' || enemy.type === 'pylon' ? 0 : enemy.type === 'striker' ? time * 0.7 + enemy.phase : Math.sin(time * 1.7 + enemy.phase) * 0.25;
     const canSee = (enemy, from) => lineOfSight(enemy.position, from, ENEMY_TYPES[enemy.type].radius);
     const zoneAt = (x, z, y) => {
+      if (roams) { x = homeX(x); z = homeZ(z); }
       const here = level.zones.filter(({ area: [x0, z0, x1, z1] }) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
       if (y === undefined) return here[0];
       // Off open space, a zone given `below` (a pit or a gorge floor) or an `altitude` band (a drum's inner deck) wins
@@ -5856,7 +6036,7 @@
       if (!goal) return null;
       // In the arena the marker shows the last few of a wave.
       if (goal.kind === 'survive') { const left = enemies.filter(e => e.hp > 0); return left.length && left.length <= 3 && !arena?.queue.length ? left[0].position : null; }
-      if (goal.kind === 'reach' || goal.kind === 'scan') return goal.at;
+      if (goal.kind === 'reach' || goal.kind === 'scan') return nearTo(goal.at);
       if (goal.kind === 'defend') return requiem && requiem.at;
       if (goal.kind === 'beam') return goal.enemies.find(lens => lens.turns > 0)?.position || goal.to;
       if (goal.kind === 'gate') {
@@ -6333,7 +6513,8 @@
     // A free place in one of the sector's zones, between `near` and `far` from the ship.
     function sideCorner(near, far) {
       for (let k = 0; k < 80; k++) {
-        const zone = level.zones[Math.floor(Math.random() * level.zones.length)], [x0, z0, x1, z1] = zone.area;
+        const about = roams && Math.random() * Math.PI * 2, out = near + Math.random() * (far - near), [sx, , sz] = ship.position;
+        const zone = roams ? { area: [sx + Math.sin(about) * out, sz + Math.cos(about) * out] } : level.zones[Math.floor(Math.random() * level.zones.length)], [x0, z0, x1 = x0, z1 = z0] = zone.area;
         const x = x0 + Math.random() * (x1 - x0), z = z0 + Math.random() * (z1 - z0);
         const y = zone.altitude ? zone.altitude[0] + Math.random() * (zone.altitude[1] - zone.altitude[0]) : floorAt(x, z) + 5, spot = [x, y, z], gap = Math.hypot(...gapBetween(spot, ship.position));
         if (gap > near && gap < far && shipFits(spot, 3) && freeAt(...spot, 3) && !insideGirder(spot, 4) && !hazardAt(x, z)) return spot;
@@ -6748,7 +6929,7 @@
     // What a sector's machines add to its times: a wait for a ring to turn or a vent to open, and the turning of the lenses.
     const defenceTime = (def) => Math.round((def.objectives || []).reduce((sum, goal) => sum + (goal.kind === 'beam' || goal.how ? 20 : goal.kind === 'convoy' ? 45 : (goal.targets || []).reduce((wait, target, k) => { const ward = wardFor(goal, k) || []; return wait + (ward.includes('ring') ? 4 : ward.includes('vent') ? 2 : 0); }, 0)), 0) / 5) * 5;
     // Gold times in seconds for each sector; silver is half as long again and bronze two and a half times as long.
-    const GOLD_TIMES = { 'RELAY STATION': 240, 'LAUNCH SILOS': 400, 'TOXIN REFINERY': 240, 'GLACIER MOON': 450, 'CRYO VAULTS': 220, 'MAGMA WORKS': 230,
+    const GOLD_TIMES = { 'RELAY STATION': 240, 'LAUNCH SILOS': 400, 'TOXIN REFINERY': 240, 'GLACIER MOON': 720, 'CRYO VAULTS': 220, 'MAGMA WORKS': 230,
       'MAGMA GORGE': 370, 'SIGNAL SPIRE': 120, 'STORM REEF': 320, 'DROWNED DOCKS': 210, 'TIDE DRUM': 230, 'HIVE WARRENS': 170,
       'BROOD ARK': 460, 'TETHER ANCHOR': 210, 'ORBITAL GARDEN': 180, 'ORBITAL YARDS': 320, 'DUNE WELLS': 140, 'REFINERY TERRACES': 220,
       'SHEPHERD MOON': 170, 'ORE BELT': 240, 'HIGH STATION': 450, 'RIFT LANDS': 170, 'CROWN CITY': 140, 'CORE BREACH': 190,
@@ -6758,18 +6939,20 @@
     const medalMark = (grade) => Object.assign(document.createElement('i'), { className: `medal m${grade}`, title: MEDALS[grade] });
     const clockOf = (seconds) => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
     const medalsOf = (record) => [0, 1, 2].map(k => clamp(Number(String(record?.medals || '000')[k]) || 0, 0, 3));
+    // What share of the hostiles earns bronze, silver and gold: less on a moon to roam, where nobody is asked to clear the whole of it.
+    const shares = () => level.roam ? [0.12, 0.22, 0.33] : [0.35, 0.65, 0.9];
     let hullLost = 0, results = null;
     function gradeSector(secrets, found, best) {
       const gold = (GOLD_TIMES[level.title] || 300) + defenceTime(level), limits = [gold, Math.round(gold * 1.5 / 5) * 5, Math.round(gold * 2.5 / 5) * 5], lost = Math.round(hullLost);
       const timed = sectorTime <= limits[0] ? 3 : sectorTime <= limits[1] ? 2 : sectorTime <= limits[2] ? 1 : 0;
       const whole = lost <= 25 ? 3 : lost <= 75 ? 2 : lost <= 200 ? 1 : 0;
       const share = secrets ? found / secrets : hostileTotal ? kills / hostileTotal : 1;
-      const third = secrets ? (found === secrets ? 3 : share >= 0.5 ? 2 : found ? 1 : 0) : share >= 0.9 ? 3 : share >= 0.65 ? 2 : share >= 0.35 ? 1 : 0;
+      const third = secrets ? (found === secrets ? 3 : share >= 0.5 ? 2 : found ? 1 : 0) : [0, 1, 2].filter(k => share >= shares()[k]).length;
       const rows = [
         ['TIME', clockOf(sectorTime), timed, timed < 3 ? `${MEDALS[timed + 1]} UNDER ${clockOf(limits[2 - timed])}` : best ? 'YOUR BEST YET' : ''],
         ['HULL LOST', `${lost}%`, whole, whole < 3 ? `${MEDALS[whole + 1]} AT ${[200, 75, 25][whole]}% OR LESS, RESTARTS INCLUDED` : 'BARELY A SCRATCH'],
         secrets ? ['SECRETS', `${found} / ${secrets}`, third, third < 3 ? 'LOOK FOR SEAMS IN THE WALLS AND CRACKED DOORS' : 'EVERY HIDDEN ROOM FOUND']
-          : ['HOSTILES', `${kills} / ${hostileTotal}`, third, third < 3 ? `${MEDALS[third + 1]} AT ${Math.ceil(hostileTotal * [0.35, 0.65, 0.9][third])}` : 'NOTHING LEFT ALIVE BEHIND YOU'],
+          : ['HOSTILES', `${kills} / ${hostileTotal}`, third, third < 3 ? `${MEDALS[third + 1]} AT ${Math.ceil(hostileTotal * shares()[third])}` : 'NOTHING LEFT ALIVE BEHIND YOU'],
       ];
       const record = save.sectors[level.title] ||= {}, old = medalsOf(record);
       record.medals = rows.map(([, , grade], k) => Math.max(old[k], grade)).join('');
@@ -6907,7 +7090,7 @@
         for (const [dx, dz] of [[0, 0], [-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) {
           const gx = Math.floor((p[0] + dx - GRID_X0) / CELL), gz = Math.floor((p[2] + dz - GRID_Z0) / CELL);
           if (!cellAt(gx, gz)) return -1;
-          const i = pastCut(gz * W + gx, p[0] + dx, p[2] + dz);
+          const i = pastCut(cellNo(gx, gz), p[0] + dx, p[2] + dz);
           if (shut.has(i)) return i;
         }
         return -1;
@@ -6931,11 +7114,11 @@
           state.set(n, s);
           return s;
         };
-        const wrapX = (x) => wrapCells ? ((x % W) + W) % W : x;
+        const wrapX = wrapGX, wrapZ = wrapGZ;
         const gx0 = Math.floor((ship.position[0] - GRID_X0) / CELL), gz0 = Math.floor((ship.position[2] - GRID_Z0) / CELL), k0 = Math.round((ship.position[1] - y0) / dy);
         let start = -1, least = Infinity;
         for (let dk = -4; dk <= 4; dk++) for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) {
-          const x = wrapX(gx0 + dx), z = gz0 + dz, k = k0 + dk;
+          const x = wrapX(gx0 + dx), z = wrapZ(gz0 + dz), k = k0 + dk;
           if (x < 0 || z < 0 || k < 0 || x >= W || z >= D || k >= H) continue;
           const n = (k * D + z) * W + x;
           if (free(n) !== 1) continue;
@@ -6961,7 +7144,7 @@
           const x = n % W, z = Math.floor(n / W) % D, k = Math.floor(n / layer);
           for (let s = 0; s < 10; s++) {
             const dk = s === 8 ? 1 : s === 9 ? -1 : 0, dx = s > 7 ? 0 : [1, -1, 0, 0, 1, 1, -1, -1][s], dz = s > 7 ? 0 : [0, 0, 1, -1, 1, -1, 1, -1][s];
-            const nx = wrapX(x + dx), nz = z + dz, nk = k + dk;
+            const nx = wrapX(x + dx), nz = wrapZ(z + dz), nk = k + dk;
             if (nx < 0 || nz < 0 || nk < 0 || nx >= W || nz >= D || nk >= H) continue;
             const m = (nk * D + nz) * W + nx, kind = closed.has(m) ? 0 : free(m);
             if (!kind) continue;
@@ -6979,6 +7162,8 @@
         if (wall >= 0) nodes = nodes.slice(0, wall);
         // Pull the path tight: from each corner, straight to the farthest node the ship could fly to directly.
         const path = [ship.position.slice(), ...nodes.map(place)], corners = [path[0]];
+        // Over the edge of a moon's map the path runs on in the next copy of it.
+        if (roams) for (let k = 1; k < path.length; k++) path[k] = nearTo(path[k], path[k - 1]);
         for (let k = 0; k < path.length - 1;) {
           let reach = k + 1;
           for (let j = Math.min(path.length - 1, k + 16); j > k + 1; j--) {
@@ -6996,6 +7181,31 @@
         return { points, shut: wall >= 0 };
       }
       return null;
+    }
+    // On a moon to roam, everything that moves or is measured from the ship is kept in the copy of the map nearest to it, so that
+    // plain differences between places come out right wherever the edges of the map happen to be. A thing changes copy when it is
+    // half way round the moon, so nobody sees it happen, and there is no need to look every frame.
+    let gatheredAt = null;
+    function gatherMoon(always = false) {
+      const [sx, , sz] = ship.position;
+      if (!always && gatheredAt && Math.hypot(sx - gatheredAt[0], sz - gatheredAt[1]) < 150) return;
+      gatheredAt = [sx, sz];
+      const shiftOf = (p) => [AROUND * Math.round((sx - p[0]) / AROUND), AROUND * Math.round((sz - p[2]) / AROUND)], moved = (p, [dx, dz]) => p && [p[0] + dx, p[1], p[2] + dz];
+      for (const enemy of enemies) {
+        const by = shiftOf(enemy.position);
+        if (!by[0] && !by[1]) continue;
+        for (const key of ['position', 'base', 'home', 'guardCenter', 'aimPoint', 'blinkFrom']) if (enemy[key]) enemy[key] = moved(enemy[key], by);
+        if (enemy.run) enemy.run.points = enemy.run.points.map(p => moved(p, by));
+      }
+      for (const thing of [...barrels, ...pickups, ...husks, ...wrecks, ...sinking, ...scraps, ...fragments]) if (thing.position) { const by = shiftOf(thing.position); if (by[0] || by[1]) thing.position = moved(thing.position, by); }
+      if (side?.at) side.at = nearTo(side.at);
+      for (const ring of side?.rings || []) ring.at = nearTo(ring.at);
+      for (const gate of gates) {
+        const by = shiftOf([gate.x0, 0, gate.z0]);
+        if (!by[0] && !by[1]) continue;
+        for (const box of [gate, gate.door]) { box.x0 += by[0]; box.x1 += by[0]; box.z0 += by[1]; box.z1 += by[1]; }
+        for (const lock of gate.locks) { lock.position = moved(lock.position, by); for (const link of lock.links) link.position = moved(link.position, by); }
+      }
     }
     function spawnLevel(def) {
       barrels.length = 0; enemies.length = 0; pickups.length = 0;
@@ -8085,7 +8295,7 @@
       uniform highp int uQuality;
       ${PATCH_NOISE}
       // On a moon the flat world is wrapped onto a sphere under the camera, so the ground falls away to a horizon.
-      uniform float uCurve, uDatum;
+      uniform float uCurve, uDatum, uWrap; // uWrap: how far it is round a moon that can be flown round, or 0
       vec3 bend(vec3 p) {
         vec2 d = p.xz - uCamera.xz;
         float dist = length(d);
@@ -8103,6 +8313,8 @@
       }
       void main() {
         vec4 world = uModel * vec4(aPos, 1.0);
+        // Round a moon, the copy of a place that is nearest the camera is the one to draw.
+        if (uWrap > 0.0) world.xz -= uWrap * floor((world.xz - uCamera.xz) / uWrap + 0.5);
         vPos = world.xyz; vNormal = mat3(uModel) * aNormal; vUv = aUv + uScroll; vShade = aShade;
         // LOW graphics work out the ground cover's patches here, at the corners of the ground, and not at every pixel.
         vPatch = uQuality == 0 && uCoverAmount > 0.0 && vNormal.y > 0.35 ? patchNoise(world.xz * 0.047 + 21.0) * 0.55 + patchNoise(world.xz * 0.16 + 4.0) * 0.3 + 0.075 - 1.0 + uCoverAmount : -1.0;
@@ -8137,9 +8349,11 @@
       layout(location = 0) in vec3 aPos;
       uniform mat4 uSun, uModel;
       uniform float uShift;
+      uniform vec3 uRound; // how far it is round a moon (0 = no moon to go round), and the middle of the map being drawn
       void main() {
         vec4 p = uModel * vec4(aPos, 1.0);
         p.x += uShift;
+        if (uRound.x > 0.0) p.xz -= uRound.x * floor((p.xz - uRound.yz) / uRound.x + 0.5);
         gl_Position = uSun * p;
         // Whatever stands nearer the sun than the map reaches is pressed flat onto its near side, so it still casts.
         gl_Position.z = max(gl_Position.z, -1.0);
@@ -8319,7 +8533,7 @@
       layout(location = 3) in float aShade;
       uniform mat4 uViewProj;
       uniform vec3 uCamera;
-      uniform float uCurve, uDatum;
+      uniform float uCurve, uDatum, uWrap; // uWrap: how far it is round a moon that can be flown round, or 0
       ${WATER_WAVES}
       out vec3 vPos, vSeen, vUp;
       out vec2 vShore;
@@ -8329,7 +8543,8 @@
         // The swell dies away in the shallows and against walls, so it never tears loose from them.
         vDamp = aUv.x > 0.5 ? smoothstep(0.0, 22.0, aUv.y) * 0.6 : smoothstep(0.0, 9.0, aShade);
         vPos = aPos; vUp = vec3(0.0, 1.0, 0.0);
-        vec3 p = vec3(aPos.x, aPos.y + swell(aPos.xz).x * vDamp, aPos.z);
+        if (uWrap > 0.0) vPos.xz -= uWrap * floor((vPos.xz - uCamera.xz) / uWrap + 0.5);
+        vec3 p = vec3(vPos.x, aPos.y + swell(aPos.xz).x * vDamp, vPos.z);
         if (uCurve < 0.0) {
           float radius = -1.0 / uCurve, around = 6.2831853 * radius, dx = p.x - uCamera.x;
           dx -= around * floor(dx / around + 0.5);
@@ -8474,7 +8689,8 @@
       uniform vec3 uForward, uRight, uUp, uSunDir, uFogColor, uZenith, uPlanetDir, uPlanetA, uPlanetB;
       uniform float uPlanetSize, uAirless, uVeil;
       uniform vec3 uNebulaA, uNebulaB, uSunGlow;
-      uniform vec3 uNebula;
+      uniform vec3 uNebula; // how strong the gas is (0 = a plain sky, below 0 = a clear one with a lit planet and no gas), the dust, the planet's cities
+      uniform mat3 uStarTurn, uPlanetTurn; // how far the stars and the planet have turned since the start, flying round a moon
       uniform vec4 uRing;
       uniform vec3 uRingColor, uSkyGlow;
       uniform vec4 uRange, uRangeRock, uClouds;
@@ -8558,6 +8774,8 @@
           float rim = smoothstep(0.30, 0.5, gas) * smoothstep(0.95, 0.5, gas);
           color += tint * (gas * (0.22 + 1.1 * near) + rim * 0.25 * near + (uAirless > 0.5 ? 0.05 + 0.10 * near : 0.0)) * uNebula.x;
           color *= 1.0 - dust * 0.82;
+        }
+        if (uNebula.x != 0.0) {
           color += uSunGlow * (pow(sun, 8.0) * 0.16 + pow(sun, 90.0) * 0.55 + pow(sun, 900.0) * 1.6) * (1.0 - dust * 0.5) + vec3(1.0, 0.95, 0.88) * smoothstep(0.99975, 0.9999, sun) * 8.0;
         } else color += (vec3(1.0, 0.55, 0.28) * (pow(sun, 5.0) * 0.22 + pow(sun, 60.0) * 0.5) + vec3(1.0, 0.9, 0.75) * smoothstep(0.9994, 0.9997, sun)) * (1.0 - 0.75 * uVeil);
         vec3 planetDir = uPlanetDir;
@@ -8565,14 +8783,14 @@
         vec2 q = vec2(dot(dir, px), dot(dir, py)) / uPlanetSize;
         float r2 = dot(q, q), behind = 1.0;
         if (dot(dir, planetDir) > 0.0) {
-          if (uNebula.x > 0.0) {
+          if (uNebula.x != 0.0) {
             // A world lit by the sun in the sky: banded cloud, a hard night line, cities burning on the dark side and a
             // shell of air that glows along the sunward rim.
             float r = sqrt(r2), toSun = dot(normalize(q.x * px + q.y * py), uSunDir);
             if (r2 < 1.0) {
               vec3 n = normalize(q.x * px + q.y * py - planetDir * sqrt(1.0 - r2));
               float day = smoothstep(-0.06, 0.38, dot(n, uSunDir));
-              vec3 g = n * 3.0;
+              vec3 g = n * uPlanetTurn * 3.0;
               float swirl = noise3(g * vec3(1.0, 3.2, 1.0) + noise3(g * 1.6) * 1.6), fine = uQuality > 0 ? fbm3(g * vec3(1.8, 7.0, 1.8) + swirl * 1.8) : 0.5;
               vec3 surface = mix(uPlanetA, uPlanetB, smoothstep(0.25, 0.75, swirl * 0.5 + fine * 0.55));
               float land = smoothstep(0.5, 0.6, noise3(g * 2.2 + 4.0)), towns = uQuality > 0 ? smoothstep(0.6, 0.95, noise3(g * 85.0)) * smoothstep(0.45, 0.75, noise3(g * 9.0 + 2.0)) * 1.6 : 0.0;
@@ -8623,12 +8841,13 @@
             color = mix(color, mix(uFogColor + uSkyGlow * pow(sun, 5.0), cloudy, smoothstep(0.0, 0.3, h)), mask * 0.92);
           }
           // A dusty band crosses the sky: more stars along it, and a faint glow where there is no air to hide it.
-          float band = smoothstep(0.42, 0.0, abs(dot(dir, normalize(vec3(0.35, 0.62, -0.7))))) * (0.45 + 0.55 * noise(dir.xz * 6.0 + dir.y * 3.0));
-          vec3 stars = starLayer(dir, 110.0, 0.1 + band * 0.15) + starLayer(dir, 260.0, 0.16 + band * 0.45) * 0.7;
-          float show = uNebula.x > 0.0 && uAirless > 0.5 ? 1.0 : clamp(1.15 - dot(color, vec3(1.3)), 0.0, 1.0) * smoothstep(uAirless > 0.5 ? 0.0 : 0.25, uAirless > 0.5 ? 0.08 : 0.7, h) * (1.0 - mask);
+          vec3 way = dir * uStarTurn;
+          float band = smoothstep(0.42, 0.0, abs(dot(way, normalize(vec3(0.35, 0.62, -0.7))))) * (0.45 + 0.55 * noise(way.xz * 6.0 + way.y * 3.0));
+          vec3 stars = starLayer(way, 110.0, 0.1 + band * 0.15) + starLayer(way, 260.0, 0.16 + band * 0.45) * 0.7;
+          float show = uNebula.x != 0.0 && uAirless > 0.5 ? 1.0 : clamp(1.15 - dot(color, vec3(1.3)), 0.0, 1.0) * smoothstep(uAirless > 0.5 ? 0.0 : 0.25, uAirless > 0.5 ? 0.08 : 0.7, h) * (1.0 - mask);
           // Dust drifting through the view thins the stars in slow clouds.
           float veiled = uVeil * (0.75 + 0.25 * noise(dir.xz * 3.0 + dir.y * 2.0 + uTime * 0.01));
-          color += (stars * behind * (1.0 - dust) * (1.0 - 0.6 * gas) + vec3(0.07, 0.07, 0.1) * band * band * uAirless * (uNebula.x > 0.0 ? 0.0 : 1.0)) * show * (1.0 - veiled);
+          color += (stars * behind * (1.0 - dust) * (1.0 - 0.6 * gas) + vec3(0.07, 0.07, 0.1) * band * band * uAirless * (uNebula.x != 0.0 ? 0.0 : 1.0)) * show * (1.0 - veiled);
         }
         if (uRange.x > 0.0) color = ranges(color, dir, sun);
         outColor = vec4(color, 1.0);
@@ -8643,7 +8862,7 @@
       out vec4 vColor;
       out float vFog;
       // On a moon the flat world is wrapped onto a sphere under the camera, so the ground falls away to a horizon.
-      uniform float uCurve, uDatum;
+      uniform float uCurve, uDatum, uWrap; // uWrap: how far it is round a moon that can be flown round, or 0
       uniform vec3 uFog;
       vec3 bend(vec3 p) {
         vec2 d = p.xz - uCamera.xz;
@@ -8661,7 +8880,11 @@
         return vec3(uCamera.x + along.x, uDatum - radius + r * cos(a), uCamera.z + along.y);
       }
       // Glows fade into the same fog as the surfaces round them.
-      void main() { vUv = aUv; vColor = aColor; vFog = clamp(smoothstep(uFog.x * 0.8, uFog.y, distance(aPos, uCamera)) * (uFog.z + 0.1), 0.0, 1.0); gl_Position = uViewProj * vec4(bend(aPos), 1.0); }`;
+      void main() {
+        vec3 p = aPos;
+        if (uWrap > 0.0) p.xz -= uWrap * floor((p.xz - uCamera.xz) / uWrap + 0.5);
+        vUv = aUv; vColor = aColor; vFog = clamp(smoothstep(uFog.x * 0.8, uFog.y, distance(p, uCamera)) * (uFog.z + 0.1), 0.0, 1.0); gl_Position = uViewProj * vec4(bend(p), 1.0);
+      }`;
     // Additive glows; streak quads carry u in [2, 3] so they fade across their width only. Quads with u in [6, 7] are puffs
     // of smoke, steam or mist: they cover what is behind them instead of adding to it, with a ragged edge that differs
     // from puff to puff (v carries twice a puff's number as well as its place across the quad).
@@ -9140,6 +9363,35 @@
     const pickVariant = (options, value) => { for (const [name, weight] of options) if ((value -= weight) < 0) return name; return options[0][0]; };
     const radarEdges = [], beacons = [];
     let levelMeshes = [];
+    // A whole moon's ground is far more than can be kept, so it is built in square chunks as the ship comes near and dropped again
+    // behind it. `buildChunk` is set by buildLevel; `standing` holds the meshes of everything that stands on the ground.
+    const CHUNK = 32, CHUNK_NEAR = 420, CHUNK_FAR = 980, CHUNK_DROP = 1300;
+    let buildChunk = null, standing = [], chunks = new Map(), chunkQueue = [], chunkAt = null;
+    function dropMeshes(meshes) { for (const { mesh } of meshes) { gl.deleteBuffer(mesh.buffer); gl.deleteVertexArray(mesh.vao); } }
+    function tendGround([x, , z]) {
+      const span = CHUNK * CELL, gapTo = (key) => { const cx = key % 4096, cz = Math.floor(key / 4096); return Math.hypot(...gapBetween([GRID_X0 + (cx + 0.5) * span, 0, GRID_Z0 + (cz + 0.5) * span], [x, 0, z])); };
+      const cx = Math.floor((x - GRID_X0) / span), cz = Math.floor((z - GRID_Z0) / span), across = GRID_W / CHUNK, down = GRID_D / CHUNK, reach = Math.ceil(CHUNK_FAR / span);
+      let changed = false;
+      if (!chunkAt || chunkAt[0] !== cx || chunkAt[1] !== cz) {
+        chunkAt = [cx, cz]; chunkQueue = [];
+        for (const [key, meshes] of chunks) if (gapTo(key) > CHUNK_DROP) { dropMeshes(meshes); chunks.delete(key); changed = true; }
+        for (let dz = -reach; dz <= reach; dz++) for (let dx = -reach; dx <= reach; dx++) {
+          const key = ((cz + dz) % down + down) % down * 4096 + ((cx + dx) % across + across) % across;
+          if (!chunks.has(key) && gapTo(key) < CHUNK_FAR) chunkQueue.push(key);
+        }
+        chunkQueue.sort((a, b) => gapTo(b) - gapTo(a));
+      }
+      // Ground close by can't wait; the rest comes in a little at a time.
+      const until = performance.now() + 3;
+      while (chunkQueue.length) {
+        const key = chunkQueue[chunkQueue.length - 1];
+        if (changed && performance.now() > until && gapTo(key) > CHUNK_NEAR) break;
+        chunkQueue.pop(); changed = true;
+        const meshes = buildChunk(key % 4096, Math.floor(key / 4096)); ensureMaterials(meshes.map(mesh => mesh.name)); chunks.set(key, meshes);
+      }
+      // Meshes of one surface are drawn one after another, so it is only put in place once.
+      if (changed) levelMeshes = [...standing, ...[...chunks.values()].flat()].sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
+    }
     function buildLevel(def) {
       let groups = {};
       const sectorBuilds = {}, rockOf = (name) => NATURAL.includes(name) ? (sectorBuilds[name] ||= buildsFor(def.title, name))[0] : name;
@@ -9162,7 +9414,7 @@
         let sum = 0, count = 0;
         for (const [cx, cz] of [[ix - 1, iz - 1], [ix, iz - 1], [ix - 1, iz], [ix, iz]]) {
           if (outsideGrid(cx, cz)) { if (!def.terrain?.cavern && Math.abs(FLOOR - surface(i)) < CLIFF) { sum += FLOOR; count++; } continue; }
-          const k = cz * GRID_W + wrapGX(cx);
+          const k = cellNo(cx, cz);
           if (capped[k] === 2) continue;
           if (!groundCell(k)) { if (open[k] && (roofY[k] < Infinity ? roofY[k] : ceilY[k] < WALL_TOP ? Infinity : floorY[k]) < surface(i)) continue; return surface(i); }
           if (Math.abs(surface(k) - surface(i)) < CLIFF) { sum += surface(k); count++; }
@@ -9170,7 +9422,7 @@
         return sum / count;
       };
       const slope = (ix, iz) => {
-        const at = (x, z) => terrain[clamp(z, 0, GRID_D) * row + (wrapCells ? ((x % GRID_W) + GRID_W) % GRID_W : clamp(x, 0, GRID_W))];
+        const at = (x, z) => terrain[(roams ? wrapGZ(z) : clamp(z, 0, GRID_D)) * row + (wrapCells ? ((x % GRID_W) + GRID_W) % GRID_W : clamp(x, 0, GRID_W))];
         const n = [(at(ix - 1, iz) - at(ix + 1, iz)) / (2 * CELL), 1, (at(ix, iz - 1) - at(ix, iz + 1)) / (2 * CELL)], l = Math.hypot(...n);
         return [n[0] / l, n[1] / l, n[2] / l];
       };
@@ -9204,8 +9456,19 @@
         return points.slice(1).map(([end, normal, u], k) => { const [start, first, from] = points[k]; return [start, end, from, u, [first, normal, normal, first]]; });
       };
       // The corners of every piece of ground, and how far past too steep for the floor texture it runs.
-      const groundY = new Float32Array(GRID_W * GRID_D * 4), past = new Float32Array(GRID_W * GRID_D), STEEP = CELL * 1.4;
-      if (def.terrain) for (let gz = 0; gz < GRID_D; gz++) for (let gx = 0; gx < GRID_W; gx++) {
+      const groundY = new Float32Array(roams ? 0 : GRID_W * GRID_D * 4), past = new Float32Array(roams ? 0 : GRID_W * GRID_D), STEEP = CELL * 1.4;
+      // On a whole moon they are worked out as each chunk is built, and forgotten after it: four heights, then how steep.
+      const groundKept = new Map();
+      const groundOf = (i) => {
+        let g = groundKept.get(i);
+        if (g) return g;
+        const gx = i % GRID_W, gz = (i - gx) / GRID_W;
+        g = [cornerOf(i, gx, gz), cornerOf(i, gx + 1, gz), cornerOf(i, gx + 1, gz + 1), cornerOf(i, gx, gz + 1), 0];
+        g[4] = Math.max(g[0], g[1], g[2], g[3]) - Math.min(g[0], g[1], g[2], g[3]) - STEEP;
+        groundKept.set(i, g); return g;
+      };
+      const highOf = (i, k) => roams ? groundOf(i)[k] : groundY[i * 4 + k], pastOf = (i) => roams ? groundOf(i)[4] : past[i];
+      if (def.terrain && !roams) for (let gz = 0; gz < GRID_D; gz++) for (let gx = 0; gx < GRID_W; gx++) {
         const i = gz * GRID_W + gx;
         if (!open[i] || !groundCell(i)) continue;
         for (const [k, ix, iz] of [[0, gx, gz], [1, gx + 1, gz], [2, gx + 1, gz + 1], [3, gx, gz + 1]]) groundY[i * 4 + k] = cornerOf(i, ix, iz);
@@ -9214,9 +9477,9 @@
       }
       // Water is a grid of its own for the water shader: each corner carries how deep it is there (all of 30 in a pool, which has no
       // bed) and how far it stands from the pool's edge.
-      const shoreGap = new Float32Array(row * (GRID_D + 1)).fill(40), isPool = (gx, gz) => cellAt(gx, gz) === 1 + WATER;
-      for (let iz = 0; iz <= GRID_D; iz++) for (let ix = 0; ix <= GRID_W; ix++) if (![[ix - 1, iz - 1], [ix, iz - 1], [ix - 1, iz], [ix, iz]].every(([gx, gz]) => isPool(gx, gz))) shoreGap[iz * row + ix] = 0;
-      for (const [from, to, by] of [[0, GRID_D + 1, 1], [GRID_D, -1, -1]]) for (let iz = from; iz !== to; iz += by) for (let k = 0; k <= GRID_W; k++) {
+      const shoreGap = new Float32Array(roams ? 0 : row * (GRID_D + 1)).fill(40), isPool = (gx, gz) => cellAt(gx, gz) === 1 + WATER;
+      if (!roams) for (let iz = 0; iz <= GRID_D; iz++) for (let ix = 0; ix <= GRID_W; ix++) if (![[ix - 1, iz - 1], [ix, iz - 1], [ix - 1, iz], [ix, iz]].every(([gx, gz]) => isPool(gx, gz))) shoreGap[iz * row + ix] = 0;
+      if (!roams) for (const [from, to, by] of [[0, GRID_D + 1, 1], [GRID_D, -1, -1]]) for (let iz = from; iz !== to; iz += by) for (let k = 0; k <= GRID_W; k++) {
         const ix = by > 0 ? k : GRID_W - k, v = iz * row + ix;
         for (const [dx, dz] of [[-1, 0], [0, -1], [-1, -1], [1, -1]]) {
           const x = ix + dx * by, z = iz + dz * by;
@@ -9225,7 +9488,7 @@
       }
       const bedAt = (ix, iz) => {
         let sum = 0, count = 0;
-        for (const [gx, gz] of [[ix - 1, iz - 1], [ix, iz - 1], [ix - 1, iz], [ix, iz]]) { if (outsideGrid(gx, gz)) continue; const k = gz * GRID_W + wrapGX(gx); if (natural[k]) { sum += bedY[k]; count++; } }
+        for (const [gx, gz] of [[ix - 1, iz - 1], [ix, iz - 1], [ix - 1, iz], [ix, iz]]) { if (outsideGrid(gx, gz)) continue; const k = cellNo(gx, gz); if (natural[k]) { sum += bedY[k]; count++; } }
         return count ? sum / count : -Infinity;
       };
       const sheet = (outline, y, ids, covered, lake) => quad('floorWater', covered, at(outline, y), [0, 1, 0], ids.map(([ix, iz]) => lake === undefined ? [1, shoreGap[iz * row + ix]] : [0, 40]),
@@ -9234,8 +9497,8 @@
         let sum = 0, count = 0;
         for (const [cx, cz] of [[ix - 1, iz - 1], [ix, iz - 1], [ix - 1, iz], [ix, iz]]) {
           if (outsideGrid(cx, cz)) continue;
-          const k = cz * GRID_W + wrapGX(cx);
-          if (open[k] && groundCell(k)) { sum += past[k]; count++; }
+          const k = cellNo(cx, cz);
+          if (open[k] && groundCell(k)) { sum += pastOf(k); count++; }
         }
         return count ? sum / count : -STEEP;
       };
@@ -9269,10 +9532,10 @@
       };
       // Flat 4x4-cell patches of matching floor, ceiling and roof are drawn as one quad each, to keep the vertex count down;
       // the patches are small enough to follow a moon's or cylinder's curve.
-      const PATCH = 4, merged = new Uint8Array(GRID_MAX_W * GRID_MAX_D);
+      const PATCH = 4, merged = new Uint8Array(GRID_W * GRID_D);
       for (let pz = 0; pz + PATCH <= GRID_D; pz += PATCH) for (let px = 0; px + PATCH <= GRID_W; px += PATCH) {
         const first = pz * GRID_W + px;
-        let same = !!open[first] && open[first] !== 1 + WATER && !sealed[first] && (def.cylinder || ceilY[first] >= WALL_TOP);
+        let same = !!open[first] && !natural[first] && open[first] !== 1 + WATER && !sealed[first] && (def.cylinder || ceilY[first] >= WALL_TOP);
         for (let dz = -1; dz <= PATCH && same; dz++) for (let dx = -1; dx <= PATCH && same; dx++) {
           const gx = px + dx, gz = pz + dz, inside = gx >= 0 && gz >= 0 && gx < GRID_W && gz < GRID_D, k = gz * GRID_W + gx;
           if (!inside) continue;
@@ -9356,22 +9619,22 @@
         }
         for (let y = spaceFloor + 40; y < WALL_TOP; y += 40) for (const x of [GRID_X0 + 1, gx1 - 1]) for (const z of [GRID_Z0 + 1, gz1 - 1]) beacons.push({ position: [x, y, z], phase: y * 0.05 });
       }
-      if (!def.space) for (let gz = 0; gz < GRID_D; gz++) for (let gx = 0; gx < GRID_W; gx++) {
+      const buildCell = (gx, gz) => {
         const material = cellAt(gx, gz);
-        if (!material) continue;
+        if (!material) return;
         // In a cylinder nothing rises past the axis, so walls stop there.
         const i = gz * GRID_W + gx, floor = floorY[i], covered = ceilY[i] < WALL_TOP, ceil = def.cylinder ? Math.min(ceilY[i], FLOOR + AXIS) : ceilY[i];
         // Ground wholly above the sector's top, away from any edge of it, can never be seen.
-        if (natural[i] && floor >= (def.terrain?.vault || def.terrain?.berms.length ? WALL_TOP + 90 : WALL_TOP) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dz]) => { if (outsideGrid(gx + dx, gz + dz)) return true; const k = (gz + dz) * GRID_W + wrapGX(gx + dx); return !groundCell(k) || (floorY[k] >= WALL_TOP && Math.abs(floorY[k] - floor) < CELL); })) continue;
+        if (natural[i] && floor >= (def.terrain?.vault || def.terrain?.berms.length ? WALL_TOP + 90 : WALL_TOP) && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dz]) => { if (outsideGrid(gx + dx, gz + dz)) return true; const k = cellNo(gx + dx, gz + dz); return !groundCell(k) || (floorY[k] >= WALL_TOP && Math.abs(floorY[k] - floor) < CELL); })) return;
         const x0 = GRID_X0 + gx * CELL, z0 = GRID_Z0 + gz * CELL, x1 = x0 + CELL, z1 = z0 + CELL;
         const corners = [ao(gx, gz), ao(gx + 1, gz), ao(gx + 1, gz + 1), ao(gx, gz + 1)];
         const outline = bent[i] ? [vertex(gx, gz), vertex(gx + 1, gz), vertex(gx + 1, gz + 1), vertex(gx, gz + 1)] : [[x0, z0], [x1, z0], [x1, z1], [x0, z1]], under = [outline[3], outline[2], outline[1], outline[0]];
         const floorShape = floorOf[i] ? shapes[floorOf[i] - 1] : null, ceilShape = ceilOf[i] ? shapes[ceilOf[i] - 1] : null;
         if (groundCell(i)) {
-          const ids = [[gx, gz], [gx + 1, gz], [gx + 1, gz + 1], [gx, gz + 1]], heights = ids.map((id, k) => groundY[i * 4 + k]);
+          const ids = [[gx, gz], [gx + 1, gz], [gx + 1, gz + 1], [gx, gz + 1]], heights = ids.map((id, k) => highOf(i, k));
           // Any cell the lake reaches gets a piece of its surface, so the shore is where ground and water really meet. The bed is
           // drawn down to where the water is too deep to see through.
-          const lake = def.terrain.water !== undefined && natural[i] ? def.rooms[0][5] + def.terrain.water : -Infinity, clear = def.terrain.liquid ? 0.05 : 16;
+          const lake = def.terrain.water !== undefined && natural[i] && !def.terrain.dry?.[i] ? def.rooms[0][5] + def.terrain.water : -Infinity, clear = def.terrain.liquid ? 0.05 : 16;
           if (heights.some(y => y < lake)) {
             if (def.terrain.liquid) quad(def.terrain.liquid, false, at(outline, lake + 0.3), [0, 1, 0], outline.map(([x, z]) => [x / 16, z / 16]), [1, 1, 1, 1]);
             else sheet(outline, lake + 0.3, ids, false, lake);
@@ -9411,7 +9674,7 @@
         const footing = wet[i] ? bedY[i] : floor;
         for (const [dx, dz] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
           // Walls standing in a lake go down to its bed.
-          const floor = footing, nx = gx + dx, nz = gz + dz, solid = closed(nx, nz), n = nz * GRID_W + wrapGX(nx);
+          const floor = footing, nx = gx + dx, nz = gz + dz, solid = closed(nx, nz), n = cellNo(nx, nz);
           // An open level has no wall at its edge: the ground runs on and the edge only stops the ship.
           if (openEdge && outsideGrid(nx, nz)) continue;
           const normal = [-dx, 0, -dz], right = [dz, 0, -dx];
@@ -9524,6 +9787,16 @@
             }
           }
         }
+      };
+      if (!def.space && !roams) for (let gz = 0; gz < GRID_D; gz++) for (let gx = 0; gx < GRID_W; gx++) buildCell(gx, gz);
+      // What has been built on a whole moon, as cells. The radar shows the outlines of it, and takes them from here once: the walls
+      // themselves are drawn with the chunk of ground they stand on.
+      const built = [];
+      if (roams) {
+        const beside = new Set();
+        for (let i = 0; i < GRID_W * GRID_D; i++) if (open[i] && !natural[i]) { built.push(i); const gx = i % GRID_W, gz = (i - gx) / GRID_W; for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]]) beside.add(cellNo(gx + dx, gz + dz)); }
+        for (const i of beside) buildCell(i % GRID_W, Math.floor(i / GRID_W));
+        groups = {}; groundKept.clear();
       }
       // Steel posts with amber beacons mark every outside corner, such as doorways and pillars.
       const post = (name, covered, vx, vz, y0, y1, uSize, vSize, uCenter) => {
@@ -9536,7 +9809,7 @@
             [[u0, v0], [u1, v0], [u1, v1], [u0, v1]], [0.7, 0.7, 1, 1]);
         }
       };
-      if (openEdge) {
+      if (openEdge && !roams) {
         // The rest of the moon (or plain): ground out past the horizon, in tiles small enough to follow the curve (the reach is a
         // whole number of tiles, so they line up with the map's edge), and amber marker lights along the edge of the operations area.
         const TILE = 40, reach = 1400, gx0 = GRID_X0, gz0 = GRID_Z0, gx1 = GRID_X0 + GRID_W * CELL, gz1 = GRID_Z0 + GRID_D * CELL;
@@ -9571,13 +9844,14 @@
         ...enemies.filter(e => e.type === 'sentry' || e.type === 'core').map(e => e.position)].filter(Boolean);
       const clearOf = (x, z, gap) => spots.every(p => (p[0] - x) ** 2 + (p[2] - z) ** 2 > gap * gap) &&
         !(def.girders || []).some(([x0, , z0, x1, , z1]) => x > x0 - 4 && x < x1 + 4 && z > z0 - 4 && z < z1 + 4);
-      const flatCell = (gx, gz, floor) => { const k = gz * GRID_W + wrapGX(gx); return !outsideGrid(gx, gz) && cellAt(gx, gz) && !natural[k] && !sealed[k] && !bent[k] && floorY[k] === floor; };
+      const flatCell = (gx, gz, floor) => { const k = cellNo(gx, gz); return !outsideGrid(gx, gz) && cellAt(gx, gz) && !natural[k] && !sealed[k] && !bent[k] && floorY[k] === floor; };
       let openCount = 0;
       for (let k = 0; k < GRID_W * GRID_D; k++) if (open[k] && !natural[k]) openCount++;
       const propCount = def.props ?? Math.min(120, Math.round(openCount / 150));
       let placed = 0;
       for (let attempt = 0; placed < propCount && attempt < propCount * 60; attempt++) {
-        const gx = Math.floor(hashInt(attempt, 1, 313) * GRID_W), gz = Math.floor(hashInt(attempt, 2, 313) * GRID_D), i = gz * GRID_W + gx;
+        const pick = roams ? built[Math.floor(hashInt(attempt, 1, 313) * built.length)] : 0;
+        const gx = roams ? pick % GRID_W : Math.floor(hashInt(attempt, 1, 313) * GRID_W), gz = roams ? Math.floor(pick / GRID_W) : Math.floor(hashInt(attempt, 2, 313) * GRID_D), i = gz * GRID_W + gx;
         const material = open[i] - 1, floor = floorY[i];
         if (!open[i] || natural[i] || wet[i] || sealed[i] || [SLUDGE, LAVA, WATER, VENT, VOID].includes(material) || (def.space && floor <= spaceFloor + 0.1)) continue;
         if (Math.min(ceilY[i], WALL_TOP) - floor < 12) continue;
@@ -9668,20 +9942,21 @@
         }
       });
       // Grass, loose stones, ice splinters and roots standing where the ground cover lies thickest.
-      const groundAt = (i, fx, fz) => natural[i] ? (groundY[i * 4] * (1 - fx) + groundY[i * 4 + 1] * fx) * (1 - fz) + (groundY[i * 4 + 3] * (1 - fx) + groundY[i * 4 + 2] * fx) * fz
+      const groundAt = (i, fx, fz) => natural[i] ? (highOf(i, 0) * (1 - fx) + highOf(i, 1) * fx) * (1 - fz) + (highOf(i, 3) * (1 - fx) + highOf(i, 2) * fx) * fz
         : floorOf[i] ? shapes[floorOf[i] - 1].floorAt(GRID_X0 + (i % GRID_W + fx) * CELL, GRID_Z0 + (Math.floor(i / GRID_W) + fz) * CELL) : floorY[i];
       const growing = [], footed = [], covers = GROUND_COVER[def.title] || {};
-      for (let i = 0; i < GRID_W * GRID_D; i++) {
+      const growsAt = (i) => {
         const cover = open[i] && !wet[i] && !cutOn[i] && !sealed[i] && covers[FLOOR_MATERIALS[open[i] - 1]];
-        if (!cover || !COVER_GROWTH[cover[0]]) continue;
+        if (!cover || !COVER_GROWTH[cover[0]]) return;
         // Not on ground above the sector's top, which isn't drawn, nor on banks.
-        if (natural[i] && (floorY[i] >= WALL_TOP || past[i] > CELL * 0.8 - STEEP)) continue;
+        if (natural[i] && (floorY[i] >= WALL_TOP || pastOf(i) > CELL * 0.8 - STEEP)) return;
         const x = GRID_X0 + (i % GRID_W + 0.5) * CELL, z = GRID_Z0 + (Math.floor(i / GRID_W) + 0.5) * CELL;
         if (coverPatches(x, z) > 1.02 - cover[1]) growing.push([i, cover]);
         // It also gathers at the foot of walls.
         const gx = i % GRID_W, gz = Math.floor(i / GRID_W), wall = [[1, 0], [-1, 0], [0, 1], [0, -1]].find(([dx, dz]) => closed(gx + dx, gz + dz));
         if (wall && hashInt(i, 5, 61) < 0.5) footed.push([i, cover, wall]);
-      }
+      };
+      if (!roams) for (let i = 0; i < GRID_W * GRID_D; i++) growsAt(i);
       footed.forEach(([i, cover, [dx, dz]], n) => {
         if (n % Math.ceil(footed.length / 1500)) return;
         const along = hashInt(i, 6, 62), off = 0.1 + 0.14 * hashInt(i, 6, 63), fx = dx ? (dx > 0 ? 1 - off : off) : along, fz = dz ? (dz > 0 ? 1 - off : off) : along;
@@ -9703,15 +9978,16 @@
         const x = GRID_X0 + (i % GRID_W + 0.1 + 0.8 * hashInt(i, 7, 62)) * CELL, z = GRID_Z0 + (Math.floor(i / GRID_W) + 0.1 + 0.8 * hashInt(i, 7, 63)) * CELL;
         bake(material, growthMesh(shape, size, i * 2 + 9), [x, ceilOf[i] ? shapes[ceilOf[i] - 1].ceilAt(x, z) : ceilY[i], z], 0.9);
       });
-      const thick = Math.min(2, MOST_GROWTH / growing.length);
-      for (const [i, cover] of growing) for (let k = 0; k < 2; k++) {
+      const thick = roams ? 0.3 : Math.min(2, MOST_GROWTH / growing.length);
+      const grow = () => { for (const [i, cover] of growing) for (let k = 0; k < 2; k++) {
         if (hashInt(i, k, 61) > thick - k) continue;
         const fx = hashInt(i, k, 62), fz = hashInt(i, k, 63), x = GRID_X0 + (i % GRID_W + fx) * CELL, z = GRID_Z0 + (Math.floor(i / GRID_W) + fz) * CELL, deep = coverPatches(x, z) - 1 + cover[1];
         if (deep < 0.01) continue;
         const [shape, material, least, most] = COVER_GROWTH[cover[0]], y = groundAt(i, fx, fz);
         const size = (least + (most - least) * hashInt(i, k, 64) ** 1.6) * (0.6 + 0.4 * Math.min(1, deep * 8)) * (natural[i] ? 1 : 0.6);
         bake(material, growthMesh(shape, size, i * 2 + k), [x, y, z], 1);
-      }
+      } };
+      grow();
       // Crystal shards: a tall leaning facet with smaller ones round its foot. Each blocks as a stack of balls.
       for (const [x, z, size, tall] of def.shards) {
         const ground = floorAt(x, z), seed = Math.round(x * 3 + z);
@@ -9730,7 +10006,7 @@
           for (let y = -height / 2 + width / 2; y < height * 0.4; y += stride) addBlocker([center[0] + leanX * y / height, center[1] + y, center[2] + leanZ * y / height], width * (y > height * 0.2 ? 0.55 : 0.8));
         }
       }
-      for (let iz = 1; iz < GRID_D; iz++) for (let ix = 1; ix < GRID_W; ix++) {
+      if (!roams || def.blocks.length) for (let iz = 1; iz < GRID_D; iz++) for (let ix = 1; ix < GRID_W; ix++) {
         const cells = [[ix - 1, iz - 1], [ix, iz - 1], [ix - 1, iz], [ix, iz]];
         const solid = cells.filter(([x, z]) => closed(x, z));
         if (solid.length !== 1 || warpOn[iz * row + ix]) continue;
@@ -9769,10 +10045,19 @@
         gate.mesh = createMesh(Object.values(groups)[0]);
       }
       groups = levelGroups;
-      return Object.entries(groups).map(([key, data]) => {
+      const finish = () => Object.entries(groups).map(([key, data]) => {
         const [name, covered] = key.split('|');
         return { name, exposure: covered ? 0.3 : 1, mesh: tiledMesh(data) };
       });
+      buildChunk = !roams ? null : (cx, cz) => {
+        groups = {}; growing.length = footed.length = 0;
+        const edges = radarEdges.length;
+        for (let gz = cz * CHUNK; gz < (cz + 1) * CHUNK; gz++) for (let gx = cx * CHUNK; gx < (cx + 1) * CHUNK; gx++) { buildCell(gx, gz); growsAt(gz * GRID_W + gx); }
+        grow();
+        radarEdges.length = edges; groundKept.clear();
+        return finish();
+      };
+      return finish();
     }
     // The light of a sector's lamps, kept as a grid of points through its rooms (one to a cell, and as far apart in height). A lamp
     // reaches every point it can see, a little of that light then spreads on round corners, and walls take the light of the air
@@ -11983,8 +12268,9 @@
 
     // `preview` loads a sector to look at, without writing to the save (the look ahead at the end of the demo).
     function loadLevel(index, startHealth, preview = false) {
-      levelIndex = index; level = arena ? arena.level : LEVELS[index]; WALL_TOP = level.top; wrapCells = !!level.cylinder;
+      levelIndex = index; level = arena ? arena.level : LEVELS[index]; WALL_TOP = level.top; roams = !!level.roam; wrapCells = !!level.cylinder || roams;
       GRID_W = level.width || 128; GRID_X0 = -GRID_W * CELL / 2; GRID_D = (752 - (level.south ?? -48)) / 4; GRID_Z0 = (level.south ?? -48) * WORLD_SCALE; AROUND = GRID_W * CELL; AXIS = AROUND / (Math.PI * 2);
+      sizeGrid(); buildChunk = null; chunks.clear(); chunkQueue = []; chunkAt = null; gatheredAt = null; skyTurn.at = null;
       for (const { mesh } of [...levelMeshes, ...gates, ...gates.flatMap(gate => gate.locks.filter(lock => lock.chain).map(lock => ({ mesh: lock.chain })))]) {
         gl.deleteBuffer(mesh.buffer); gl.deleteVertexArray(mesh.vao);
       }
@@ -11994,7 +12280,8 @@
       setRocks(level); carve(level); sectorBuilt = true; setDressing(); setupGates(level); setupHazards(level); spawnLevel(level);
       radarEdges.length = 0; beacons.length = 0;
       curve = level.moon ? 1 / level.moon.radius : level.cylinder ? -1 / AXIS : 0;
-      levelMeshes = buildLevel(level);
+      levelMeshes = standing = buildLevel(level);
+      if (roams) tendGround(level.start);
       bakeRoomLight(level);
       freeTrapped();
       fumes = findFumes(level);
@@ -12005,6 +12292,7 @@
       ensureMaterials(Object.values(TARGET_LOOKS).map(look => look.material).filter(Boolean));
       if (level.objectives?.some(goal => goal.kind === 'defend')) ensureMaterials(['floorPlate']);
       ship.position = level.start.slice(); ship.yaw = level.yaw; ship.pitch = 0; ship.roll = 0; ship.speed = 8; ship.strafe = [0, 0];
+      if (roams) gatherMoon(true);
       hudTimer = 0; // the HUD shows the new sector's objective and counts on the first frame, not the last sector's
       health = startHealth; levelMissiles = missileAmmo; levelLauncher = launcherLevel; rails.length = 0; railCount = 0; shield = shieldMax(); shieldDelay = 0; ripples.length = 0;
       missiles.length = 0; enemyMissiles.length = 0; lockTarget = null; lockTimer = 0;
@@ -13323,7 +13611,7 @@
     const IDENTITY = modelMatrix([0, 0, 0]), WHITE = [1, 1, 1];
     const PICKUP_COLORS = { health: [0.35, 1.0, 0.55], weapon: [1.0, 0.62, 0.18], missile: [1.0, 0.3, 0.5], launcher: [0.7, 0.45, 1.0] };
     const exposureAt = (p) => (level.gloom && !inTheOpen(p[2])) || (!level.lit && coveredAt(p[0], p[2], p[1])) ? 0.3 : 1;
-    const exitCenter = () => level.exit.slice(0, 3);
+    const exitCenter = () => nearTo(level.exit.slice(0, 3));
     let boundMaterial = null, boundPulse = 0;
     function useMaterial(material, pulse = 1) {
       if (material === boundMaterial && pulse === boundPulse) return;
@@ -13354,6 +13642,7 @@
     const lightSpots = new Float32Array(64), lightColors = new Float32Array(48), lightGaps = new Float32Array(16);
     let lightCount = 0, lightLimit = 0, lightEye = null;
     function offerLight(p, radius, r, g, b) {
+      if (roams) p = nearTo(p, lightEye);
       let dx = p[0] - lightEye[0];
       if (wrapCells) dx -= AROUND * Math.round(dx / AROUND);
       const dy = p[1] - lightEye[1], dz = p[2] - lightEye[2], gap = dx * dx + dy * dy + dz * dz, reach = radius + 160;
@@ -13428,8 +13717,9 @@
       // the edge of its range. They are drawn before the glows, farthest first, so nearer ones cover farther ones.
       const puffs = [], rich = GRAPHICS[graphics].detail, haze = level.sky.fog;
       const puff = (x, y, z, size, color, alpha, number, range = 170) => {
-        let dx = x - ex; const dy = y - ey, dz = z - ez;
+        let dx = x - ex, dz = z - ez; const dy = y - ey;
         if (wrapCells) dx -= AROUND * Math.round(dx / AROUND);
+        if (roams) dz -= AROUND * Math.round(dz / AROUND);
         const gap = Math.sqrt(dx * dx + dy * dy + dz * dz);
         const cover = alpha * clamp((gap - size * 0.5) / (size * 1.5), 0, 1) * clamp((range - gap) / 40, 0, 1);
         if (cover > 0.004) puffs.push([gap, x, y, z, size, color, cover, number]);
@@ -14069,6 +14359,7 @@
         const radius = -1 / curve, dx = p[0] - eye[0] - AROUND * Math.round((p[0] - eye[0]) / AROUND), a = dx / radius, r = radius - (p[1] - FLOOR);
         return [eye[0] + r * Math.sin(a), FLOOR + radius - r * Math.cos(a), p[2]];
       }
+      if (roams) p = nearTo(p, eye);
       const dx = p[0] - eye[0], dz = p[2] - eye[2], dist = Math.hypot(dx, dz);
       if (!curve || dist < 0.001) return p;
       const radius = 1 / curve, r = radius + p[1] - FLOOR, a = Math.min(dist * curve, 3.1), along = r * Math.sin(a) / dist;
@@ -14130,6 +14421,7 @@
         let count = 0;
         for (let t = 0; t < tiles.length && count < MAX_TILES; t += 6) {
           let x = tiles[t + 2], y = tiles[t + 3], z = tiles[t + 4];
+          if (roams) { x -= AROUND * Math.round((x - cx) / AROUND); z -= AROUND * Math.round((z - cz) / AROUND); }
           const radius = tiles[t + 5] * stretch;
           if (z - radius > north || z + radius < south) continue;
           if (curve > 0) {
@@ -14191,20 +14483,21 @@
       const { size, program } = sunMaps, view = sunMatrix(centre, radius, size), U = program.uniforms, { r, u } = view;
       gl.viewport(side * size, 0, size, size); gl.scissor(side * size, 0, size, size); gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.uniformMatrix4fv(U.uSun, false, view.matrix);
-      const turnsOf = (x) => wrapCells ? Math.round((x - centre[0]) / AROUND) : 0;
+      const turnsOf = (x) => wrapCells && !roams ? Math.round((x - centre[0]) / AROUND) : 0, folded = (d) => roams ? d - AROUND * Math.round(d / AROUND) : d;
+      gl.uniform3f(U.uRound, roams ? AROUND : 0, centre[0], centre[2]);
       const inMap = (p, reach) => {
-        const x = p[0] - centre[0] - AROUND * turnsOf(p[0]), y = p[1] - centre[1], z = p[2] - centre[2];
+        const x = folded(p[0] - centre[0] - AROUND * turnsOf(p[0])), y = p[1] - centre[1], z = folded(p[2] - centre[2]);
         return Math.abs(x * r[0] + y * r[1] + z * r[2]) < radius + reach && Math.abs(x * u[0] + y * u[1] + z * u[2]) < radius + reach;
       };
       gl.uniformMatrix4fv(U.uModel, false, IDENTITY);
       for (const { name, mesh } of levelMeshes) {
         if (name === 'floorWater') continue;
         const { tiles } = mesh;
-        for (const turn of wrapCells ? [-1, 0, 1] : [0]) {
+        for (const turn of wrapCells && !roams ? [-1, 0, 1] : [0]) {
           let count = 0;
           for (let t = 0; t < tiles.length && count < MAX_TILES; t += 6) {
             if (turnsOf(tiles[t + 2]) !== turn) continue;
-            const x = tiles[t + 2] - centre[0] - AROUND * turn, y = tiles[t + 3] - centre[1], z = tiles[t + 4] - centre[2], reach = radius + tiles[t + 5];
+            const x = folded(tiles[t + 2] - centre[0] - AROUND * turn), y = tiles[t + 3] - centre[1], z = folded(tiles[t + 4] - centre[2]), reach = radius + tiles[t + 5];
             if (Math.abs(x * r[0] + y * r[1] + z * r[2]) > reach || Math.abs(x * u[0] + y * u[1] + z * u[2]) > reach) continue;
             drawFirsts[count] = tiles[t]; drawCounts[count++] = tiles[t + 1];
           }
@@ -14271,7 +14564,7 @@
     }
     // Hands the maps to whichever program is in use. The texture unit is set even with shadows off: no two kinds of texture may share one.
     function shadeBySun(u, camera, strength = level.space ? 0.85 : level.moon || level.canyon ? 0.88 : level.cylinder ? 0.76 : 0.62 + 0.26 * outdoorShare) {
-      gl.uniform1i(u.uShadowMap, 4); gl.uniform4f(u.uShadowSet, sunMaps.on ? strength : 0, sunMaps.size ? 1 / sunMaps.size : 0, wrapCells ? AROUND : 0, camera.position[0]);
+      gl.uniform1i(u.uShadowMap, 4); gl.uniform4f(u.uShadowSet, sunMaps.on ? strength : 0, sunMaps.size ? 1 / sunMaps.size : 0, wrapCells && !roams ? AROUND : 0, camera.position[0]);
       if (!sunMaps.on) return;
       gl.uniformMatrix4fv(u.uShadowNear, false, sunMaps.near); gl.uniformMatrix4fv(u.uShadowFar, false, sunMaps.far); gl.uniform2f(u.uShadowPush, SHADOW_NEAR * 3.2 / sunMaps.size, SHADOW_FAR * 3.2 / sunMaps.size);
     }
@@ -14295,7 +14588,7 @@
       gl.uniform3fv(u.uOpenSky, sky.ambient || indoors); gl.uniform3fv(u.uOpenGround, sky.bounce || bounce);
       gl.uniform3fv(u.uFogGlow, sky.fogGlow || [0, 0, 0]); gl.uniform3fv(u.uFogColor, mul(sky.fog, 1 + strike * 2.2)); gl.uniform3fv(u.uHeadPos, camera.position); gl.uniform3fv(u.uHeadDir, camera.view.forward);
       gl.uniform4fv(u.uLights, lights.positions); gl.uniform3fv(u.uLightColors, lights.colors); gl.uniform1i(u.uLightCount, lights.count); gl.uniform1i(u.uQuality, mirrored ? 0 : GRAPHICS[graphics].detail);
-      gl.uniform1f(u.uCurve, curve); gl.uniform1f(u.uDatum, FLOOR); gl.uniform1f(u.uTime, time);
+      gl.uniform1f(u.uCurve, curve); gl.uniform1f(u.uDatum, FLOOR); gl.uniform1f(u.uWrap, roams ? AROUND : 0); gl.uniform1f(u.uTime, time);
       gl.uniform3fv(u.uFog, fog); gl.uniform1f(u.uHaze, haze);
       const [lampsUp, alarmUp] = roomPower();
       gl.uniform4f(u.uRoomFrom, ...roomLight.from, roomLight.on ? 1 : 0); gl.uniform3fv(u.uRoomSpan, roomLight.span); gl.uniform2f(u.uRoomPower, lampsUp, alarmUp); gl.uniform3fv(u.uAlarmColor, level.alarmLook?.color || [1.0, 0.13, 0.06]);
@@ -14496,11 +14789,12 @@
       gl.uniform3fv(s.uForward, camera.view.forward); gl.uniform3fv(s.uRight, camera.view.right); gl.uniform3fv(s.uUp, camera.view.up);
       gl.uniform2f(s.uSpread, width / 2 / focal, height / 2 / focal); gl.uniform3fv(s.uSunDir, sky.sunDir);
       gl.uniform3fv(s.uFogColor, mul(sky.fog, 1 + strike * 2.2)); gl.uniform3fv(s.uZenith, add(sky.zenith, mul([0.35, 0.4, 0.55], strike))); gl.uniform1f(s.uTime, time);
-      const planet = level.planet;
-      gl.uniform3fv(s.uPlanetDir, planet.dir); gl.uniform3fv(s.uPlanetA, planet.a); gl.uniform3fv(s.uPlanetB, planet.b); gl.uniform1f(s.uPlanetSize, planet.size); gl.uniform1i(s.uQuality, mirrored ? 0 : GRAPHICS[graphics].detail);
+      const planet = level.planet, turn = turnOfSky(planet);
+      gl.uniformMatrix3fv(s.uStarTurn, false, turn.stars); gl.uniformMatrix3fv(s.uPlanetTurn, false, turn.planet);
+      gl.uniform3fv(s.uPlanetDir, turn.dir); gl.uniform3fv(s.uPlanetA, planet.a); gl.uniform3fv(s.uPlanetB, planet.b); gl.uniform1f(s.uPlanetSize, planet.size); gl.uniform1i(s.uQuality, mirrored ? 0 : GRAPHICS[graphics].detail);
       gl.uniform1f(s.uAirless, level.space ? 2 : level.moon ? 1 : level.outdoors?.airless || 0); gl.uniform1f(s.uVeil, sky.veil || 0);
       const gas = sky.nebula;
-      gl.uniform3f(s.uNebula, gas?.strength ?? 0, gas?.dust ?? 0, gas?.cities ?? 0); gl.uniform3fv(s.uNebulaA, gas?.a || WHITE); gl.uniform3fv(s.uNebulaB, gas?.b || WHITE); gl.uniform3fv(s.uSunGlow, gas?.glow || WHITE);
+      gl.uniform3f(s.uNebula, gas?.clear ? -1 : gas?.strength ?? 0, gas?.dust ?? 0, gas?.cities ?? 0); gl.uniform3fv(s.uNebulaA, gas?.a || WHITE); gl.uniform3fv(s.uNebulaB, gas?.b || WHITE); gl.uniform3fv(s.uSunGlow, gas?.glow || WHITE);
       gl.uniform4fv(s.uRing, gas?.ring || [0, 0, 1, 0]); gl.uniform3fv(s.uRingColor, gas?.ringColor || WHITE); gl.uniform3fv(s.uSkyGlow, sky.fogGlow || [0, 0, 0]);
       // Seen from higher up a moon its edge lies further below eye level, and what stands on it with it.
       const range = sky.range, puffs = sky.clouds, rise = Math.max(0, camera.position[1] - FLOOR) * curve, dip = curve > 0 ? -Math.sqrt(2 * rise + rise * rise) : 0;
@@ -14508,6 +14802,37 @@
       gl.uniform4fv(s.uClouds, puffs ? [puffs.cover, puffs.scale ?? 1, puffs.speed ?? 1, puffs.streak ?? 0] : [0, 1, 1, 0]); gl.uniform3fv(s.uCloudLit, puffs?.lit || WHITE); gl.uniform3fv(s.uCloudDark, puffs?.dark || WHITE);
       gl.bindVertexArray(skyMesh); gl.drawArrays(gl.TRIANGLES, 0, 3);
       gl.depthFunc(gl.LESS); gl.depthMask(true);
+    }
+    // The sky over a moon that can be flown round. The planet stands still over one spot on the moon, so it is a landmark: it lies
+    // that way, it climbs as the ship flies towards the spot and sinks as it flies away, and from half of the moon it is below the
+    // horizon and can't be seen at all. How far it has sunk goes by how much of the moon lies nearer the spot than the ship does,
+    // which close by comes to the same thing as the curve of the ground. The stars turn over with the ground as the ship flies.
+    const skyTurn = { at: null, stars: IDENTITY3(), first: null, spot: null };
+    function IDENTITY3() { return [1, 0, 0, 0, 1, 0, 0, 0, 1]; }
+    // A turn by `angle` that tips the first of two directions at right angles towards the second, as columns.
+    function tipping(from, to, angle) {
+      const [x, y, z] = cross(from, to), c = Math.cos(angle), s = Math.sin(angle), t = 1 - c;
+      return [t * x * x + c, t * x * y + s * z, t * x * z - s * y, t * x * y - s * z, t * y * y + c, t * y * z + s * x, t * x * z + s * y, t * y * z - s * x, t * z * z + c];
+    }
+    const turned = (a, b) => b.map((_, k) => { const c = Math.floor(k / 3) * 3, r = k % 3; return a[r] * b[c] + a[r + 3] * b[c + 1] + a[r + 6] * b[c + 2]; }); // b, then a
+    const undone = (m) => m.map((_, k) => m[(k % 3) * 3 + Math.floor(k / 3)]);
+    function turnOfSky(planet) {
+      if (!roams) return { dir: planet.dir, stars: IDENTITY3(), planet: IDENTITY3() };
+      const eye = ship.position, wide = AROUND / Math.sqrt(Math.PI), up = [0, 1, 0]; // wide: twice the radius of a ball with this much ground on it
+      const over = (spot) => {
+        const [x, , z] = gapBetween(spot, eye), far = Math.hypot(x, z) || 0.001, angle = 2 * Math.asin(Math.min(1, far / wide)), towards = [x / far, 0, z / far];
+        return { dir: [towards[0] * Math.sin(angle), Math.cos(angle), towards[2] * Math.sin(angle)], turn: tipping(up, towards, angle) };
+      };
+      if (!skyTurn.at) {
+        // From the start of the sector the planet stands where the level puts it: find the spot that is under it.
+        const [x, y, z] = planet.dir, flat = Math.hypot(x, z), out = wide * Math.sin(Math.acos(y) / 2);
+        skyTurn.spot = [level.start[0] + x / flat * out, 0, level.start[2] + z / flat * out]; skyTurn.stars = IDENTITY3(); skyTurn.at = level.start.slice(); skyTurn.first = null;
+        const was = ship.position; ship.position = level.start.slice(); skyTurn.first = undone(turnOfSky(planet).raw); ship.position = was; skyTurn.at = was.slice();
+      }
+      const [dx, , dz] = gapBetween(eye, skyTurn.at), gone = Math.hypot(dx, dz);
+      if (gone > 0.5) { if (gone < 400) skyTurn.stars = turned(tipping([dx / gone, 0, dz / gone], up, gone * curve), skyTurn.stars); skyTurn.at = eye.slice(); }
+      const { dir, turn } = over(skyTurn.spot);
+      return { dir, stars: skyTurn.stars, planet: skyTurn.first ? turned(turn, skyTurn.first) : turn, raw: turn };
     }
     // Rings on the water: where a shot or a blast struck it, or the ship went by low. Each is [x, z, age, strength].
     const ripples = [], rippleData = new Float32Array(64);
@@ -14571,7 +14896,7 @@
       gl.useProgram(waterProgram.program);
       const u = waterProgram.uniforms;
       gl.uniformMatrix4fv(u.uViewProj, false, viewProj); gl.uniform3fv(u.uCamera, camera.position); gl.uniform3fv(u.uForward, camera.view.forward); gl.uniform3fv(u.uRight, camera.view.right); gl.uniform3fv(u.uHeadDir, camera.view.forward);
-      gl.uniform1f(u.uCurve, curve); gl.uniform1f(u.uDatum, FLOOR); gl.uniform1f(u.uTime, time); gl.uniform1f(u.uChop, look.chop); gl.uniform1f(u.uFoam, look.foam); gl.uniform1f(u.uRain, level.weather?.rain ? 1 : 0);
+      gl.uniform1f(u.uCurve, curve); gl.uniform1f(u.uDatum, FLOOR); gl.uniform1f(u.uWrap, roams ? AROUND : 0); gl.uniform1f(u.uTime, time); gl.uniform1f(u.uChop, look.chop); gl.uniform1f(u.uFoam, look.foam); gl.uniform1f(u.uRain, level.weather?.rain ? 1 : 0);
       shadeBySun(u, camera);
       gl.uniform3fv(u.uSunDir, sky.sunDir); gl.uniform3fv(u.uSunColor, sky.sun); gl.uniform3fv(u.uSky, sky.ambient || indoors); gl.uniform3fv(u.uZenith, add(sky.zenith, mul([0.35, 0.4, 0.55], strike)));
       gl.uniform3fv(u.uFogColor, mul(sky.fog, 1 + strike * 2.2)); gl.uniform3fv(u.uFogGlow, sky.fogGlow || [0, 0, 0]); gl.uniform3fv(u.uFog, fog); gl.uniform1f(u.uHaze, haze); gl.uniform1f(u.uShut, level.interior ? 1 : 0);
@@ -14601,7 +14926,7 @@
         gl.uniform3fv(spriteProgram.uniforms.uFogColor, mul(sky.fog, 1 + strike * 2.2));
         gl.uniformMatrix4fv(spriteProgram.uniforms.uViewProj, false, viewProj);
         gl.uniform3fv(spriteProgram.uniforms.uCamera, camera.position);
-        gl.uniform1f(spriteProgram.uniforms.uCurve, curve); gl.uniform1f(spriteProgram.uniforms.uDatum, FLOOR); gl.uniform3fv(spriteProgram.uniforms.uFog, fog);
+        gl.uniform1f(spriteProgram.uniforms.uCurve, curve); gl.uniform1f(spriteProgram.uniforms.uDatum, FLOOR); gl.uniform1f(spriteProgram.uniforms.uWrap, roams ? AROUND : 0); gl.uniform3fv(spriteProgram.uniforms.uFog, fog);
         gl.bindVertexArray(spriteMesh.vao); gl.bindBuffer(gl.ARRAY_BUFFER, spriteMesh.buffer);
         gl.bufferData(gl.ARRAY_BUFFER, spriteData, gl.DYNAMIC_DRAW, 0, sprites);
         gl.drawArrays(gl.TRIANGLES, 0, sprites / 9);
@@ -14618,6 +14943,7 @@
     }
     function render() {
       const camera = cameraForShip(), viewProj = viewProjection(camera), strike = lightningNow();
+      if (roams) tendGround(camera.position);
       outdoorShare = level.outdoors ? 1 - smoothstep(level.outdoors.to - 10, level.outdoors.to + 60, camera.position[2]) : 0;
       const [fog, haze] = outdoorAir(level.fog ? [level.fog, level.haze ?? 0] : level.moon ? [[180, 840, 0.8], 0] : level.cylinder ? [[150, 950, 0.66], 0]
         : level.space ? [[300, 1200, 0.5], 0] : level.canyon ? [[170, 960, 0.78], 0.24] : [[75, 540, 0.94], 0.35]);
@@ -14650,9 +14976,10 @@
       r.save(); r.beginPath(); r.arc(cx,cy,51,0,Math.PI*2); r.clip();
       r.strokeStyle = 'rgba(120,200,210,0.6)'; r.lineWidth = 1.2; r.beginPath();
       for (const [ax, az, bx, bz] of radarEdges) {
-        const dx = ax - sx, dz = az - sz;
+        let dx = ax - sx, dz = az - sz;
+        if (roams) { dx -= AROUND * Math.round(dx / AROUND); dz -= AROUND * Math.round(dz / AROUND); }
         if (dx * dx + dz * dz > 110 * 110) continue;
-        const ex = bx - sx, ez = bz - sz;
+        const ex = dx + bx - ax, ez = dz + bz - az;
         r.moveTo(cx + (cos*dx - sin*dz) * 0.55, cy - (sin*dx + cos*dz) * 0.55);
         r.lineTo(cx + (cos*ex - sin*ez) * 0.55, cy - (sin*ex + cos*ez) * 0.55);
       }
@@ -14800,44 +15127,56 @@
     const rails = [];
     let bossBlast = null;
     // The map: cells are painted into an offscreen grid image as they come into view, then drawn over the view while Tab is toggled on.
-    const MAP_PX = 4, explored = new Uint8Array(GRID_MAX_W * GRID_MAX_D), visitedZones = new Set();
-    const mapImage = document.createElement('canvas'); mapImage.width = GRID_MAX_W * MAP_PX; mapImage.height = GRID_MAX_D * MAP_PX;
+    let MAP_PX = 4;
+    const visitedZones = new Set(), mapImage = document.createElement('canvas');
     const mapCtx = mapImage.getContext('2d');
     let mapOpen = false, revealTimer = 0, mapBounds = [0, 0, GRID_W - 1, GRID_D - 1];
     function resetMap() {
-      explored.fill(0); visitedZones.clear(); mapCtx.clearRect(0, 0, mapImage.width, mapImage.height); revealTimer = 0;
+      explored.fill(0); visitedZones.clear(); revealTimer = 0;
+      // A whole moon is drawn finer, or its picture would be too big.
+      MAP_PX = roams ? 2 : 4;
+      const wide = roams ? GRID_W : GRID_MAX_W, deep = roams ? GRID_D : GRID_MAX_D;
+      if (mapImage.width !== wide * MAP_PX || mapImage.height !== deep * MAP_PX) { mapImage.width = wide * MAP_PX; mapImage.height = deep * MAP_PX; }
+      mapCtx.clearRect(0, 0, mapImage.width, mapImage.height);
       let gx0 = GRID_W, gz0 = GRID_D, gx1 = 0, gz1 = 0;
       for (let gz = 0; gz < GRID_D; gz++) for (let gx = 0; gx < GRID_W; gx++)
         if (mappable(gx, gz)) { gx0 = Math.min(gx0, gx); gz0 = Math.min(gz0, gz); gx1 = Math.max(gx1, gx); gz1 = Math.max(gz1, gz); }
       mapBounds = [gx0 - 1, gz0 - 1, gx1 + 1, gz1 + 1];
     }
     // Ground standing above the sector's top is rock to the ship, so the map treats it as rock too.
-    function mappable(gx, gz) { return !!cellAt(gx, gz) && floorY[gz * GRID_W + gx] < WALL_TOP; }
+    function mappable(gx, gz) { return !!cellAt(gx, gz) && floorY[cellNo(gx, gz)] < WALL_TOP; }
     function paintMapCell(gx, gz) {
       const i = gz * GRID_W + gx, material = open[i] - 1, x = gx * MAP_PX, y = (GRID_D - 1 - gz) * MAP_PX;
-      const h = clamp((floorY[i] - FLOOR) / (WALL_TOP - FLOOR), 0, 1);
-      mapCtx.fillStyle = material === SLUDGE ? '#355f22' : material === LAVA ? '#7a3412' : material === WATER ? '#17465a' : material === VENT ? '#80601e'
+      const h = clamp((floorY[i] - FLOOR) / ((roams ? 150 : WALL_TOP) - FLOOR), 0, 1);
+      mapCtx.fillStyle = roams && !natural[i] ? '#5b7480' : roams && wet[i] ? '#1d6f86' : material === SLUDGE ? '#355f22' : material === LAVA ? '#7a3412' : material === WATER ? '#17465a' : material === VENT ? '#80601e'
         : `rgb(${Math.round(16 + h * 40)},${Math.round(40 + h * 95)},${Math.round(50 + h * 95)})`;
       mapCtx.fillRect(x, y, MAP_PX, MAP_PX);
       for (const [dx, dz, rx, ry, rw, rh] of [[-1, 0, 0, 0, 1, MAP_PX], [1, 0, MAP_PX - 1, 0, 1, MAP_PX], [0, 1, 0, 0, MAP_PX, 1], [0, -1, 0, MAP_PX - 1, MAP_PX, 1]]) {
-        const next = mappable(gx + dx, gz + dz), step = next && Math.abs(floorY[(gz + dz) * GRID_W + gx + dx] - floorY[i]) > 3;
+        const next = mappable(gx + dx, gz + dz), step = next && Math.abs(floorY[cellNo(gx + dx, gz + dz)] - floorY[i]) > (roams ? 6 : 3);
         if (!next || step) { mapCtx.fillStyle = next ? '#4fa3b0' : '#a6f2fb'; mapCtx.fillRect(x + rx, y + ry, rw, rh); }
       }
     }
     // Reveal open cells near the ship that a straight line across the floor plan can reach without crossing a wall or closed gate.
     function revealMap() {
-      const [sx, , sz] = ship.position, reach = 9;
+      // From a craft over open ground more of it can be seen, and nothing stands in the way.
+      const [sx, , sz] = ship.position, reach = roams ? 26 : 9, inside = coveredAt(sx, sz, ship.position[1]);
       const cx = Math.floor((sx - GRID_X0) / CELL), cz = Math.floor((sz - GRID_Z0) / CELL);
       for (let dz = -reach; dz <= reach; dz++) for (let dx = -reach; dx <= reach; dx++) {
         const gx = cx + dx, gz = cz + dz;
-        if (dx * dx + dz * dz > reach * reach || !mappable(gx, gz) || explored[gz * GRID_W + gx]) continue;
+        if (roams && (!inside || dx * dx + dz * dz > 81)) {
+          if (inside || dx * dx + dz * dz > reach * reach) continue;
+          const x = wrapGX(gx), z = wrapGZ(gz), i = z * GRID_W + x;
+          if (!explored[i] && mappable(x, z)) { explored[i] = 1; paintMapCell(x, z); }
+          continue;
+        }
+        if (dx * dx + dz * dz > reach * reach || !mappable(gx, gz) || explored[cellNo(gx, gz)]) continue;
         const tx = GRID_X0 + (gx + 0.5) * CELL, tz = GRID_Z0 + (gz + 0.5) * CELL, steps = Math.ceil(Math.hypot(tx - sx, tz - sz) / (CELL / 3));
         let clear = true;
         for (let k = 1; k < steps && clear; k++) {
           const i = cellIndex(sx + (tx - sx) * k / steps, sz + (tz - sz) * k / steps);
           clear = i >= 0 && floorY[i] < WALL_TOP;
         }
-        if (clear) { explored[gz * GRID_W + gx] = 1; paintMapCell(gx, gz); }
+        if (clear) { explored[cellNo(gx, gz)] = 1; paintMapCell(wrapGX(gx), wrapGZ(gz)); }
       }
     }
     function drawMap() {
@@ -14851,15 +15190,26 @@
         const row = (z) => Math.floor((z - GRID_Z0) / CELL), edge = row(level.outdoors.to), [, , goalZ] = objectiveSpot() || ship.position;
         if (ship.position[2] < level.outdoors.to) gz1 = clamp(Math.max(edge, row(goalZ)) + 6, gz0 + 1, gz1); else gz0 = clamp(Math.min(edge, row(goalZ)) - 6, gz0, gz1 - 1);
       }
+      if (roams) {
+        // A whole moon's map has no edge to start from, so it is laid out round the ship, and reaches far enough to show the goal.
+        const goal = objectiveSpot(), [dx, , dz] = goal ? gapBetween(goal, ship.position) : [0, 0, 0], tall = clamp(Math.ceil(Math.max(Math.abs(dz), Math.abs(dx) * 0.62) / CELL * 1.45), 110, GRID_D / 2), wide = Math.min(GRID_W / 2, Math.round(tall * 1.6));
+        const cx = Math.floor((ship.position[0] - GRID_X0) / CELL), cz = Math.floor((ship.position[2] - GRID_Z0) / CELL);
+        gx0 = cx - wide; gx1 = cx + wide - 1; gz0 = cz - tall; gz1 = cz + tall - 1;
+      }
       const cols = gx1 - gx0 + 1, rows = gz1 - gz0 + 1;
       ctx.save(); ctx.beginPath(); ctx.rect(left, top, right - left, bottom - top); ctx.clip();
       const scale = Math.min((right - left - 32) / cols, (bottom - top - 64) / rows);
       const ox = (left + right) / 2 - cols * scale / 2, oy = (top + bottom) / 2 + 8 - rows * scale / 2;
       ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(mapImage, gx0 * MAP_PX, (GRID_D - 1 - gz1) * MAP_PX, cols * MAP_PX, rows * MAP_PX, ox, oy, cols * scale, rows * scale);
+      if (roams) {
+        // The picture goes down once for every copy of the moon the view reaches into.
+        ctx.beginPath(); ctx.rect(ox, oy, cols * scale, rows * scale); ctx.clip(); ctx.imageSmoothingEnabled = true;
+        for (let a = Math.floor(gx0 / GRID_W); a <= Math.floor(gx1 / GRID_W); a++) for (let b = Math.floor(gz0 / GRID_D); b <= Math.floor(gz1 / GRID_D); b++)
+          ctx.drawImage(mapImage, ox + (a * GRID_W - gx0) * scale, oy + (gz1 + 1 - (b + 1) * GRID_D) * scale, GRID_W * scale, GRID_D * scale);
+      } else ctx.drawImage(mapImage, gx0 * MAP_PX, (GRID_D - 1 - gz1) * MAP_PX, cols * MAP_PX, rows * MAP_PX, ox, oy, cols * scale, rows * scale);
       ctx.imageSmoothingEnabled = true;
-      const toScreen = (x, z) => [ox + ((x - GRID_X0) / CELL - gx0) * scale, oy + (gz1 + 1 - (z - GRID_Z0) / CELL) * scale];
-      const seen = (x, z) => explored[Math.floor((z - GRID_Z0) / CELL) * GRID_W + Math.floor((x - GRID_X0) / CELL)];
+      const toScreen = (x, z) => { if (roams) [x, , z] = nearTo([x, 0, z]); return [ox + ((x - GRID_X0) / CELL - gx0) * scale, oy + (gz1 + 1 - (z - GRID_Z0) / CELL) * scale]; };
+      const seen = (x, z) => explored[cellNo(Math.floor((x - GRID_X0) / CELL), Math.floor((z - GRID_Z0) / CELL))];
       ctx.font = '10px Consolas, monospace'; ctx.textAlign = 'center';
       for (const [k, zone] of level.zones.entries()) {
         if (!visitedZones.has(zone.name) || level.zones.findIndex(other => other.name === zone.name) < k) continue;
@@ -14876,8 +15226,8 @@
       if (way) {
         ctx.strokeStyle = 'rgba(255,208,90,0.8)'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]); ctx.beginPath();
         for (let k = way.near; k < way.points.length; k++) {
-          const [x, , z] = way.points[k], folded = wrapCells ? GRID_X0 + ((x - GRID_X0) % AROUND + AROUND) % AROUND : x, [wx, wy] = toScreen(folded, z);
-          if (k === way.near || (wrapCells && Math.abs(folded - GRID_X0) < 6)) ctx.moveTo(wx, wy); else ctx.lineTo(wx, wy);
+          const [x, , z] = way.points[k], folded = wrapCells && !roams ? GRID_X0 + ((x - GRID_X0) % AROUND + AROUND) % AROUND : x, [wx, wy] = toScreen(folded, z);
+          if (k === way.near || (wrapCells && !roams && Math.abs(folded - GRID_X0) < 6)) ctx.moveTo(wx, wy); else ctx.lineTo(wx, wy);
         }
         ctx.stroke(); ctx.setLineDash([]);
       }
@@ -16393,6 +16743,7 @@
       setStyle(warpFlash, 'opacity', warpGlow.toFixed(2));
       if (destroyed && !paused) { time += dt; updateEffects(dt); }
       if (paused || destroyed || finished) return;
+      if (roams) gatherMoon();
       // Overdrive slows the world's clock and leaves the ship's alone.
       const world = timers.overdrive > 0 ? dt * stat('overdrive', 'rate') : dt;
       time += world;
@@ -16443,14 +16794,17 @@
       if (!fits(ship.position)) {
         // Slide along whatever was hit: keep the horizontal move, or else the vertical one.
         const [x, y, z] = ship.position, struck = insideGirder(ship.position, 0.8), covered = coveredAt(x, z, y);
-        const outside = (level.moon || level.space || level.canyon || level.outdoors) && (x < GRID_X0 + 2 || z < GRID_Z0 + 2 || x > GRID_X0 + GRID_W * CELL - 2 || z > GRID_Z0 + GRID_D * CELL - 2 ||
+        // Over a moon to roam nothing solid is up there: the ship levels off and flies on.
+        const highest = roams && !struck && !covered && y > WALL_TOP - 1.5 && fits([x, previous[1], z]);
+        const outside = !roams && (level.moon || level.space || level.canyon || level.outdoors) && (x < GRID_X0 + 2 || z < GRID_Z0 + 2 || x > GRID_X0 + GRID_W * CELL - 2 || z > GRID_Z0 + GRID_D * CELL - 2 ||
           (level.space && !covered && (y < spaceFloor + 2 || y > WALL_TOP - 2)));
         const label = struck ? structureLabel(ship.position, 0.8) : outside ? 'OPERATIONS LIMIT' : !walkable(x, z, 0.7) ? 'WALL IMPACT' : y > WALL_TOP - 1.5 && !covered ? (level.interior && !inTheOpen(z) ? 'CEILING IMPACT' : 'ALTITUDE LIMIT')
           : covered && y > floorAt(x, z) + 5 ? 'CEILING IMPACT' : 'HULL SCRAPE';
         const slideXZ = [x, previous[1], z], slideUp = [previous[0], y, previous[2]];
         ship.position = fits(slideXZ) ? slideXZ : fits(slideUp) ? slideUp : previous.slice();
-        ship.speed *= 0.55; ship.strafe = [ship.strafe[0] * 0.3, ship.strafe[1] * 0.3];
-        if (wallCooldown === 0 && outside) { notice('OPERATIONS LIMIT // TURN BACK', 1.6); wallCooldown = 0.9; }
+        if (!highest) { ship.speed *= 0.55; ship.strafe = [ship.strafe[0] * 0.3, ship.strafe[1] * 0.3]; }
+        if (highest) { if (wallCooldown === 0) { notice('ALTITUDE LIMIT', 1.6); wallCooldown = 0.9; } }
+        else if (wallCooldown === 0 && outside) { notice('OPERATIONS LIMIT // TURN BACK', 1.6); wallCooldown = 0.9; }
         else if (wallCooldown === 0) { damage(10, label); wallCooldown = 0.9; }
       }
       if (dashTimer > 0) {
@@ -16572,12 +16926,12 @@
         let peak = 0, sum = 0;
         for (const v of data) { peak = Math.max(peak, Math.abs(v)); sum += v * v; }
         return { peak: +peak.toFixed(3), rms: +Math.sqrt(sum / data.length).toFixed(3) };
-      }, exitCenter, exitOpen, scraps, sunMaps, shatter, step(seconds) { for (let t = 0; t < seconds; t += 1 / 60) update(1 / 60); }, ship, enemies, shots, enemyShots, bend, unbend, damage, ranks, timers, waits, wells, sideGun, usePower, dashShip, flipShip, resetPowers, showUpgrades, enemyMissiles, barrels, pickups, gates, addEnemy, openGate, hurtEnemy, resetGame, insideGirder, startSector, render, cells: { open, floorY, ceilY, roofY, underY, cellIndex, freeAt, cutOn, cutTo, warpOn, ownerOf, ventAt, slopeAt }, get level() { return level; }, get spinners() { return spinners; }, get health() { return health; }, set health(v) { health = v; }, get phoenixReady() { return phoenixReady; }, get dashCharges() { return dashCharges; }, get time() { return time; }, get firing() { return mouseFiring; }, set firing(v) { mouseFiring = v; }, get boosting() { return boostFrom !== null; }, get objective() { return objectiveIndex; }, get mapOpen() { return mapOpen; }, set mapOpen(v) { mapOpen = v; },
+      }, exitCenter, exitOpen, scraps, sunMaps, shatter, step(seconds) { for (let t = 0; t < seconds; t += 1 / 60) update(1 / 60); }, ship, enemies, shots, enemyShots, bend, unbend, damage, ranks, timers, waits, wells, sideGun, usePower, dashShip, flipShip, resetPowers, showUpgrades, enemyMissiles, barrels, pickups, gates, addEnemy, openGate, hurtEnemy, resetGame, insideGirder, startSector, render, get cells() { return { open, floorY, ceilY, roofY, underY, cellIndex, freeAt, cutOn, cutTo, warpOn, ownerOf, ventAt, slopeAt, floorAt, natural, wet, capped }; }, get roams() { return roams; }, nearTo, get chunks() { return chunks; }, get chunkQueue() { return chunkQueue; }, skyTurn, turnOfSky: () => turnOfSky(level.planet), get levelMeshes() { return levelMeshes; }, findWay, get level() { return level; }, get spinners() { return spinners; }, get health() { return health; }, set health(v) { health = v; }, get phoenixReady() { return phoenixReady; }, get dashCharges() { return dashCharges; }, get time() { return time; }, get firing() { return mouseFiring; }, set firing(v) { mouseFiring = v; }, get boosting() { return boostFrom !== null; }, get objective() { return objectiveIndex; }, get mapOpen() { return mapOpen; }, set mapOpen(v) { mapOpen = v; },
         // For the autopilot (tools/playtest): flight inputs, collision and objective state, and a way past the menus.
         startArena, enterArena, playTeaser, showResults, gradeSector, get arena() { return arena; }, get teaser() { return teaser; }, get results() { return results; }, get hullLost() { return hullLost; }, TEASER_SHOTS,
         startSide, doorMid, doorFront, doorFace, doorGap, heldCell, throwCell, alongRun, updateConvoy, get side() { return side; }, get sideWait() { return sideWait; }, set sideWait(v) { sideWait = v; }, sideSpot, beamPath, ringHeading, ringHalf, ventTurn, sealedUp, enemyMissiles, takeCheckpoint, resetGame, pickups,
         showWay, mask, beginGoal, roomLight, roomPower, blowWall, get way() { return way; }, get waySearch() { return waySearch; }, get requiem() { return requiem; }, get escapeLeft() { return escapeLeft; }, get objectiveIndex() { return objectiveIndex; }, set objective(v) { objectiveIndex = v; },
-        debugFlags, touch, keys, shipFits, lineOfSight, objectiveSpot, sealed, zoneAt, get objectives() { return objectives; }, get fumes() { return fumes; }, get levelIndex() { return levelIndex; },
+        debugFlags, touch, keys, shipFits, lineOfSight, objectiveSpot, get sealed() { return sealed; }, zoneAt, get objectives() { return objectives; }, get fumes() { return fumes; }, get levelIndex() { return levelIndex; },
         get grid() { return { x0: GRID_X0, z0: GRID_Z0, w: GRID_W, d: GRID_D, cell: CELL, top: WALL_TOP, spaceFloor }; }, get shield() { return shield; },
         get destroyed() { return destroyed; }, get warping() { return warpTimer > 0; }, get sectorTime() { return sectorTime; }, get kills() { return kills; },
         get weaponLevel() { return weaponLevel; }, set weaponLevel(v) { weaponLevel = v; }, get sniperLevel() { return sniperLevel; }, set sniperLevel(v) { sniperLevel = v; resetPowers(); }, get gunMode() { return gunMode; }, switchGun, scope, SNIPERS, WEAPONS, FOE_XP, xpAt, get LEVEL_XP() { return levelCost(pilot().seen); }, CRYSTAL_XP, fragments, pilot, addXp, rewardsUpTo, syncPilot, pointsLeft, save, set shield(v) { shield = v; }, setView(name) { setOption('view', name); showView(); settleRig(); }, rig, soundBank, SOUNDS, aimSpot, camera: () => cameraForShip(), onScreen(p) { const c = cameraForShip(), d = sub(bend(p, c.position), c.position), z = dot(d, c.view.forward); return z > 0.5 ? [width / 2 + dot(d, c.view.right) / z * focalLength(), height / 2 - dot(d, c.view.up) / z * focalLength()] : null; }, get missileAmmo() { return missileAmmo; }, get notice() { return statusText.textContent; },

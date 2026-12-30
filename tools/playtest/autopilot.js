@@ -10,9 +10,15 @@
 // the pilot flies the path, cutting corners wherever the straight line is clear.
 (() => {
   const R = window.radix;
-  // In a cylinder the map wraps round east to west, so differences in x are taken the short way round.
-  let AROUND = 0;
-  const sub = (a, b) => { const d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; if (AROUND) d[0] -= AROUND * Math.round(d[0] / AROUND); return d; };
+  // In a cylinder the map wraps round east to west, so differences in x are taken the short way round; on a moon that can be
+  // flown all the way round (`roam`) it wraps north to south as well.
+  let AROUND = 0, ROAMS = false;
+  const sub = (a, b) => {
+    const d = [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+    if (AROUND) d[0] -= AROUND * Math.round(d[0] / AROUND);
+    if (ROAMS) d[2] -= AROUND * Math.round(d[2] / AROUND);
+    return d;
+  };
   const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
   const mul = (a, s) => [a[0] * s, a[1] * s, a[2] * s];
   const dist = (a, b) => Math.hypot(...sub(a, b));
@@ -30,9 +36,11 @@
       if (open[i] && Number.isFinite(floorY[i])) lo = Math.min(lo, floorY[i]);
     }
     if (Number.isFinite(g.spaceFloor)) lo = Math.min(lo, g.spaceFloor);
-    const y0 = lo + 2, dy = 2.5, H = Math.max(1, Math.ceil((g.top - 2 - y0) / dy) + 1), N = W * D * H;
-    AROUND = R.level.cylinder ? W * g.cell : 0;
-    G = { W, D, H, N, y0, dy, x0: g.x0, z0: g.z0, cell: g.cell, state: new Uint8Array(N), cost: new Float32Array(N), from: new Int32Array(N), closed: new Uint8Array(N) };
+    // A whole moon is planned over nodes twice as far apart, or the grid would not fit in memory.
+    ROAMS = !!R.roams;
+    const wide = ROAMS ? 2 : 1, y0 = lo + 2, dy = 2.5 * wide, H = Math.max(1, Math.ceil((g.top - 2 - y0) / dy) + 1), NW = W / wide, ND = D / wide, N = NW * ND * H;
+    AROUND = R.level.cylinder || ROAMS ? W * g.cell : 0;
+    G = { W: NW, D: ND, H, N, y0, dy, x0: g.x0, z0: g.z0, cell: g.cell * wide, state: new Uint8Array(N), cost: new Float32Array(N), from: new Int32Array(N), closed: new Uint8Array(N) };
   }
   const nodePos = (n) => {
     const gx = n % G.W, gz = Math.floor(n / G.W) % G.D, k = Math.floor(n / (G.W * G.D));
@@ -41,6 +49,8 @@
   // Room to spare: the ship fits a little wider than it needs, and a little above and below.
   const roomy = (p) => R.shipFits(p, 1.6) && !R.insideGirder(p, 1.8) && R.cells.freeAt(p[0], p[1] + 1.3, p[2], 1) && R.cells.freeAt(p[0], p[1] - 1.3, p[2], 1);
   const flyable = (p) => R.shipFits(p, 1.0) && !R.insideGirder(p, 1.2);
+  // Over a whole moon's hills and mountains the ship flies with some air below it wherever it can.
+  const airy = (p) => !ROAMS || R.cells.freeAt(p[0], p[1] - 6, p[2]);
   // Only just room: what the planner falls back to when no roomy route exists (a squeeze a player would scrape through).
   const tightFit = (p) => R.shipFits(p, 0.9) && !R.insideGirder(p, 1.0);
   function nodeFree(n) {
@@ -51,12 +61,12 @@
     return ok;
   }
   function nodeNear(p) {
-    const wrapX = (x) => AROUND ? ((x % G.W) + G.W) % G.W : x;
+    const wrapX = (x) => AROUND ? ((x % G.W) + G.W) % G.W : x, wrapZ = (z) => ROAMS ? ((z % G.D) + G.D) % G.D : z;
     const gx = wrapX(Math.floor((p[0] - G.x0) / G.cell)), gz = Math.floor((p[2] - G.z0) / G.cell), k = Math.round((p[1] - G.y0) / G.dy);
     let best = -1, bestGap = Infinity;
     for (let r = 0; r <= 3 && best < 0; r++)
       for (let dk = -r * 2; dk <= r * 2; dk++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
-        const x = wrapX(gx + dx), z = gz + dz, kk = k + dk;
+        const x = wrapX(gx + dx), z = wrapZ(gz + dz), kk = k + dk;
         if (x < 0 || z < 0 || kk < 0 || x >= G.W || z >= G.D || kk >= G.H) continue;
         const n = (kk * G.D + z) * G.W + x;
         if (!nodeFree(n)) continue;
@@ -111,15 +121,17 @@
       }
       const gx = n % G.W, gz = Math.floor(n / G.W) % G.D, k = Math.floor(n / (G.W * G.D));
       for (const [dx, dz, dk] of STEPS) {
-        const x = AROUND ? (gx + dx + G.W) % G.W : gx + dx, z = gz + dz, kk = k + dk;
+        const x = AROUND ? (gx + dx + G.W) % G.W : gx + dx, z = ROAMS ? (gz + dz + G.D) % G.D : gz + dz, kk = k + dk;
         if (x < 0 || z < 0 || kk < 0 || x >= G.W || z >= G.D || kk >= G.H) continue;
         const m = (kk * G.D + z) * G.W + x;
         if (!nodeFree(m)) continue;
         // A diagonal step needs both of the side cells open too, so the path never clips a corner.
         if (dx && dz && (!nodeFree((k * G.D + gz) * G.W + x) || !nodeFree((k * G.D + z) * G.W + gx))) continue;
+        // With the nodes further apart something can stand between two of them.
+        if (ROAMS && !(G.tight ? tightFit : roomy)([p[0] + dx * G.cell / 2, p[1] + dk * G.dy / 2, p[2] + dz * G.cell / 2])) continue;
         // Updraft columns push the ship up: going down one is slow, so the planner keeps out of them unless there is no other way.
         const q = nodePos(m), lift = R.cells.ventAt(q[0], q[2], q[1]) && dk <= 0 ? G.cell * 6 : 0;
-        const step = (dk ? G.dy : (dx && dz ? G.cell * Math.SQRT2 : G.cell)) + lift, next = c + step;
+        const step = (dk ? G.dy : (dx && dz ? G.cell * Math.SQRT2 : G.cell)) * (airy(q) ? 1 : 3) + lift, next = c + step;
         if (!closed[m] && next < cost[m]) { cost[m] = next; from[m] = n; push(m, next); }
       }
     }
@@ -171,8 +183,9 @@
   };
   // The ship can't pitch past about 77 degrees, so a firing spot must not look too steeply up or down at the target.
   const shallow = (p, at) => { const d = sub(at, p); return Math.abs(d[1]) < Math.hypot(d[0], d[2]) * 2.5; };
-  const segmentClear = (a, b) => {
+  const segmentClear = (a, b, high = false) => {
     const steps = Math.ceil(dist(a, b) / 1.5);
+    if (high) for (let i = 4; i <= steps; i++) if (!airy(add(a, mul(sub(b, a), i / steps)))) return false;
     for (let i = 1; i <= steps; i++) if (!flyable(add(a, mul(sub(b, a), i / steps)))) return false;
     return true;
   };
@@ -337,7 +350,7 @@
     if (Math.round(S.t * 60) % 6 === 0) {
       S.recover = null;
       let found = false;
-      for (let j = Math.min(path.length - 1, S.wp + 14); j >= S.wp; j--) if (segmentClear(s.position, path[j])) { S.wp = j; found = true; break; }
+      for (let j = Math.min(path.length - 1, S.wp + 14); j >= S.wp; j--) if (segmentClear(s.position, path[j], j > S.wp + 1)) { S.wp = j; found = true; break; }
       // Knocked off the path onto a corner: head for the nearest path point in clear view, or else the middle of this cell.
       if (!found) {
         const seen = path.map((q, j) => [j, dist(q, s.position)]).filter(([j, d]) => d < 25 && segmentClear(s.position, path[j])).sort((a, b) => a[1] - b[1])[0];
@@ -347,7 +360,9 @@
     }
     if (S.wp < path.length - 1 && dist(s.position, path[S.wp]) < 3) S.wp++;
     if (S.recover) { steer(S.recover, 4); if (dist(s.position, S.recover) < 1.5) S.recover = null; return false; }
-    const aim = path[S.wp], left = dist(s.position, aim) + (path.length - 1 - S.wp) * G.cell * 0.8;
+    const aim = path[S.wp];
+    let left = dist(s.position, aim);
+    for (let k = S.wp; k + 1 < path.length; k++) left += dist(path[k], path[k + 1]);
     // Slow down for the last stretch and in tight places.
     const tight = !R.cells.freeAt(s.position[0], s.position[1], s.position[2], 4);
     // Inside an updraft only real speed gets the ship down through it.

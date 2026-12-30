@@ -481,7 +481,7 @@
     //   objectives: goals completed in order, each { text, kind, done } (done: a line of story shown when it completes) where kind is 'reach' (fly within `radius` of `at`),
     //     'destroy' (kill every enemy in `targets`, given as [type, x, y, z]), 'gate' (open gates[`gate`]) or 'exit' (fly
     //     through the exit gate, which stays locked until every goal before it is done). Three more play differently:
-    //     'scan' (stay within `radius` of `at` for `hold` seconds), 'chase' (one target flees along `path`, starting `ahead` units in front of the ship, 115 if not given; `lost` is said if it
+    //     'scan' (stay within `radius` of `at` for `hold` seconds; `waves` of [second, types] drop in on the ship meanwhile), 'chase' (one target flees along `path`, starting `ahead` units in front of the ship, 115 if not given; `lost` is said if it
     //     gets to the end) and 'defend' (the Requiem crosses `from` one point `to` another in `seconds`, set on by `waves` of
     //     [second, type, count]). Any goal can have a `start` line, said as it begins; a destroy goal's targets can be `dormant`,
     //     frozen where they lie until it begins; and an exit can have `escape: seconds` to get out before the place blows up
@@ -494,7 +494,7 @@
     //     A gate goal can say `how` its door opens, instead of by its two locks: 'cell' (carry a power cell from one of its
     //     `cradles` and throw it at the door), 'charge' (plant a cutting charge and hold the ground while it burns through) or
     //     'bait' (stand before the door and let a siege gun shoot it down). 'convoy' is a train of craft, the first of them the
-    //     engine, that goes round and round the closed `path` until all of it is wrecked
+    //     engine, that goes round and round the closed `path` until all of it is wrecked, at `pace` units a second if given, raising `dust` of a colour
     //   mask: the ship goes in wearing the swarm's signature: nothing wakes until it fires or is looked at too closely, and the
     //     mask comes back once nobody hunting it has seen it for a while
     //   moon: { radius } wraps the sector around a small moon with no walls at its edge, airless sky and open ground beyond
@@ -635,6 +635,16 @@
       [-120, -396, 20, 8, 74, 'wallVoid'], [124, -372, 20, 8, 84, 'wallVoid'], [-196, -330, 8, 24, 80, 'wallComputer'], [196, -250, 8, 24, 70, 'wallVoid'], [-160, -200, 20, 8, 88, 'wallVoid'], [150, -176, 24, 8, 82, 'wallComputer'], [-120, -128, 16, 8, 62, 'wallVoid'], [104, -120, 8, 16, 54, 'wallVoid'], [-80, -300, 12, 8, 34, 'wallVoid'], [80, -320, 12, 8, 40, 'wallComputer']];
     const CANYON_GUNS = [[-86, -300], [-80, -210], [84, -300], [96, -214], [-54, -104], [54, -104]];
     const FORTS_DOCKS = [[-146, -334], [128, -316], [-100, -168], [106, -156]];
+    // The Glacier Moon's cold line runs along the bottom of its long crevasse, to one side, with six valves out in the middle and guns
+    // up on the rims. Its ice train goes round the tablelands on the level ground.
+    const COLD_PIPE = [[1034, -60, -831], [1134, -61, -886], [1232, -62, -935], [1273, -63, -992], [1250, -61, -1056], [1225, -57, -1140], [1248, -57, -1233], [1307, -63, -1325], [1359, -64, -1400], [1396, -66, -1460], [1402, -67, -1521]];
+    const COLD_LINE = COLD_PIPE.slice(1).map((b, k) => {
+      const a = COLD_PIPE[k], way = b.map((v, i) => v - a[i]), long = Math.hypot(...way), at = (t) => a.map((v, i) => v + way[i] * t), cradles = Math.round(long / 24);
+      return { mid: at(0.5), axis: way.map(v => v / long), long, cradles: Array.from({ length: cradles }, (_, i) => ['pipecradle', ...at((i + 0.5) / cradles), Math.atan2(way[0], way[2]), 6.7 * WORLD_SCALE]) };
+    });
+    const COLD_VALVES = [[1040, -61.9, -820, 1.1], [1240, -62.7, -925, 0.9], [1262, -61.9, -1060, 0.3], [1260, -60.3, -1228, -0.3], [1370, -65.1, -1393, -0.6], [1415, -69.1, -1520, 0]];
+    const RIM_GUNS = [[1132, -6, -950], [1190, -4, -816], [1360, -2, -890], [1196, -5, -1030], [1338, 0, -1180], [1206, -1, -1290], [1410, -2, -1300], [1300, -3, -1428], [1490, 0, -1440]];
+    const RAIL_ICE = [[1000, -450], [980, -350], [1000, -200], [1060, -80], [1160, 20], [1250, 120], [1290, 130], [1360, 98], [1440, 60], [1528, 0], [1540, -70], [1490, -150], [1460, -240], [1440, -340], [1440, -430], [1380, -462], [1260, -460], [1130, -458], [1060, -446]];
     const RAIL_MAGMA = [[-130, -190], [-124, -270], [-86, -322], [-10, -334], [70, -326], [118, -286], [130, -210], [120, -128], [84, -92], [24, -88], [-24, -88], [-84, -90], [-122, -122]];
     const lampsAt = (y, reach, color, spots, bare) => spots.map(([x, z, up = y]) => [x, up, z, reach, color, bare]);
     const alarmsAt = (y, reach, spots) => spots.map(([x, z, up = y]) => [x, up, z, reach]);
@@ -1189,6 +1199,8 @@
         // over them unbroken. The first pylon stands there too; the others are a good way round the moon to the east, south and west,
         // on crystal pillars among the shards. In between: mountain chains, tablelands, crevasses, wind-packed ice, frozen seas and, on
         // the far side where Epsilon-5 never rises, the great crater. The swarm has a camp in each part of it.
+        // Its business takes the ship round twice: out past the pylons to the dishes on the far side and home over the south, then out
+        // again to the cold line at the bottom of the long crevasse, and the ice train that circles the tablelands from the start.
         name: 'EPSILON-5B', title: 'GLACIER MOON', music: 'ascent', music2: 'glacier', score: ['ghost-signal', 'nadir-rebuilt', 'last-light'], top: 200, width: 1024, south: -3344, roam: true, start: [0, -4, -24], yaw: 0, exit: [0, 0, 722, true], since: 'six',
         spoken: { clip: 'glacier-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "That's Epsilon-5 overhead. Thousands of fighters are asleep in its vaults, and the cold that keeps them comes from this moon."], [7.8, "Four cryo pylons stand out on the ice, under yellow beams. Shatter all of them."]] },
         moon: { radius: 1500 }, roof: 'floorPlate',
@@ -1220,7 +1232,7 @@
           [76, 584, 3.5, 44], [62, 574, 2.5, 44], [86, 594, 2.5, 14], [34, 590, 2.5, 32], [62, 562, 2.5, 32], [84, 540, 3.5, 44], [36, 536, 3, 38], [58, 542, 2.5, 32],
           [-30, 302, 2.5, 26], [-74, 318, 2.5, 32], [-58, 318, 3, 44], [-30, 334, 2.5, 14], [-90, 274, 2.5, 44], [-48, 316, 3, 22],
           // Round the far pylons, and the crystal fields between them.
-          ...thicket(1150, -300, 9, 40, 34), ...thicket(1214, -226, 7, 32, 30), ...thicket(446, -1664, 9, 40, 40), ...thicket(396, -1744, 7, 30, 34), ...thicket(-1284, -876, 9, 40, 36), ...thicket(-1216, -940, 7, 32, 30),
+          ...thicket(1310, -300, 9, 40, 34), ...thicket(1374, -226, 7, 32, 30), ...thicket(446, -1664, 9, 40, 40), ...thicket(396, -1744, 7, 30, 34), ...thicket(-1284, -876, 9, 40, 36), ...thicket(-1216, -940, 7, 32, 30),
           ...thicket(-700, -520, 14, 90, 40), ...thicket(-560, -640, 10, 60, 50), ...thicket(1620, 660, 12, 80, 44), ...thicket(-1760, 80, 12, 80, 40), ...thicket(-1650, -40, 8, 50, 30),
           ...thicket(880, -2380, 12, 80, 46), ...thicket(1010, -2470, 8, 50, 34), ...thicket(-1150, -2700, 12, 80, 44), ...thicket(-60, -2960, 10, 70, 38), ...thicket(1840, -1500, 10, 70, 40), ...thicket(-420, -2260, 9, 45, 52),
         ],
@@ -1249,7 +1261,7 @@
           waves: [[-1640, -2420, 330, 11, 44, 0.5], [180, -2600, 260, 9, 38, 1.2], [1720, -2220, 260, 10, 42, 2.2], [380, -200, 220, 8, 36, 0.9], [-1500, 40, 240, 9, 40, 1.9], [1200, 160, 200, 8, 36, 2.6]],
           ridges: [[204, 230, 470, 96, 46], [-120, 380, 520, 40, 18], [380, 560, 740, 50, 22], [-440, 520, 720, 44, 20]],
           clear: [[-40, -48, 40, 16], [-40, 690, 40, 752], [-352, 384, -168, 540], [-184, 106, -96, 194], [256, 76, 344, 164], [-464, 216, -376, 304], [376, 426, 464, 514], [16, 516, 104, 604], [-104, 256, -16, 344],
-            [1136, -304, 1224, -216], [376, -1744, 464, -1656], [-1294, -944, -1206, -856],
+            [1296, -304, 1384, -216], [376, -1744, 464, -1656], [-1294, -944, -1206, -856],
             [1580, -900, 1680, -800], [-1560, -400, -1460, -300], [220, -2380, 340, -2280], [-1960, -920, -1880, -840], [1380, 480, 1460, 560], [-660, -1860, -570, -1770], [1600, -3000, 1680, -2920], [-940, -2420, -860, -2340]],
         },
         stairs: [], blocks: [],
@@ -1257,14 +1269,24 @@
         gates: [[-268, 404, -252, 408, 'south', 'chain']],
         spinners: [
           { kind: 'ring', at: [-208, 50, 434], axis: [0, 1, 0], radius: 10, inner: 7, length: 2, speed: 0.6, materials: ['crown', 'wallTech', 'crown'] },
+          ...COLD_LINE.map(({ mid, axis, long }) => ({ kind: 'core', at: mid, axis, radius: 2, inner: 0, length: long + 1.5, speed: 0, materials: ['wallPipes', null, 'crown'] })),
         ],
-        extras: {},
+        // Guns along both rims of the long crevasse, set back so that they cannot see the bottom of it.
+        extras: { enemies: RIM_GUNS.map(([x, y, z]) => ['sentry', x, y, z]) },
         objectives: [
-          { kind: 'destroy', text: 'SHATTER THE CRYO PYLONS', ward: 'lance', targets: [['core', -148, BASE + 32, 144, 'CRYO PYLON'], ['core', 1180, BASE + 20, -260, 'CRYO PYLON'], ['core', 420, BASE + 44, -1700, 'CRYO PYLON'], ['core', -1250, BASE + 32, -900, 'CRYO PYLON']] },
+          { kind: 'destroy', text: 'SHATTER THE CRYO PYLONS', ward: 'lance', targets: [['core', -148, BASE + 32, 144, 'CRYO PYLON'], ['core', 1340, BASE + 20, -260, 'CRYO PYLON'], ['core', 420, BASE + 44, -1700, 'CRYO PYLON'], ['core', -1250, BASE + 32, -900, 'CRYO PYLON']] },
+          { kind: 'scan', text: 'TAP THE DISHES ON THE FAR SIDE', checkpoint: true, say: [{ clip: 'glacier-1b-array', after: 2.5, who: 'FLIGHT DECK', text: "Flight deck here. That's all four pylons, but the ice isn't warming. Something else is feeding it. There's a field of dishes on the far side, where the planet never rises. They hear everything on this moon. Get over them, and we'll listen in." },
+              { clip: 'glacier-1c-ring', near: 80, who: 'FLIGHT DECK', text: "That's the spot, inside the lights. Stay in the ring while we copy it. They'll come for you." }], at: [284, BASE + 20, -2330], radius: 30, hold: 16,
+            waves: [[3, ['drone', 'drone']], [8, ['hunter', 'skimmer']], [12, ['hunter', 'drone', 'drone']]], done: 'SIGNAL COPIED // THE COLD COMES FROM PUMPS UNDER THE RIDGE BY THE LANDING FIELD' },
           { kind: 'reach', text: 'ENTER THE ICE CAVES', say: { clip: 'glacier-2-caves', after: 2.5, who: 'HALVORSEN', text: "All four are down, but something's still pumping cold from under the big ridge. There's a cave in the side of it. Get in there." }, at: [184, BASE + 6, 344], radius: 16 },
           { kind: 'destroy', text: 'DESTROY THE COOLANT PUMPS', say: { clip: 'glacier-3-pumps', after: 1, who: 'DR. REYES', text: "There, three coolant pumps. They seal up like the refinery vats did. Wait for the glow." }, ward: 'vent', targets: [['core', 188, BASE + 1.7, 324, 'COOLANT PUMP'], ['core', 220, BASE + 1.7, 372, 'COOLANT PUMP'], ['core', 204, BASE + 1.7, 408, 'COOLANT PUMP']] },
           { kind: 'gate', text: 'BREAK INTO THE RESEARCH BASE', say: { clip: 'glacier-4-base', after: 2.5, who: 'HALVORSEN', text: "The pumps have stopped. Now the research base, out to the west. They've been drilling into this moon's core. Shoot the locks on the south door." }, gate: 0 },
           { kind: 'destroy', text: 'DESTROY THE CORE SAMPLES', say: { clip: 'glacier-5-samples', near: 42, who: 'HALVORSEN', text: "Three core samples. One's in here, and there's one in each room at the back. Leave them nothing." }, targets: [['core', -300, BASE + 1.7, 496, 'CORE SAMPLE'], ['core', -220, BASE + 1.7, 496, 'CORE SAMPLE'], ['core', -260, BASE + 1.7, 444, 'CORE SAMPLE']] },
+          { kind: 'destroy', text: 'CUT THE COLD LINE IN THE LONG CREVASSE', checkpoint: true, chain: 90, say: { clip: 'glacier-5b-line', after: 2.5, who: 'FLIGHT DECK', text: "Flight deck here. Those samples show where the cold goes: down the long crevasse, out east. Six valves on one line. Lose one and the rest cover for it, so take them all in one run. And keep low. There are guns on the rim." },
+            sends: [['skimmer', [1140, -30, -875], [1140, -50, -875]], ['drone', [1190, -30, -895], [1190, -52, -895]], ['hunter', [1284, -30, -1000], [1284, -50, -1000]], ['skimmer', [1244, -30, -1140], [1244, -48, -1140]], ['drone', [1300, -30, -1290], [1300, -52, -1290]], ['striker', [1400, -30, -1448], [1400, -54, -1448]]],
+            targets: COLD_VALVES.map(([x, y, z, yaw]) => ['core', x, y, z, 'COLD VALVE', yaw]), done: 'THE COLD LINE IS DRY' },
+          { kind: 'convoy', text: 'WRECK THE ICE TRAIN', called: 'ICE TRAIN', pace: 19, hp: 15, dust: [0.62, 0.78, 0.95], say: { clip: 'glacier-5c-train', after: 2.5, who: 'FLIGHT DECK', text: "The line's dead. That leaves the last of the core, and it's on an ice train going round the tablelands, just north of you. Wreck it. Cars first, then the engine." }, ward: ['lance', 'lance', '', '', 'lob'],
+            targets: ['ICE HAULER', 'GUN CAR', 'CARGO CAR', 'FUEL CAR', 'CARGO CAR'].map(title => ['warden', 1160, 0, 20, title]), path: RAIL_ICE },
           { kind: 'destroy', text: 'DESTROY THE COLD KEEPER', say: { clip: 'glacier-6-keeper', after: 3, who: 'HALVORSEN', text: "Dissonance, something just woke up by the launch gate, and it's big. It's seen you. Don't let it leave with our name." }, dormant: true, targets: [['keeper', 0, BASE + 30, 640, 'COLD KEEPER']],
             start: 'THE COLD IS FAILING // SOMETHING FROZEN BY THE LAUNCH GATE IS WAKING UP', done: 'THE KEEPER IS DEAD // ON EPSILON-5 THE VAULTS ARE GETTING WARMER' },
           { kind: 'exit', text: 'REACH THE LAUNCH GATE', say: { clip: 'glacier-7-out', after: 2.5, who: 'HALVORSEN', text: "It's down, and the vaults on Epsilon-5 are getting warmer. Take the gate, under the arch. We've got sleepers to visit." } },
@@ -1272,7 +1294,7 @@
         // The research base's instruments: a console beside each core sample.
         dressing: [
           // The cryo pylons' twisted stands, arches and blades of ice over the plain, and the base's ribs, roof machinery and radome.
-          ['pylon', -148, BASE + 26, 144, 0, 10 * WORLD_SCALE], ['pylon', 1180, BASE + 14, -260, 1, 10 * WORLD_SCALE], ['pylon', 420, BASE + 38, -1700, 2, 10 * WORLD_SCALE], ['pylon', -1250, BASE + 26, -900, 3, 10 * WORLD_SCALE],
+          ['pylon', -148, BASE + 26, 144, 0, 10 * WORLD_SCALE], ['pylon', 1340, BASE + 14, -260, 1, 10 * WORLD_SCALE], ['pylon', 420, BASE + 38, -1700, 2, 10 * WORLD_SCALE], ['pylon', -1250, BASE + 26, -900, 3, 10 * WORLD_SCALE],
           ['icearch', 70, null, 130, 0.5, 12 * WORLD_SCALE], ['icearch', -250, null, 190, -0.7, 14 * WORLD_SCALE], ['iceblades', 340, null, 300, 1.1, 15 * WORLD_SCALE], ['iceblades', -150, null, 600, 0.9, 12 * WORLD_SCALE],
           ['iceblades', -60, null, 70, 0, 8 * WORLD_SCALE], ['iceblades', 120, null, 20, 1, 10 * WORLD_SCALE], ['iceblades', 230, null, 160, 2, 14 * WORLD_SCALE], ['iceblades', -420, null, 90, 3, 16 * WORLD_SCALE],
           ['iceblades', -60, null, 520, 4, 10 * WORLD_SCALE], ['iceblades', 300, null, 600, 5, 15 * WORLD_SCALE], ['iceblades', -360, null, 640, 0.5, 17 * WORLD_SCALE], ['iceblades', 470, null, 330, 1.5, 12 * WORLD_SCALE],
@@ -1290,6 +1312,8 @@
           ['iceblades', -280, null, -1960, 0.5, 15 * WORLD_SCALE], ['iceblades', -980, null, -2200, 1.5, 16 * WORLD_SCALE], ['iceblades', -500, null, -2760, 2.5, 18 * WORLD_SCALE], ['iceblades', -1880, null, -2700, 3.5, 15 * WORLD_SCALE], ['iceblades', 1040, null, -2700, 4.5, 16 * WORLD_SCALE], ['iceblades', 1860, null, -3120, 5.5, 17 * WORLD_SCALE],
           ['iceblades', 1700, null, -1300, 0.8, 16 * WORLD_SCALE], ['iceblades', -1560, null, -1560, 1.8, 17 * WORLD_SCALE], ['iceblades', -1940, null, 260, 2.8, 15 * WORLD_SCALE], ['iceblades', -1240, null, 20, 3.8, 14 * WORLD_SCALE], ['iceblades', 1080, null, 40, 4.8, 16 * WORLD_SCALE], ['iceblades', 1300, null, 700, 0.3, 15 * WORLD_SCALE],
           ['crystalblades', -640, null, -580, 0, 9 * WORLD_SCALE], ['crystalblades', 1650, null, 610, 1, 9 * WORLD_SCALE], ['crystalblades', 940, null, -2420, 2, 10 * WORLD_SCALE], ['crystalblades', -1110, null, -2640, 3, 9 * WORLD_SCALE], ['crystalblades', -1720, null, 30, 4, 9 * WORLD_SCALE],
+          // The cold line, along the floor of the long crevasse.
+          ...COLD_LINE.flatMap(pipe => pipe.cradles),
           ['launcharch', 0, BASE + 2, 722, 0, 8.5 * WORLD_SCALE], ...clad(-332, 404, -188, 520, BASE, BASE + 18, 22, [[-260, 404, 14]]),
           ['roofplant', -304, BASE + 18, 500, 0, 8 * WORLD_SCALE], ['roofplant', -236, BASE + 18, 496, 1.6, 8 * WORLD_SCALE], ['radome', -298, BASE + 26, 444, 0.4, 8 * WORLD_SCALE], ['commmast', -208, BASE + 18, 434, 0, 7 * WORLD_SCALE],
           ['console', -290, BASE + 1.7, 496, 0], ['console', -210, BASE + 1.7, 496, 0], ['console', -250, BASE + 1.7, 444, 0]],
@@ -1300,18 +1324,18 @@
           { name: 'CRYSTAL FIELDS', area: [-512, -48, 512, 380], drones: 6, skimmers: 3, lancers: 2, hunters: 1, strikers: 1, health: 3, missile: 2, high: true },
           { name: 'NORTH ICE', area: [-512, 380, 512, 752], drones: 5, wardens: 1, skimmers: 2, escorts: 1, health: 2, missile: 1, weapon: 1, high: true },
           // A camp in each part of the moon, close enough together to be a fight, and patrols over the open country between them.
-          { name: 'EAST PYLON', area: [1040, -400, 1320, -120], drones: 2, lancers: 1, skimmers: 1, health: 1, missile: 1, high: true },
+          { name: 'EAST PYLON', area: [1200, -400, 1480, -120], drones: 2, hunters: 1, skimmers: 1, health: 1, missile: 1, high: true },
           { name: 'SOUTH PYLON', area: [280, -1840, 560, -1560], drones: 2, wardens: 1, skimmers: 1, health: 1, missile: 1, high: true },
           { name: 'WEST PYLON', area: [-1390, -1040, -1110, -760], drones: 2, strikers: 1, hunters: 1, health: 1, missile: 1, high: true },
           { name: 'DRILL CAMP', area: [1500, -960, 1760, -740], barrels: 6, drones: 2, wardens: 1, strikers: 1, health: 1, missile: 1, high: true },
           { name: 'LISTENING POST', area: [-1640, -460, -1380, -240], barrels: 4, drones: 2, lancers: 1, hunters: 1, health: 1, missile: 1, high: true },
-          { name: 'DEEP ARRAY', area: [150, -2450, 410, -2210], barrels: 4, drones: 2, lancers: 1, escorts: 1, health: 1, weapon: 1, high: true },
+          { name: 'DEEP ARRAY', area: [150, -2450, 410, -2210], barrels: 4, drones: 2, hunters: 1, health: 1, weapon: 1, high: true },
           { name: 'WEST DRILL', area: [-2030, -990, -1800, -770], barrels: 4, drones: 2, skimmers: 1, health: 1, high: true },
           { name: 'EAST RELAY', area: [1290, 400, 1540, 640], barrels: 3, drones: 2, wardens: 1, health: 1, missile: 1, high: true },
           { name: 'SOUTH DRILL', area: [-740, -1940, -490, -1690], barrels: 4, drones: 2, strikers: 1, health: 1, missile: 1, high: true },
           { name: 'FAR STATION', area: [1510, -3080, 1770, -2840], barrels: 4, drones: 2, lancers: 1, skimmers: 1, health: 1, missile: 1, high: true },
           { name: 'CRASH SITE', area: [-1040, -2500, -760, -2240], drones: 1, hunters: 1, skimmers: 1, health: 2, missile: 1, high: true },
-          { name: 'THE TABLELANDS', area: [1320, -560, 1980, 300], drones: 2, skimmers: 2, lancers: 1, health: 1, high: true },
+          { name: 'THE TABLELANDS', area: [1320, -560, 1980, 300], drones: 3, skimmers: 2, health: 1, high: true },
           { name: 'THE LONG CREVASSE', area: [940, -2080, 1840, -960], drones: 3, skimmers: 1, escorts: 1, health: 2, missile: 1, high: true },
           { name: 'KEEL RANGE', area: [-900, -1520, 900, -700], drones: 3, skimmers: 2, wardens: 1, health: 2, missile: 1, high: true },
           { name: 'THE GREAT CRATER', area: [-720, -2560, -120, -1960], drones: 3, broods: 1, lancers: 1, health: 1, missile: 1, high: true },
@@ -6091,7 +6115,7 @@
       else notice(next ? `OBJECTIVE COMPLETE // NEXT: ${next.text}` : 'ALL OBJECTIVES COMPLETE', 4);
       // A scan finished without the mask ever dropping is worth a few missiles.
       if (goal.kind === 'scan' && level.mask && !mask.broken) missileAmmo = Math.min(MISSILE_MAX, missileAmmo + 6);
-      if (goal.kind === 'scan') save.seen = [...new Set([...(save.seen || []), 'mask'])];
+      if (goal.kind === 'scan' && level.mask) save.seen = [...new Set([...(save.seen || []), 'mask'])];
       playPickup('weapon');
       beginGoal();
     }
@@ -6101,7 +6125,10 @@
       const goal = objectives[objectiveIndex];
       goalSince = sectorTime;
       if (!goal || goal.begun) return;
-      goal.begun = true; for (const line of [goal.say || []].flat()) if (!line.near) say(line);
+      goal.begun = true;
+      // A train wrecked before anyone asked for it needs no asking.
+      const early = goal.kind === 'convoy' && goal.enemies.every(e => e.hp <= 0);
+      if (!early) for (const line of [goal.say || []].flat()) if (!line.near) say(line);
       if (goal.kind === 'chase') for (const enemy of goal.enemies) sendCourier(enemy, goal);
       if (goal.how === 'cell') goal.cells = goal.cradles.map(at => ({ at, state: 'rest', hp: CELL_HITS, hit: 0 }));
       if (goal.dormant) for (const enemy of goal.enemies) if (enemy.hp > 0) { enemy.dormant = false; enemy.active = true; enemy.cooldown = 3; sparks(enemy.position, 40, [0.6, 0.9, 1.0], 22); }
@@ -6460,6 +6487,8 @@
       // The train rides over the dips a single car would drop into.
       const high = points.map(p => p[1]), long = points.length;
       points.forEach((p, k) => { let sum = 0; for (let i = -3; i <= 3; i++) sum += high[(k + i + long) % long]; p[1] = Math.max(high[k], sum / 7); });
+      // Over open country it also takes the bumps gently.
+      if (roams) { const top = high.map((_, k) => Math.max(...[-2, -1, 0, 1, 2].map(i => points[(k + i + long) % long][1]))); points.forEach((p, k) => { let sum = 0; for (let i = -5; i <= 5; i++) sum += top[(k + i + long) % long]; p[1] = sum / 11; }); }
       points.push(points[0].slice());
       const spans = points.slice(1).map((p, k) => Math.hypot(...sub(p, points[k])));
       goal.rail = { points, spans, total: spans.reduce((sum, v) => sum + v, 0) }; goal.gone = 0; goal.laps = 0;
@@ -6469,7 +6498,7 @@
       if (!goal.rail) layRail(goal);
       const [engine, ...cars] = goal.enemies, left = cars.filter(e => e.hp > 0).length, now = objectives[objectiveIndex] === goal, { total } = goal.rail;
       if (engine.hp <= 0 && !left) return;
-      const speed = 17 + (cars.length - left) * 2.5;
+      const speed = (goal.pace || 17) + (cars.length - left) * 2.5;
       goal.gone += speed * dt;
       if (goal.enemies.some(e => e.flash > 0)) goal.raised = true;
       const along = (at) => alongRun(goal.rail, ((at % total) + total) % total);
@@ -6487,9 +6516,9 @@
           continue;
         }
         const at = goal.gone - k * 13.5, ahead = sub(along(at + 3), along(at - 3)), way = normalize(ahead);
-        car.position = along(at); car.base = car.position.slice(); car.velocity = mul(way, speed); car.heading = Math.atan2(way[0], way[2]);
+        car.position = nearTo(along(at)); car.base = car.position.slice(); car.velocity = mul(way, speed); car.heading = Math.atan2(way[0], way[2]);
         if (car.plated || k || car.calm) car.cooldown = Math.max(car.cooldown, 1);
-        if (Math.random() < dt * 9) particles.push({ position: add(car.position, [(Math.random() - 0.5) * 4, -2, (Math.random() - 0.5) * 4]), velocity: [(Math.random() - 0.5) * 4, 2 + Math.random() * 2, (Math.random() - 0.5) * 4], life: 0.8, maxLife: 0.8, color: [0.5, 0.36, 0.2] });
+        if (Math.random() < dt * 9) particles.push({ position: add(car.position, [(Math.random() - 0.5) * 4, -2, (Math.random() - 0.5) * 4]), velocity: [(Math.random() - 0.5) * 4, 2 + Math.random() * 2, (Math.random() - 0.5) * 4], life: 0.8, maxLife: 0.8, color: goal.dust || [0.5, 0.36, 0.2] });
       }
       if (!goal.bare && !left) { goal.bare = true; notice('THE ENGINE HAS LOST ITS COVER // FINISH IT', 3.5); playAlarm(); }
       const laps = Math.floor(goal.gone / total);
@@ -6499,11 +6528,12 @@
       const cars = goal.enemies.slice(1).filter(e => e.hp > 0).length, whole = goal.enemies.reduce((sum, e) => sum + e.maxHp, 0);
       return [goal.called || 'SAND CONVOY', goal.enemies.reduce((sum, e) => sum + Math.max(0, e.hp), 0) / whole, cars ? `${cars} CAR${cars > 1 ? 'S' : ''} LEFT // ENGINE ARMOURED` : 'ENGINE EXPOSED', cars ? '' : 'warn'];
     }
-    // ---- Side jobs: once in a sector, something turns up that is worth a detour. Nothing depends on it: it pays for being
+    // ---- Side jobs: once in a sector, or a few times on a moon to roam, something turns up that is worth a detour. Nothing depends on it: it pays for being
     // done and is forgotten if it is not. Never the same kind twice running, and never on top of something already timed.
     const SIDE_JOBS = ['ace', 'distress', 'rings', 'haul'], SIDE_COLOR = [0.35, 0.85, 1.3];
     const ACES = ['HOLLOW', 'NOCTURNE', 'THE CANTOR', 'VESPER', 'LAST VERSE', 'GRAVE', 'DESCANT', 'MOURNER'];
-    let side = null, sideWait = Infinity, sideLast = '';
+    let side = null, sideWait = Infinity, sideLast = '', sideCount = 0;
+    const ROAM_JOBS = 5;
     const pathLength = (points) => { let long = 0; for (let k = 1; k < points.length; k++) long += Math.hypot(...gapBetween(points[k], points[k - 1])); return long; };
     function sideSpot() {
       if (!side || side.search !== undefined) return null;
@@ -6522,7 +6552,7 @@
       return null;
     }
     function startSide(kind) {
-      sideWait = Infinity; sideLast = kind;
+      sideWait = Infinity; sideLast = kind; sideCount++;
       if (kind === 'ace') { startAces(); return; }
       side = { kind, search: null, tries: 0 };
     }
@@ -6587,6 +6617,7 @@
       if (teaser) return;
       const busy = !goal || !['destroy', 'reach', 'gate', 'beam', 'convoy'].includes(goal.kind) || goal.dormant || goal.enemies.some(e => ENEMY_TYPES[e.type].boss || isGuard(e.type));
       if (!side) {
+        if (roams && sideWait === Infinity && sideCount < ROAM_JOBS) sideWait = 60 + Math.random() * 45;
         if (sideWait === Infinity || levelIndex < 1 || debugFlags.quiet || busy || goal.chainLeft || goal.wakeLeft || goal.burn || goal.how || masked() || (sideWait -= dt) > 0) return;
         const kinds = SIDE_JOBS.filter(kind => kind !== sideLast);
         startSide(kinds[Math.floor(Math.random() * kinds.length)]);
@@ -6742,6 +6773,9 @@
         const near = Math.hypot(...gapBetween(goal.at, ship.position)) < goal.radius, before = Math.ceil(goal.held || 0);
         goal.held = clamp((goal.held || 0) + (near ? dt : -dt * 0.4), 0, goal.hold);
         if (near && Math.ceil(goal.held) > before) playPower(900 + goal.held * 60, 1000 + goal.held * 60, 0.08);
+        // Listening in is noticed: each wave comes once, however often the ship has to break off and start again.
+        const wave = goal.waves?.[goal.sent || 0];
+        if (wave && goal.held >= wave[0]) { goal.sent = (goal.sent || 0) + 1; ambush(nearTo(goal.at), wave[1]); notice('THEY ARE COMING FOR YOU // STAY IN THE RING', 2.4); }
       }
       if (goal.kind === 'chase') for (const enemy of goal.enemies) {
         if (enemy.hp <= 0 || !enemy.run || enemy.run.at < enemy.run.total) continue;
@@ -6789,7 +6823,7 @@
       else if (goal?.how && doorBar(goal)) bar = doorBar(goal);
       else if (goal?.kind === 'convoy' && goal.raised) bar = convoyBar(goal);
       else if (side && side.search === undefined) bar = sideBar();
-      else if (goal?.kind === 'scan' && goal.held > 0) bar = ['SCANNING', goal.held / goal.hold, masked() ? 'HOLD STILL // THEY THINK YOU ARE ONE OF THEM' : 'HOLD STILL', mask.exposure > 0.4 && masked() ? 'warn' : ''];
+      else if (goal?.kind === 'scan' && goal.held > 0) bar = ['SCANNING', goal.held / goal.hold, masked() ? 'HOLD STILL // THEY THINK YOU ARE ONE OF THEM' : goal.waves ? 'STAY IN THE RING' : 'HOLD STILL', mask.exposure > 0.4 && masked() ? 'warn' : ''];
       else if (level.mask) bar = mask.on ? ['SIGNATURE MASK', 1 - mask.exposure, mask.exposure > 0.4 ? 'THEY ARE LOOKING // BACK OFF' : 'THEY THINK YOU ARE ONE OF THEM', mask.exposure > 0.4 ? 'warn' : '']
         : ['MASK DOWN', mask.calm / MASK_CALM, mask.calm > 0 ? 'STAY OUT OF SIGHT' : 'BREAK THEIR LINE OF SIGHT', 'alarm'];
       missionBar.classList.toggle('show', !!bar);
@@ -6929,7 +6963,7 @@
     // What a sector's machines add to its times: a wait for a ring to turn or a vent to open, and the turning of the lenses.
     const defenceTime = (def) => Math.round((def.objectives || []).reduce((sum, goal) => sum + (goal.kind === 'beam' || goal.how ? 20 : goal.kind === 'convoy' ? 45 : (goal.targets || []).reduce((wait, target, k) => { const ward = wardFor(goal, k) || []; return wait + (ward.includes('ring') ? 4 : ward.includes('vent') ? 2 : 0); }, 0)), 0) / 5) * 5;
     // Gold times in seconds for each sector; silver is half as long again and bronze two and a half times as long.
-    const GOLD_TIMES = { 'RELAY STATION': 240, 'LAUNCH SILOS': 400, 'TOXIN REFINERY': 240, 'GLACIER MOON': 720, 'CRYO VAULTS': 220, 'MAGMA WORKS': 230,
+    const GOLD_TIMES = { 'RELAY STATION': 240, 'LAUNCH SILOS': 400, 'TOXIN REFINERY': 240, 'GLACIER MOON': 1140, 'CRYO VAULTS': 220, 'MAGMA WORKS': 230,
       'MAGMA GORGE': 370, 'SIGNAL SPIRE': 120, 'STORM REEF': 320, 'DROWNED DOCKS': 210, 'TIDE DRUM': 230, 'HIVE WARRENS': 170,
       'BROOD ARK': 460, 'TETHER ANCHOR': 210, 'ORBITAL GARDEN': 180, 'ORBITAL YARDS': 320, 'DUNE WELLS': 140, 'REFINERY TERRACES': 220,
       'SHEPHERD MOON': 170, 'ORE BELT': 240, 'HIGH STATION': 450, 'RIFT LANDS': 170, 'CROWN CITY': 140, 'CORE BREACH': 190,
@@ -7221,7 +7255,7 @@
         if (goal.kind === 'chase') { enemy.position = [enemy.base[0], FLOOR - 900, enemy.base[2]]; enemy.cloaked = true; }
         else enemy.position = [enemy.base[0], floorAt(enemy.base[0], enemy.base[2]) + 5, enemy.base[2]];
       }
-      side = null; sideWait = 35 + Math.random() * 40;
+      side = null; sideCount = 0; sideWait = 35 + Math.random() * 40;
       requiem = null; escapeLeft = 0; way = null; waySearch = null; goalSince = 0;
       Object.assign(mask, { on: true, exposure: 0, look: 0, calm: 0, watched: false, broken: 0 });
       sinking.length = 0;
@@ -10756,10 +10790,10 @@
       'GOVERNOR': 'governor', 'DRILL RIG': 'drill', 'STABILIZER': 'gyro', 'SMELTING CORE': 'crucible', 'CRUCIBLE CORE': 'crucible', 'SEED TOWER': 'seed',
       'RIM BEACON': 'beacon', 'WARD BEACON': 'beacon', 'REGULATOR': 'regulator', 'WELLHEAD': 'regulator', 'LIFE SUPPORT': 'lifeSupport',
       'CRACKING COLUMN': 'cracker', 'PUMP CORE': 'pump', 'PUMP': 'pump', 'CORE FEEDER': 'feeder', 'FLARE BURNER': 'burner', 'CAR GRIP': 'clamp',
-      'TETHER CLAMP': 'clamp', 'SHIELD EMITTER': 'shieldEmitter', 'SHIELD GENERATOR': 'generator', 'FAN MOTOR': 'pump', 'BEAM EMITTER': 'emitter', 'RIDGE GUN': 'emitter', 'GATE WINCH': 'governor', 'DRILL BRACE': 'clamp', 'HULL GUN': 'emitter', 'WATCHING STONE': 'listening', 'CHOIR VOICE': 'beacon' };
+      'TETHER CLAMP': 'clamp', 'SHIELD EMITTER': 'shieldEmitter', 'SHIELD GENERATOR': 'generator', 'FAN MOTOR': 'pump', 'BEAM EMITTER': 'emitter', 'RIDGE GUN': 'emitter', 'GATE WINCH': 'governor', 'DRILL BRACE': 'clamp', 'HULL GUN': 'emitter', 'WATCHING STONE': 'listening', 'CHOIR VOICE': 'beacon', 'COLD VALVE': 'regulator' };
     const LOOK_OF_TYPE = { relay: 'turretRelay' };
     // Named swarm craft drawn with their own build, how they move with the world, and whether they sink when killed.
-    const CRAFT_OF_TITLE = { 'PICKET SHIP': { look: 'picket', hug: 'surface', sinks: true }, 'SAND CRAWLER': { look: 'crawler', hug: 'ground' }, 'ORE HAULER': { look: 'crawler', hug: 'ground' }, 'ORE TUG': { look: 'tug' },
+    const CRAFT_OF_TITLE = { 'PICKET SHIP': { look: 'picket', hug: 'surface', sinks: true }, 'SAND CRAWLER': { look: 'crawler', hug: 'ground' }, 'ORE HAULER': { look: 'crawler', hug: 'ground' }, 'ICE HAULER': { look: 'crawler', hug: 'ground' }, 'ORE TUG': { look: 'tug' },
       'PILOT SHUTTLE': { look: 'tug' }, 'LAST HAULER': { look: 'tug' }, 'GUN CAR': { look: 'gunCar', hug: 'ground' }, 'FUEL CAR': { look: 'fuelCar', hug: 'ground' }, 'CARGO CAR': { look: 'cargoCar', hug: 'ground' } };
     // The derelicts of the Trophy Field: ships of other worlds, each from a different builder, dead in space. They are
     // built in level units from the hull kit's parts, each part in one of the station's materials, with a collision box
@@ -13222,7 +13256,7 @@
     }
     function resetGame(fromStart) {
       if (arena) { startArena(arena.seed, arena.daily); return; }
-      const cp = checkpoint, elapsed = sectorTime, lost = hullLost, detoured = sideWait === Infinity;
+      const cp = checkpoint, elapsed = sectorTime, lost = hullLost, detoured = sideWait === Infinity, jobs = sideCount;
       if (finished) { newCampaign(); return; }
       // Whatever was learned before the crash is kept.
       missileAmmo = levelMissiles; launcherLevel = levelLauncher;
@@ -13238,6 +13272,7 @@
         fillCells([gate.x0, gate.z0, gate.x1, gate.z1], k => { sealed[k] = 0; });
       }
       if (detoured) sideWait = Infinity;
+      sideCount = jobs;
       kills = cp.kills; barrelsDestroyed = cp.barrelsDestroyed; sectorTime = elapsed; hullLost = lost; objectiveIndex = cp.objective || 0;
       // The map keeps what had been explored by the checkpoint.
       explored.set(cp.explored); for (const zone of cp.zones) visitedZones.add(zone);

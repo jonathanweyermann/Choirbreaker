@@ -38,7 +38,6 @@
     .cockpit .speed .meter { height: 8px; }
     .status { position: absolute; top: 30%; left: 50%; transform: translateX(-50%); width: max-content; max-width: 92vw; text-align: center; line-height: 1.5; color: #ffd18a; font-size: 14px; font-weight: bold; letter-spacing: .22em; opacity: 0; background: #000b; padding: 5px 14px; border-radius: 3px; text-shadow: 0 0 4px #000, 0 0 10px #ffb34a55; }
     body.touch .status { font-size: 12px; letter-spacing: .14em; }
-    body.touch .caption { bottom: 128px; max-width: 54vw; font-size: 12px; line-height: 1.35; padding: 5px 10px; }
     .shield-flash { position: absolute; inset: 0; background: radial-gradient(transparent 50%,#4fa8ff77); opacity: 0; }
     .warning { position: absolute; top: 22%; left: 50%; transform: translateX(-50%); color: #ff6a5a; font-size: 13px; letter-spacing: .3em; opacity: 0; }
     .damage-flash { position: absolute; inset: 0; background: radial-gradient(#ff301e30, #ff301e44 45%, #e8301ebb); opacity: 0; }
@@ -62,7 +61,6 @@
     .caption[hidden], .spoken[hidden] { display: none; }
     .menu .brief.spoken { color: #9fe8f7; }
     #resultsVoice { min-height: 3em; }
-    body.touch #resultsVoice { margin: 8px 0 0; font-size: 12px; line-height: 1.35; } body.touch #resultsNote:has(+ #resultsVoice:not([hidden])) { display: none; }
     .caption b { display: block; color: #75edff; font-size: 11px; letter-spacing: .2em; }
     .controls { position: absolute; left: 28px; right: 28px; bottom: 9px; color: #8a9ca6; font-size: 10px; line-height: 1.4; letter-spacing: .05em; text-align: center; white-space: nowrap; overflow: hidden; }
     .controls b { color: #e1faff; font-weight: normal; }
@@ -11820,7 +11818,7 @@
       if (left < SCORE_TAIL) { score.deck = newDeck(); score.k++; }
       return true;
     }
-    // Spoken lines queue up, one voice at a time, with their words on screen. `after` holds a line back for the noise of
+    // Spoken lines queue up, one voice at a time, with their words on screen, except on phones, where they would cover too much of it. `after` holds a line back for the noise of
     // whatever set it off. Each is said once, so a restart does not repeat it. A briefing still being read at launch goes on
     // in flight, its captions a part at a time. A line belongs to its goal: once that is done it is dropped if it has not begun,
     // and cut off if the next goal has something to say.
@@ -11855,8 +11853,8 @@
     const wordsOf = (line) => line.text || line.parts.map(part => part[1]).join(' ');
     const captionOf = (line, at) => line.text || line.parts.findLast(([from]) => from <= Math.max(0, at))[1];
     function showVoice(line = null, at = 0) {
-      captionBox.hidden = !line || line.briefing;
-      if (line && screenOpen === 'results') { resultsVoice.hidden = false; setText(resultsVoice, `${line.who} // ${captionOf(line, at)}`); }
+      captionBox.hidden = touchMode || !line || line.briefing;
+      if (line && !touchMode && screenOpen === 'results') { resultsVoice.hidden = false; setText(resultsVoice, `${line.who} // ${captionOf(line, at)}`); }
       if (line) { captionBox.firstChild.textContent = line.who; setText(captionBox.lastChild, captionOf(line, at)); }
       voiceButton.textContent = voice.queue.some(other => other.briefing) ? 'STOP VOICE' : 'PLAY VOICE';
     }

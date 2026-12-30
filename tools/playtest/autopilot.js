@@ -245,10 +245,10 @@
     }
     // The Suncatcher's beam: shoot the lens the light has reached until it is set, then wait for the tower to give.
     if (goal.kind === 'beam') { const lens = goal.enemies.find(e => e.turns > 0); return lens ? { kind: 'shoot', target: lens, label: goal.text } : { kind: 'wait', label: goal.text }; }
-    // Destroy: the nearest target left, or the aegis shielding it.
+    // Destroy: the nearest target left that has not just been set aside, or the aegis shielding it.
     const left = goal.enemies.filter(e => live(e) && !e.plated).sort((a, b) => dist(a.position, ship().position) - dist(b.position, ship().position));
     if (!left.length) return { kind: 'wait', label: goal.text };
-    const target = left[0];
+    const target = left.find(e => !(S.ignore.get(e) > S.t)) || left[0];
     if (live(target.shieldedBy)) return { kind: 'shoot', target: target.shieldedBy, label: 'AEGIS SHIELDING ' + (target.title || target.type) };
     return { kind: 'shoot', target, label: target.title || target.type.toUpperCase() };
   }
@@ -554,7 +554,12 @@
             R.firing = false;
             const end = S.path[S.path.length - 1];
             if (dist(ship().position, end) > 1.2) steer(end, 3);
-            else if (S.t - S.progressAt > 2) replan('no clear shot');
+            else if (S.t - S.progressAt > 2) {
+              // Blocked twice running: leave this one for a while and go for another.
+              if (S.blocked === task.target) S.ignore.set(task.target, S.t + 20);
+              S.blocked = task.target;
+              replan('no clear shot');
+            }
           } else if (task.kind === 'shoot' && (inPlace || arrived)) {
             const onTarget = attack(task.target);
             R.keys.delete('c');

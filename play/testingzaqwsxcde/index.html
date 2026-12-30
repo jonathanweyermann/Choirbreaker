@@ -498,6 +498,8 @@
     //   mask: the ship goes in wearing the swarm's signature: nothing wakes until it fires or is looked at too closely, and the
     //     mask comes back once nobody hunting it has seen it for a while
     //   moon: { radius } wraps the sector around a small moon with no walls at its edge, airless sky and open ground beyond
+    //     day: how many seconds the moon takes to turn once under its sun, for one that can be flown round. Half of it is then in the dark,
+    //     where the ship's headlight comes on. sky.sunDir is where the sun stands at the start, and its z how far south of overhead it passes
     //   roam: the moon can be flown all the way round: the map's edges join, east to west and north to south, and there is no limit to
     //     the operation. The map has to be square (width = (752 - south) / 4 cells, a multiple of 32), and its terrain can have
     //     `mesas`, `waves`, `peaks` and `swell` too (see prepareMoon). The planet in the sky stands over one spot and sets behind the moon
@@ -618,7 +620,7 @@
     // A floating module for open space: walls `wall` thick, solid from `under` to `roof`, around a deck open from `floor` to
     // `ceil`; each door [x0, z0, x1, z1, top] cuts a doorway through the walls up to `top`.
     const inIce = (more) => ({ side: 'wallGlacier', roof: 130, ...more });
-    const inCave = (more) => ({ side: 'wallIce', buried: true, ...more });
+    const inCave = (more) => ({ side: 'wallGlacier', buried: true, ...more });
     const inHull = (roof, under, more) => ({ roof, under, ...more });
     const oval = (x, z, rx, rz, material, floor = BASE, ceil, more) => ({ at: [x, z], radii: [rx, rz], material, floor, ceil, ...more });
     // Dressing: armoured ribs up the four walls of a square building, `step` apart, leaving out those within r of an `open` spot.
@@ -1201,14 +1203,14 @@
         // the far side where Epsilon-5 never rises, the great crater. The swarm has a camp in each part of it.
         // Its business takes the ship round twice: out past the pylons to the dishes on the far side and home over the south, then out
         // again to the cold line at the bottom of the long crevasse, and the ice train that circles the tablelands from the start.
-        name: 'EPSILON-5B', title: 'GLACIER MOON', music: 'ascent', music2: 'glacier', score: ['ghost-signal', 'nadir-rebuilt', 'last-light'], top: 200, width: 1024, south: -3344, roam: true, start: [0, -4, -24], yaw: 0, exit: [0, 0, 722, true], since: 'six',
+        name: 'EPSILON-5B', title: 'GLACIER MOON', builds: { wallGlacier: ['wallGlacierB'] }, music: 'ascent', music2: 'glacier', score: ['ghost-signal', 'nadir-rebuilt', 'last-light'], top: 200, width: 1024, south: -3344, roam: true, start: [0, -4, -24], yaw: 0, exit: [0, 0, 722, true], since: 'six',
         spoken: { clip: 'glacier-1-briefing', who: 'CAPTAIN HALVORSEN', parts: [[0, "That's Epsilon-5 overhead. Thousands of fighters are asleep in its vaults, and the cold that keeps them comes from this moon."], [7.8, "Four cryo pylons stand out on the ice, under yellow beams. Shatter all of them."]] },
-        moon: { radius: 1500 }, roof: 'floorPlate',
-        sky: { zenith: [0.0, 0.012, 0.035], fog: [0.05, 0.09, 0.15], sun: [1.15, 1.2, 1.35], sunDir: [0.55, 0.3, 0.6], fogGlow: [0.1, 0.16, 0.22], ambient: [0.3, 0.46, 0.68], bounce: [0.12, 0.2, 0.3],
+        moon: { radius: 1500, day: 600 }, roof: 'floorPlate',
+        sky: { zenith: [0.0, 0.012, 0.035], fog: [0.05, 0.09, 0.15], sun: [1.15, 1.2, 1.35], sunDir: [0.76, 0.41, 0.5], fogGlow: [0.1, 0.16, 0.22], ambient: [0.3, 0.46, 0.68], bounce: [0.12, 0.2, 0.3],
           nebula: { clear: true, glow: [0.75, 0.92, 1.0], cities: 1, planet: [-0.38, 0.36, 0.82, 0.36] } },
         walls: { lower: [['wallTech', 0.6], ['wallComputer', 0.4]], upper: [['wallTech', 1]] },
         rooms: [
-          [-2048, -3344, 2048, 752, ICE, BASE, SKY, 'wallIce'],
+          [-2048, -3344, 2048, 752, ICE, BASE, SKY, 'wallGlacier'],
           oval(0, -24, 20, 20, PAD, BASE + 1, undefined, { raise: true, side: 'wallTech' }),
           oval(0, 722, 26, 22, PAD, BASE + 2, undefined, { raise: true, side: 'wallTech' }),
           // The ice caves: two cuttings into the ridge, meeting at a domed chamber, with the pump gallery running north of it.
@@ -1237,7 +1239,7 @@
           ...thicket(880, -2380, 12, 80, 46), ...thicket(1010, -2470, 8, 50, 34), ...thicket(-1150, -2700, 12, 80, 44), ...thicket(-60, -2960, 10, 70, 38), ...thicket(1840, -1500, 10, 70, 40), ...thicket(-420, -2260, 9, 45, 52),
         ],
         terrain: {
-          side: 'wallIce', hills: 10, swell: 15, small: 720, boulders: 1300, cliff: 400, water: -5, liquid: 'floorIce',
+          side: 'wallGlacier', hills: 10, swell: 15, small: 720, boulders: 1300, cliff: 400, water: -5, liquid: 'floorIce',
           craters: [[-160, 52, 55, 11], [296, 672, 67, 8], [-72, 692, 31, 12], [-40, 424, 35, 10], [0, 388, 34, 11], [188, 212, 68, 9], [-260, 240, 61, 9], [116, 640, 47, 14], [-96, 192, 49, 11], [-136, 480, 43, 10], [-404, 436, 29, 10], [-296, 276, 41, 9],
             // The great crater on the far side, with a peak in the middle of its frozen floor, and the lesser ones all round the moon.
             [-420, -2260, 330, 30], [-760, -2010, 90, 16], [-120, -2540, 76, 15], [-1700, -2850, 170, 20], [-1480, -3040, 80, 14], [620, -760, 120, 17], [780, -900, 60, 13], [-420, -900, 100, 16], [-250, -380, 80, 13],
@@ -8397,6 +8399,7 @@
     const SHADOW_FS = `#version 300 es
       precision mediump float;
       void main() {}`;
+    const NIGHT_SHARE = '0.1'; // how much of the sky's light is left at night
     // Normal-mapped surfaces: sky/ground ambient, a low sun, the ship's headlight and up to 16 point lights.
     const SURFACE_FS = `#version 300 es
       precision highp float;
@@ -8408,6 +8411,9 @@
       uniform sampler2D uAlbedo;
       uniform sampler2D uDetail;
       uniform vec3 uCamera, uSunDir, uSunColor, uSkyLight, uGroundLight, uOpenSky, uOpenGround, uFogColor, uHeadPos, uHeadDir, uTint, uAverage;
+      uniform vec4 uHeadLamp; // the headlight: its strength, its reach, and the cosines of the edge of its cone and of its bright middle
+      uniform float uBank; // on the steep ground of a moon that can be flown round, one turn over the way round it; else 0
+      uniform float uSunTurn; // on a moon with a day and a night, how far the sun moves over the sky for each unit flown east, or 0
       uniform float uFlash, uSpecular, uBump, uEmissive, uExposure, uHaze, uTime, uShine, uGrime, uLinear, uGlowVary, uVeil, uContrast, uCrust, uDim, uCoverAmount, uCoverGrain;
       uniform sampler2D uCover, uCoverDetail;
       uniform vec4 uCoverLook;
@@ -8433,7 +8439,24 @@
       void main() {
         // Under a phantom's cloak all but a crawling static of it is gone.
         if (uVeil > 0.0) { vec2 q = floor(gl_FragCoord.xy * 0.5) + floor(uTime * 14.0) * vec2(7.0, 3.0); if (fract(sin(dot(q, vec2(12.9898, 78.233))) * 43758.5453) < uVeil) discard; }
-        vec3 albedo = texture(uAlbedo, vUv).rgb * uTint;
+        // A cliff's texture is laid along one diagonal of the map, which smears it over any slope that faces along the other. So it is
+        // laid both ways, each where it lies true, and at two sizes that come and go, with a slow sway, so that nothing repeats. (All in
+        // whole waves round the moon, or the pattern would jump as the ship crosses the edge of the map.)
+        vec2 uvA = vUv, uvB = vUv; float other = 0.0, wide = 0.0;
+        if (uBank > 0.0) {
+          vec3 a = vPos * uBank; vec2 way = normalize(vNormal.xz + vec2(1e-4, 0.0));
+          float sway = 0.5 * sin(a.x * 37.0 + 1.7 * sin(a.z * 29.0)) + 0.3 * sin(a.z * 61.0 + vPos.y * 0.05);
+          uvB.x = (vPos.x - vPos.z) / 16.0 + sway + 0.37; uvA.x += sway;
+          other = smoothstep(-0.2, 0.2, way.x * way.y);
+          wide = smoothstep(-0.45, 0.45, sin(a.x * 43.0 + 1.3 * sin(a.z * 31.0 + vPos.y * 0.04)) * cos(a.z * 53.0 + a.x * 11.0) + 0.35 * sin(vPos.y * 0.11 + a.x * 97.0));
+        }
+        vec3 albedo = texture(uAlbedo, uvA).rgb;
+        vec4 detail = texture(uDetail, uvA);
+        if (uBank > 0.0) {
+          albedo = mix(mix(albedo, texture(uAlbedo, uvB).rgb, other), mix(texture(uAlbedo, uvA * 0.41 + 0.21).rgb, texture(uAlbedo, uvB * 0.41 + 0.53).rgb, other), wide);
+          detail = mix(mix(detail, texture(uDetail, uvB), other), mix(texture(uDetail, uvA * 0.41 + 0.21), texture(uDetail, uvB * 0.41 + 0.53), other), wide);
+        }
+        albedo *= uTint;
         // Grime: slow blotches of dirt and a faint warm-cool drift laid over the level in world space, so no two
         // stretches of the same panel or rock look stamped from one block.
         float grime = 1.0, glow = 1.0;
@@ -8456,7 +8479,6 @@
         }
         // Busy ground patterns (sand ripples, grass, brickwork) are eased towards their average colour.
         if (uQuality > 0 && uContrast < 1.0) albedo = mix(uAverage * uTint, albedo, uContrast);
-        vec4 detail = texture(uDetail, vUv);
         vec3 n = normalize(vNormal), N = n;
         bool full = uQuality > 0;
         if (full) {
@@ -8486,7 +8508,7 @@
         }
         if (full) {
           vec3 dp1 = dFdx(vPos), dp2 = dFdy(vPos);
-          vec2 du1 = dFdx(vUv), du2 = dFdy(vUv);
+          vec2 du1 = mix(dFdx(uvA), dFdx(uvB), step(0.5, other)), du2 = mix(dFdy(uvA), dFdy(uvB), step(0.5, other));
           vec3 c2 = cross(dp2, n), c1 = cross(n, dp1);
           vec3 t = c2 * du1.x + c1 * du2.x, b = c2 * du1.y + c1 * du2.y;
           float frame = inversesqrt(max(max(dot(t, t), dot(b, b)), 1e-20));
@@ -8494,7 +8516,14 @@
           N = normalize((t * bump.x + b * bump.y) * frame * uBump + n * bump.z);
         }
         vec3 V = normalize(uCamera - vPos);
-        vec3 diffuse = mix(mix(uGroundLight, uSkyLight, N.y * 0.5 + 0.5), mix(uOpenGround, uOpenSky, N.y * 0.5 + 0.5), uExposure) * vShade * (0.25 + 0.75 * uExposure);
+        // Where the sun stands over this very spot: the ground further round the moon may be in the dark already, or still in the light.
+        vec3 toSun = uSunDir; float day = 1.0, risen = 1.0;
+        if (uSunTurn > 0.0) {
+          float a = (vPos.x - uCamera.x) * uSunTurn, c = cos(a), s = sin(a);
+          toSun = vec3(uSunDir.x * c - uSunDir.y * s, uSunDir.y * c + uSunDir.x * s, uSunDir.z);
+          day = mix(${NIGHT_SHARE}, 1.0, smoothstep(-0.14, 0.2, toSun.y)); risen = smoothstep(-0.03, 0.1, toSun.y);
+        }
+        vec3 diffuse = mix(mix(uGroundLight, uSkyLight, N.y * 0.5 + 0.5), mix(uOpenGround, uOpenSky, N.y * 0.5 + 0.5) * day, uExposure) * vShade * (0.25 + 0.75 * uExposure);
         vec3 spec = vec3(0.0);
         if (uRoomFrom.w > 0.0) {
           vec4 room = texture(uRoom, (vPos + n * 3.4 - uRoomFrom.xyz) * uRoomSpan);
@@ -8502,19 +8531,21 @@
           float relief = max(dot(N, n), 0.0);
           diffuse += (room.rgb * uRoomPower.x + uAlarmColor * room.a * uRoomPower.y) * (0.7 + 0.7 * vShade) * relief * relief * relief;
         }
-        float sun = max(dot(N, uSunDir), 0.0) * uExposure;
+        float sun = max(dot(N, toSun), 0.0) * uExposure * risen;
         // Under a roof the sun stands in for lamps, so only open air has shadows.
         if (sun > 0.0 && uExposure > 0.6) sun *= sunShadow(vPos, n);
         diffuse += uSunColor * sun * (0.45 + 0.55 * vShade);
         float shineGain = clamp((shine + 4.0) / 44.0, 0.2, 1.3);
-        if (full) spec += uSunColor * pow(max(dot(N, normalize(uSunDir + V)), 0.0), shine) * sun;
+        if (full) spec += uSunColor * pow(max(dot(N, normalize(toSun + V)), 0.0), shine) * sun;
         vec3 toHead = uHeadPos - vPos;
         float headDist = length(toHead);
         vec3 headL = toHead / max(headDist, 0.001);
-        float beam = smoothstep(0.78, 0.97, dot(-headL, uHeadDir)) * pow(clamp(1.0 - headDist / 95.0, 0.0, 1.0), 2.0);
+        float beam = smoothstep(uHeadLamp.z, uHeadLamp.w, dot(-headL, uHeadDir)) * pow(clamp(1.0 - headDist / uHeadLamp.y, 0.0, 1.0), 2.0) * uHeadLamp.x;
+        // The strong beam of the night is held down close by, so that the ground under the nose doesn't burn out.
+        if (uSunTurn > 0.0) beam *= mix(0.22, 1.0, smoothstep(0.0, 80.0, headDist));
         float headN = max(dot(N, headL), 0.0);
-        diffuse += vec3(1.0, 0.92, 0.78) * 1.1 * headN * beam;
-        if (full && beam > 0.0) spec += vec3(1.0, 0.92, 0.78) * pow(max(dot(N, normalize(headL + V)), 0.0), shine * 1.25) * headN * beam;
+        diffuse += vec3(1.0, 0.92, 0.78) * headN * beam;
+        if (full && beam > 0.0) spec += vec3(1.0, 0.92, 0.78) * pow(max(dot(N, normalize(headL + V)), 0.0), shine * 1.25) * headN * min(beam, 1.4);
         for (int i = 0; i < 16; i++) {
           if (i >= uLightCount) break;
           vec3 L = uLights[i].xyz - vPos;
@@ -9542,7 +9573,7 @@
       // over along a line through the triangle, so the two meet in a slanting line and not round the edges of the cells.
       const groundTri = (flat, bank, ...tri) => {
         const draw = (name, steep, list) => {
-          const key = rockOf(name), out = groups[key] || (groups[key] = []);
+          const key = rockOf(name) + (steep && def.roam ? '||bank' : ''), out = groups[key] || (groups[key] = []);
           for (const [x, y, z, nx, ny, nz, shade] of list) out.push(x, y, z, nx, ny, nz, ...(steep ? [(x + z) / 16, -y / 16] : [x / 30, z / 30]), shade);
         };
         const count = tri.filter(p => p[7] > 0).length;
@@ -10082,8 +10113,8 @@
       }
       groups = levelGroups;
       const finish = () => Object.entries(groups).map(([key, data]) => {
-        const [name, covered] = key.split('|');
-        return { name, exposure: covered ? 0.3 : 1, mesh: tiledMesh(data) };
+        const [name, covered, bank] = key.split('|');
+        return { name, bank: !!bank, exposure: covered ? 0.3 : 1, mesh: tiledMesh(data) };
       });
       buildChunk = !roams ? null : (cx, cz) => {
         groups = {}; growing.length = footed.length = 0;
@@ -14605,6 +14636,29 @@
       if (!sunMaps.on) return;
       gl.uniformMatrix4fv(u.uShadowNear, false, sunMaps.near); gl.uniformMatrix4fv(u.uShadowFar, false, sunMaps.far); gl.uniform2f(u.uShadowPush, SHADOW_NEAR * 3.2 / sunMaps.size, SHADOW_FAR * 3.2 / sunMaps.size);
     }
+    // A moon with a day and a night. The sun stands over one line across the moon and moves on round it with the clock, so where it is
+    // in the sky goes by how far round the ship has flown as well as by the time. `level.sky` is worked out afresh for each frame from
+    // the sky the level was given (`level.sky.noon`); how dark it is where the ship is (0 to 1) goes to the headlight.
+    const night = { dark: 0, turn: 0 };
+    function turnMoon(eye) {
+      night.dark = night.turn = 0;
+      if (!level.moon?.day || !roams) return;
+      const base = level.sky.noon || level.sky, [x, y, z] = base.sunDir, flat = Math.hypot(x, y);
+      night.turn = 2 * Math.PI / AROUND; night.spun = 2 * Math.PI * sectorTime / level.moon.day;
+      const angle = Math.atan2(-x, y) + (eye[0] - level.start[0]) * night.turn + night.spun, sunDir = [-Math.sin(angle) * flat, Math.cos(angle) * flat, z];
+      // The planet can pass before the sun, and then its shadow lies here.
+      const { dir } = turnOfSky(level.planet), along = dot(dir, sunDir), apart = Math.sqrt(Math.max(0, 1 - along * along)), size = level.planet.size;
+      const clear = along > 0 ? 0.04 + 0.96 * smoothstep(size * 0.92, size * 1.06, apart) : 1, day = smoothstep(-0.14, 0.2, sunDir[1]), share = Number(NIGHT_SHARE) + (1 - NIGHT_SHARE) * day;
+      night.dark = 1 - day * (0.55 + 0.45 * clear);
+      level.sky = { ...base, noon: base, sunDir, sun: mul(base.sun, clear), ambient: mul(base.ambient, 0.4 + 0.6 * clear), bounce: mul(base.bounce, 0.4 + 0.6 * clear),
+        fog: mul(base.fog, share * (0.4 + 0.6 * clear)), zenith: mul(base.zenith, share), fogGlow: mul(base.fogGlow || [0, 0, 0], smoothstep(-0.3, 0.05, sunDir[1]) * clear) };
+    }
+    // The headlight: a weak wide glow by day and under a roof, and in the dark a narrow beam from the nose, pointing where the ship points.
+    function aimHeadlight(u, camera) {
+      const k = night.dark, way = (a, b) => a + (b - a) * k, forward = night.turn && !destroyed ? basis(ship.yaw, ship.pitch).forward : camera.view.forward;
+      gl.uniform3fv(u.uHeadPos, night.turn && !destroyed ? add(ship.position, mul(forward, 2)) : camera.position); gl.uniform3fv(u.uHeadDir, forward);
+      gl.uniform4f(u.uHeadLamp, way(1.1, 3.6), way(95, 240), way(0.78, 0.88), way(0.97, 0.99)); gl.uniform1f(u.uSunTurn, night.turn);
+    }
     // Everything solid and the sky behind it, as `camera` sees it. For the view mirrored in water, `mirrored` leaves out fine
     // surface detail, small things far off and the ship's own cockpit.
     function drawSolids(camera, viewProj, strike, fog, haze, mirrored = false) {
@@ -14623,7 +14677,7 @@
       const indoors = add([0.46, 0.54, 0.66], mul([0.9, 0.95, 1.1], strike)), bounce = [0.17, 0.16, 0.17];
       gl.uniform3fv(u.uSkyLight, indoors); gl.uniform3fv(u.uGroundLight, bounce);
       gl.uniform3fv(u.uOpenSky, sky.ambient || indoors); gl.uniform3fv(u.uOpenGround, sky.bounce || bounce);
-      gl.uniform3fv(u.uFogGlow, sky.fogGlow || [0, 0, 0]); gl.uniform3fv(u.uFogColor, mul(sky.fog, 1 + strike * 2.2)); gl.uniform3fv(u.uHeadPos, camera.position); gl.uniform3fv(u.uHeadDir, camera.view.forward);
+      gl.uniform3fv(u.uFogGlow, sky.fogGlow || [0, 0, 0]); gl.uniform3fv(u.uFogColor, mul(sky.fog, 1 + strike * 2.2)); aimHeadlight(u, camera);
       gl.uniform4fv(u.uLights, lights.positions); gl.uniform3fv(u.uLightColors, lights.colors); gl.uniform1i(u.uLightCount, lights.count); gl.uniform1i(u.uQuality, mirrored ? 0 : GRAPHICS[graphics].detail);
       gl.uniform1f(u.uCurve, curve); gl.uniform1f(u.uDatum, FLOOR); gl.uniform1f(u.uWrap, roams ? AROUND : 0); gl.uniform1f(u.uTime, time);
       gl.uniform3fv(u.uFog, fog); gl.uniform1f(u.uHaze, haze);
@@ -14636,7 +14690,8 @@
       boundMaterial = null;
       const seen = inView(camera), pickTiles = tilePicker(camera);
       gl.uniform2f(u.uScroll, 0, 0);
-      for (const { name, exposure, mesh } of levelMeshes) {
+      gl.uniform1f(u.uBank, 0);
+      for (const { name, bank, exposure, mesh } of levelMeshes) {
         if (name === 'floorWater') continue; // drawn last of all the solid things, by drawWater
         const count = pickTiles(mesh.tiles);
         if (!count) continue;
@@ -14644,7 +14699,9 @@
         const flows = name === 'floorSludge' || name === 'floorLava';
         if (name === 'floorSludge') gl.uniform2f(u.uScroll, time * 0.012, time * 0.02);
         if (name === 'floorLava') gl.uniform2f(u.uScroll, time * 0.006, time * 0.01);
+        if (bank) gl.uniform1f(u.uBank, 2 * Math.PI / AROUND);
         drawTiles(mesh, count, level.tint || WHITE, exposure);
+        if (bank) gl.uniform1f(u.uBank, 0);
         if (flows) gl.uniform2f(u.uScroll, 0, 0);
       }
       // Grime is laid in world space, so it stays off anything that moves.
@@ -14869,7 +14926,8 @@
       const [dx, , dz] = gapBetween(eye, skyTurn.at), gone = Math.hypot(dx, dz);
       if (gone > 0.5) { if (gone < 400) skyTurn.stars = turned(tipping([dx / gone, 0, dz / gone], up, gone * curve), skyTurn.stars); skyTurn.at = eye.slice(); }
       const { dir, turn } = over(skyTurn.spot);
-      return { dir, stars: skyTurn.stars, planet: skyTurn.first ? turned(turn, skyTurn.first) : turn, raw: turn };
+      // The stars wheel over with the sun as the moon turns; the planet, over its one spot, does not.
+      return { dir, stars: night.spun && level.moon.day ? turned(tipping([1, 0, 0], [0, 1, 0], night.spun), skyTurn.stars) : skyTurn.stars, planet: skyTurn.first ? turned(turn, skyTurn.first) : turn, raw: turn };
     }
     // Rings on the water: where a shot or a blast struck it, or the ship went by low. Each is [x, z, age, strength].
     const ripples = [], rippleData = new Float32Array(64);
@@ -14984,6 +15042,7 @@
       outdoorShare = level.outdoors ? 1 - smoothstep(level.outdoors.to - 10, level.outdoors.to + 60, camera.position[2]) : 0;
       const [fog, haze] = outdoorAir(level.fog ? [level.fog, level.haze ?? 0] : level.moon ? [[180, 840, 0.8], 0] : level.cylinder ? [[150, 950, 0.66], 0]
         : level.space ? [[300, 1200, 0.5], 0] : level.canyon ? [[170, 960, 0.78], 0.24] : [[75, 540, 0.94], 0.35]);
+      turnMoon(camera.position);
       drawSunMaps(camera);
       if (post) { post.ensure(world.width, world.height); gl.bindFramebuffer(gl.FRAMEBUFFER, post.msaa); }
       gl.viewport(0, 0, world.width, world.height);
